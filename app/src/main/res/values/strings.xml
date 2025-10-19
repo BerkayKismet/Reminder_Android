@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Takvim Todo</string>
+    <string name="add_task">Görev Ekle</string>
+    <string name="task_title">Görev Başlığı</string>
+    <string name="task_description">Açıklama</string>
+    <string name="repeating_task">Tekrarlanan Görev</string>
+    <string name="daily">Her gün</string>
+    <string name="weekly">Her hafta</string>
+    <string name="custom">Özel aralık</string>
+    <string name="cancel">İptal</string>
+    <string name="add">Ekle</string>
+    <string name="delete">Sil</string>
+    <string name="complete">Tamamla</string>
+    <string name="no_tasks">Bu gün için görev bulunmuyor</string>
+</resources>
