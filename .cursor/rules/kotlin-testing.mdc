@@ -1,0 +1,30 @@
+---
+description: Domain unit test ve instrumented test kuralları
+globs: app/src/test/**/*.kt,app/src/androidTest/**/*.kt
+alwaysApply: false
+---
+
+# Testler
+
+## Öncelik
+
+- Domain calculator ve UseCase’ler için JVM unit test (`app/src/test`) zorunlu tercih.
+- Mevcut örnekler: `AddTaskUseCaseTest`, `RepeatOccurrenceCalculatorTest`, `NotificationTriggerCalculatorTest`.
+- UI / Room instrumented test yalnızca cihaz gerektiren davranış için.
+
+## Stil
+
+- JUnit4 + `org.junit.Assert`; yeni assertion framework’ü (kotest vb.) ekleme.
+- Coroutine: `runBlocking` veya `runTest` (mevcut dosya stiline uy).
+- Bağımlılık: küçük in-memory fake repository; Mockito/mockk şart değilse ekleme.
+- Test adları davranış anlatır: `nonRepeatingInsertsSingleTaskAndSkipsOccurrences`.
+- Deterministik tarih/saat (`LocalDate.of` / sabit Zone); `LocalDate.now()` flaky test üretmesin.
+
+```kotlin
+// ✅ GOOD — fake + sabit tarih
+val repository = FakeTaskRepository()
+val result = useCase(AddTaskParams(date = LocalDate.of(2026, 3, 10), …))
+assertEquals(1, repository.inserted.size)
+```
+
+- Yeni UseCase/calculator eklerken aynı pakette `*Test` dosyası yaz.

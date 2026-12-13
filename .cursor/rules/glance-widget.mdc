@@ -1,0 +1,31 @@
+---
+description: Jetpack Glance ana ekran widget kuralları
+globs: app/src/main/java/com/example/lifeos/widget/**/*.kt,app/src/main/res/xml/*widget*
+alwaysApply: false
+---
+
+# Glance App Widget
+
+Ana ekran widget’ı Jetpack Glance + Material3; Compose UI toolkit’ini widget’a taşıma.
+
+## Mimari
+
+- UI: `TodayTasksWidget` (GlanceAppWidget); receiver ayrı ve `exported="false"`.
+- DI: Hilt `@EntryPoint` (`ReminderEntryPoint`) — widget içinde `@Inject` constructor yok.
+- Veri: domain `TaskRepository`; Room entity gösterme.
+- Güncelleme: `WidgetRefresher` / `updateAll()`; görev yazma sonrası yenilemeyi unutma.
+
+## UI kısıtları
+
+- Yalnızca Glance composable’ları (`GlanceModifier`, `LazyColumn`, `CheckBox`, `actionRunCallback`).
+- MaterialTheme / Scaffold / LazyColumn (Compose) kullanma.
+- Tıklama: `actionStartActivity` (MainActivity) veya `ActionCallback`; ağır işi callback’te kısa tut.
+- Provider XML (`today_tasks_widget_info`) boyut / resize / preview metadata’sını koru.
+
+```kotlin
+// ❌ BAD — Compose Material API
+Text("Bugün", style = MaterialTheme.typography.titleMedium)
+
+// ✅ GOOD — Glance
+Text(text = "Bugün", style = TextStyle(fontWeight = FontWeight.Bold))
+```

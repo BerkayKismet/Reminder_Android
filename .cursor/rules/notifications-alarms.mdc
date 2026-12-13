@@ -1,0 +1,30 @@
+---
+description: Exact alarm, bildirim kanalı ve BroadcastReceiver güvenlik kuralları
+globs: app/src/main/java/com/example/lifeos/notification/**/*.kt,app/src/main/AndroidManifest.xml
+alwaysApply: false
+---
+
+# Bildirimler & Alarmlar
+
+Mevcut `TaskAlarmScheduler` / `TaskNotificationCoordinator` / `NotificationReceiver` yolunu bozma.
+
+## Planlama
+
+- Exact alarm için `AlarmManager` + mevcut scheduler; yeni üçüncü parti alarm kütüphanesi ekleme.
+- Tetik zamanı `NotificationTriggerCalculator` ile hesaplanır (tarih + saat + remindBefore).
+- İzin yoksa sessizce skip et (`AlarmScheduleResult.SkippedNoPermission`); crash etme.
+- Geçmiş tetikleyicileri planlama (`SkippedPastTime`).
+- Boot / TIME_SET / TIMEZONE_CHANGED / MY_PACKAGE_REPLACED sonrası `BootCompletedReceiver` ile yeniden planla.
+
+## Receiver güvenliği
+
+- Uygulama-özel aksiyon receiver’ları `android:exported="false"` kalır (`NotificationReceiver`).
+- Sistem broadcast’leri için dar intent-filter; gereksiz action ekleme.
+- PendingIntent’te immutable flag kullan; task id / title extras sözleşmesini koru.
+- Uzun iş: `goAsync()` + coroutine; ana thread’de Room/IO yok.
+
+## Kanallar ve izinler
+
+- Kanallar `NotificationChannels` üzerinden; runtime’da rastgele channel id üretme.
+- `POST_NOTIFICATIONS` ve exact alarm durumunu Settings akışıyla hizalı tut.
+- Snooze / complete aksiyonları mevcut action string’lerini kullan (`SHOW` / `SNOOZE` / `COMPLETE`).

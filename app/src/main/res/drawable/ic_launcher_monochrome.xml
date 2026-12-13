@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Themed / monochrome silhouette of the LifeOS mark -->
+    <path
+        android:fillColor="#000000"
+        android:fillType="evenOdd"
+        android:pathData="M54,27c14.9,0 27,12.1 27,27s-12.1,27 -27,27 -27,-12.1 -27,-27 12.1,-27 27,-27zM54,33.5c-11.3,0 -20.5,9.2 -20.5,20.5S42.7,74.5 54,74.5 74.5,65.3 74.5,54 65.3,33.5 54,33.5z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M54,44.5c5.2,0 9.5,4.3 9.5,9.5s-4.3,9.5 -9.5,9.5 -9.5,-4.3 -9.5,-9.5 4.3,-9.5 9.5,-9.5z" />
+</vector>

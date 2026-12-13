@@ -1,0 +1,161 @@
+package com.example.lifeos.domain.usecase
+
+import com.example.lifeos.domain.LifeLinkRules
+import com.example.lifeos.domain.ReminderOffsets
+import com.example.lifeos.domain.model.ContextTags
+import com.example.lifeos.domain.model.ContextTriggerType
+import com.example.lifeos.domain.model.GtdStatus
+import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.domain.model.RepeatType
+import com.example.lifeos.domain.model.SubTask
+import com.example.lifeos.domain.model.Task
+import com.example.lifeos.domain.repository.TaskRepository
+import java.time.LocalDate
+import java.time.LocalTime
+import javax.inject.Inject
+
+data class AddTaskParams(
+    val title: String,
+    val description: String,
+    val date: LocalDate,
+    val isRepeating: Boolean,
+    val repeatInterval: Int,
+    val repeatType: RepeatType,
+    val notificationTime: LocalTime,
+    val hasNotification: Boolean,
+    val remindBeforeOffsets: List<Int>,
+    val categoryId: Long,
+    val isStarred: Boolean = false,
+    val kind: LifeItemKind = LifeItemKind.TASK,
+    val estimatedMinutes: Int? = null,
+    val habitTargetPerDay: Int = 1,
+    val isMedication: Boolean = false,
+    val doseLabel: String? = null,
+    val doseWindowMinutes: Int? = null,
+    val contextTrigger: ContextTriggerType = ContextTriggerType.NONE,
+    val contextTag: String? = null,
+    val placeKey: String? = null,
+    val placeLabel: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val geofenceRadiusMeters: Int = 150,
+    val wifiSsid: String? = null,
+    val bluetoothName: String? = null,
+    val personId: Long? = null,
+    val assetId: Long? = null,
+    val sharedListId: Long? = null,
+    val projectId: Long? = null,
+    val gtdStatus: GtdStatus = GtdStatus.INBOX,
+    val blockedByTaskId: Long? = null,
+    val subtasks: List<SubTask> = emptyList(),
+)
+
+data class AddTaskResult(
+    val primary: Task,
+    val occurrences: List<Task>,
+) {
+    val tasksToSchedule: List<Task>
+        get() = (listOf(primary) + occurrences)
+            .filter { it.hasNotification && !it.isCompleted }
+}
+
+class AddTaskUseCase @Inject constructor(
+    private val taskRepository: TaskRepository,
+    private val ensureRepeatingTasks: EnsureRepeatingTasksUseCase,
+) {
+    suspend operator fun invoke(params: AddTaskParams): AddTaskResult {
+        val isHabit = params.kind == LifeItemKind.HABIT
+        val isNote = params.kind == LifeItemKind.NOTE
+        val isReminder = params.kind == LifeItemKind.REMINDER
+        val contextTrigger = if (isReminder) {
+            params.contextTrigger
+        } else {
+            ContextTriggerType.NONE
+        }
+        val isLocationReminder = isReminder &&
+            ((contextTrigger == ContextTriggerType.ARRIVE) || (contextTrigger == ContextTriggerType.EXIT))
+        val isWifiReminder = isReminder && (contextTrigger == ContextTriggerType.WIFI)
+        val isBluetoothReminder = isReminder && (contextTrigger == ContextTriggerType.BLUETOOTH)
+        val isContextReminder = isLocationReminder || isWifiReminder || isBluetoothReminder
+        val repeating = params.isRepeating && !isHabit && !isNote && !isContextReminder
+        val draft = Task(
+            title = params.title,
+            description = params.description,
+            date = params.date,
+            isRepeating = repeating,
+            repeatInterval = if (repeating) params.repeatInterval else 0,
+            repeatType = if (repeating) params.repeatType else RepeatType.NONE,
+            notificationTime = params.notificationTime,
+            hasNotification = when {
+                isNote || isContextReminder -> false
+                else -> params.hasNotification
+            },
+            remindBeforeOffsets = ReminderOffsets.normalize(params.remindBeforeOffsets),
+            categoryId = params.categoryId,
+            isStarred = params.isStarred,
+            manualOrder = taskRepository.nextManualOrder(params.date),
+            seriesId = null,
+            kind = params.kind,
+            estimatedMinutes = if (isNote) null else params.estimatedMinutes,
+            habitTargetPerDay = params.habitTargetPerDay.coerceAtLeast(1),
+            isMedication = isHabit && params.isMedication,
+            doseLabel = if (isHabit && params.isMedication) {
+                params.doseLabel?.trim()?.takeIf { it.isNotEmpty() }
+            } else {
+                null
+            },
+            doseWindowMinutes = if (isHabit && params.isMedication) {
+                params.doseWindowMinutes?.coerceIn(5, 24 * 60)
+            } else {
+                null
+            },
+            contextTrigger = contextTrigger,
+            contextTag = ContextTags.normalize(params.contextTag),
+            placeKey = if (isLocationReminder) params.placeKey else null,
+            placeLabel = if (isLocationReminder) params.placeLabel else null,
+            latitude = if (isLocationReminder) params.latitude else null,
+            longitude = if (isLocationReminder) params.longitude else null,
+            geofenceRadiusMeters = if (isLocationReminder) {
+                params.geofenceRadiusMeters.coerceIn(50, 2000)
+            } else {
+                150
+            },
+            wifiSsid = if (isWifiReminder) {
+                params.wifiSsid?.trim()?.trim('"')?.takeIf { it.isNotEmpty() }
+            } else {
+                null
+            },
+            bluetoothName = if (isBluetoothReminder) {
+                params.bluetoothName?.trim()?.takeIf { it.isNotEmpty() }
+            } else {
+                null
+            },
+            personId = LifeLinkRules.resolvePersonId(params.kind, params.personId),
+            assetId = LifeLinkRules.resolveAssetId(params.kind, params.assetId),
+            sharedListId = LifeLinkRules.resolveSharedListId(params.kind, params.sharedListId),
+            projectId = params.projectId,
+            gtdStatus = params.gtdStatus,
+            blockedByTaskId = params.blockedByTaskId?.takeIf { it > 0 },
+            subtasks = if (isHabit || isNote || isContextReminder) {
+                emptyList()
+            } else {
+                params.subtasks
+                    .map { it.copy(title = it.title.trim()) }
+                    .filter { it.title.isNotEmpty() }
+            },
+        )
+        var inserted = taskRepository.insertTask(draft)
+
+        if (!repeating) {
+            return AddTaskResult(primary = inserted, occurrences = emptyList())
+        }
+
+        taskRepository.assignSeriesId(inserted.id, inserted.id)
+        inserted = inserted.copy(seriesId = inserted.id)
+        val upcoming = ensureRepeatingTasks.materializeUpcoming(
+            anchor = inserted,
+            until = params.date.plusMonths(3),
+        )
+        return AddTaskResult(primary = inserted, occurrences = upcoming)
+    }
+}

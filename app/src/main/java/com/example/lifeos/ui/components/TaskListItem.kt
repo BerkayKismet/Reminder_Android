@@ -1,0 +1,510 @@
+package com.example.lifeos.ui.components
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.AnchoredDraggableDefaults
+import androidx.compose.foundation.gestures.AnchoredDraggableState
+import androidx.compose.foundation.gestures.DraggableAnchors
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.anchoredDraggable
+import androidx.compose.foundation.gestures.animateTo
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Done
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import com.example.lifeos.R
+import com.example.lifeos.domain.TaskDueStatus
+import com.example.lifeos.domain.model.Category
+import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.domain.model.RepeatType
+import com.example.lifeos.domain.model.Task
+import kotlin.math.roundToInt
+enum class DragAnchors {
+    Start,
+    Center,
+    End
+}
+
+@Composable
+fun SwipeToDeleteTaskItem(
+    task: Task,
+    onCheckedChange: (Boolean) -> Unit,
+    onDeleteClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    categories: List<Category> = emptyList(),
+    onClick: () -> Unit = {},
+    onLongClick: () -> Unit = {},
+    onStarClick: () -> Unit = {},
+    onFocusClick: () -> Unit = {},
+    onShareClick: () -> Unit = {},
+    onSubTaskCheckedChange: (String, Boolean) -> Unit = { _, _ -> },
+) {
+    val density = LocalDensity.current
+    val defaultActionSize = 80.dp
+    val actionSizePx = with(density) { defaultActionSize.toPx() }
+    val endActionSizePx = with(density) { (defaultActionSize * 2).toPx() }
+
+    val anchors = remember {
+        DraggableAnchors {
+            DragAnchors.Start at actionSizePx
+            DragAnchors.Center at 0f
+            DragAnchors.End at -endActionSizePx
+        }
+    }
+
+    val state = remember {
+        AnchoredDraggableState(
+            initialValue = DragAnchors.Center,
+            anchors = anchors,
+        )
+    }
+    val flingBehavior = AnchoredDraggableDefaults.flingBehavior(
+        state = state,
+        positionalThreshold = { distance -> distance * 0.5f },
+        animationSpec = spring(),
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .anchoredDraggable(
+                state = state,
+                orientation = Orientation.Horizontal,
+                flingBehavior = flingBehavior,
+            ),
+    ) {
+        Row(
+            modifier = Modifier.matchParentSize(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(defaultActionSize)
+                    .fillMaxHeight()
+                    .background(
+                        if (task.isCompleted) {
+                            MaterialTheme.colorScheme.secondary
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (task.isCompleted) Icons.Default.Check else Icons.Default.Done,
+                    contentDescription = null,
+                    tint = Color.White,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .width(defaultActionSize * 2)
+                    .fillMaxHeight()
+                    .background(MaterialTheme.colorScheme.error),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = stringResource(R.string.delete),
+                    tint = Color.White,
+                )
+            }
+        }
+
+        val isOverdue = TaskDueStatus.isOverdue(task) && !task.isCompleted
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset { IntOffset(state.requireOffset().roundToInt(), 0) }
+                .graphicsLayer { alpha = if (task.isCompleted) 0.62f else 1f },
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            shape = MaterialTheme.shapes.medium,
+            colors = CardDefaults.cardColors(
+                containerColor = if (task.isCompleted) {
+                    MaterialTheme.colorScheme.surfaceContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerLowest
+                },
+            ),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+            ) {
+                if (isOverdue) {
+                    Box(
+                        modifier = Modifier
+                            .width(3.dp)
+                            .fillMaxHeight()
+                            .background(MaterialTheme.colorScheme.error.copy(alpha = 0.85f)),
+                    )
+                }
+                TaskItemContent(
+                    task = task,
+                    onCheckedChange = onCheckedChange,
+                    onDeleteClick = onDeleteClick,
+                    categories = categories,
+                    modifier = Modifier.weight(1f),
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                    onStarClick = onStarClick,
+                    onFocusClick = onFocusClick,
+                    onShareClick = onShareClick,
+                    onSubTaskCheckedChange = onSubTaskCheckedChange,
+                )
+            }
+        }
+    }
+
+    LaunchedEffect(state.currentValue) {
+        if (state.currentValue == state.targetValue) {
+            when (state.currentValue) {
+                DragAnchors.Start -> {
+                    onCheckedChange(!task.isCompleted)
+                    state.animateTo(DragAnchors.Center)
+                }
+                DragAnchors.End -> {
+                    onDeleteClick()
+                    state.animateTo(DragAnchors.Center)
+                }
+                else -> Unit
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SelectionTaskItem(
+    task: Task,
+    selected: Boolean,
+    onToggle: () -> Unit,
+    categories: List<Category>,
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onToggle),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        shape = MaterialTheme.shapes.medium,
+        border = reminderCardBorder(selected = selected),
+        colors = CardDefaults.cardColors(
+            containerColor = if (selected) {
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLowest
+            },
+        ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(
+                checked = selected,
+                onCheckedChange = { onToggle() },
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = task.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    textDecoration = if (task.isCompleted) {
+                        TextDecoration.LineThrough
+                    } else {
+                        null
+                    },
+                )
+                categories.find { it.id == task.categoryId }?.let { category ->
+                    Text(
+                        text = category.name,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun TaskItemContent(
+    task: Task,
+    onCheckedChange: (Boolean) -> Unit,
+    onDeleteClick: () -> Unit,
+    categories: List<Category>,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit = {},
+    onLongClick: () -> Unit = {},
+    onStarClick: () -> Unit = {},
+    onFocusClick: () -> Unit = {},
+    onShareClick: () -> Unit = {},
+    onSubTaskCheckedChange: (String, Boolean) -> Unit = { _, _ -> },
+) {
+    var showMenu by remember { mutableStateOf(value = false) }
+    val isOverdue = TaskDueStatus.isOverdue(task)
+    val textColor by animateColorAsState(
+        targetValue = when {
+            task.isCompleted -> MaterialTheme.colorScheme.onSurfaceVariant
+            isOverdue -> MaterialTheme.colorScheme.error
+            else -> MaterialTheme.colorScheme.onSurface
+        },
+        label = "taskTextColor",
+    )
+    val metaColor by animateColorAsState(
+        targetValue = when {
+            task.isCompleted -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+            isOverdue -> MaterialTheme.colorScheme.error.copy(alpha = 0.85f)
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        label = "taskMetaColor",
+    )
+    val category = categories.find { it.id == task.categoryId }
+    val metaParts = buildList {
+        if (task.kind == LifeItemKind.EVENT) {
+            add(stringResource(R.string.kind_event))
+        }
+        category?.name?.let(::add)
+        task.estimatedMinutes?.takeIf { it > 0 }?.let {
+            add(stringResource(R.string.estimated_minutes_chip, it))
+        }
+        if (task.personId != null) {
+            add(stringResource(R.string.people_menu))
+        }
+        if (task.assetId != null) {
+            add(stringResource(R.string.assets_menu))
+        }
+        if (task.sharedListId != null) {
+            add(stringResource(R.string.shared_lists_menu))
+        }
+        if (task.hasNotification) {
+            add(task.notificationTime.toString())
+        }
+        if (task.isRepeating) {
+            add(repeatTypeLabel(task.repeatType))
+        }
+        if (task.subtasks.isNotEmpty()) {
+            add(
+                stringResource(
+                    R.string.subtask_progress_compact,
+                    task.completedSubtaskCount,
+                    task.subtasks.size,
+                ),
+            )
+        }
+        if (isOverdue && !task.isCompleted) {
+            add(stringResource(R.string.task_overdue_badge))
+        }
+    }
+
+    Row(
+        modifier = modifier
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            )
+            .fillMaxWidth()
+            .padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Checkbox(
+            checked = task.isCompleted,
+            onCheckedChange = onCheckedChange,
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(top = 12.dp, end = 4.dp),
+        ) {
+            Text(
+                text = task.title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                textDecoration = if (task.isCompleted) {
+                    TextDecoration.LineThrough
+                } else {
+                    null
+                },
+                color = textColor,
+                maxLines = 2,
+            )
+            if (metaParts.isNotEmpty()) {
+                Text(
+                    text = metaParts.joinToString(" · "),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = metaColor,
+                    modifier = Modifier.padding(top = 3.dp),
+                    maxLines = 1,
+                )
+            }
+            if (task.description.isNotBlank()) {
+                Text(
+                    text = task.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                    modifier = Modifier.padding(top = 3.dp),
+                    maxLines = 1,
+                )
+            }
+            if (task.subtasks.isNotEmpty()) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
+                    modifier = Modifier.padding(top = 4.dp),
+                ) {
+                    task.subtasks.forEach { subtask ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Checkbox(
+                                checked = subtask.isCompleted,
+                                onCheckedChange = { checked ->
+                                    onSubTaskCheckedChange(subtask.id, checked)
+                                },
+                            )
+                            Text(
+                                text = subtask.title,
+                                style = MaterialTheme.typography.bodyMedium,
+                                textDecoration = if (subtask.isCompleted) {
+                                    TextDecoration.LineThrough
+                                } else {
+                                    null
+                                },
+                                color = if (subtask.isCompleted) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (task.isStarred) {
+            Icon(
+                imageVector = Icons.Filled.Star,
+                contentDescription = stringResource(R.string.unstar_task),
+                tint = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier
+                    .padding(end = 2.dp)
+                    .size(16.dp)
+                    .clickable(onClick = onStarClick),
+            )
+        }
+        Box {
+            IconButton(
+                onClick = { showMenu = true },
+                modifier = Modifier.size(36.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.MoreVert,
+                    contentDescription = stringResource(R.string.menu),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            DropdownMenu(
+                expanded = showMenu,
+                onDismissRequest = { showMenu = false },
+                shape = MaterialTheme.shapes.large,
+            ) {
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            stringResource(
+                                if (task.isStarred) R.string.unstar_task else R.string.star_task,
+                            ),
+                        )
+                    },
+                    onClick = {
+                        showMenu = false
+                        onStarClick()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.share_task)) },
+                    onClick = {
+                        showMenu = false
+                        onShareClick()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.focus_menu)) },
+                    onClick = {
+                        showMenu = false
+                        onFocusClick()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.delete)) },
+                    onClick = {
+                        showMenu = false
+                        onDeleteClick()
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun repeatTypeLabel(repeatType: RepeatType): String {
+    return when (repeatType) {
+        RepeatType.DAILY -> stringResource(R.string.daily)
+        RepeatType.WEEKLY -> stringResource(R.string.weekly)
+        RepeatType.MONTHLY -> stringResource(R.string.monthly)
+        RepeatType.YEARLY -> stringResource(R.string.yearly)
+        RepeatType.CUSTOM -> stringResource(R.string.custom)
+        RepeatType.NONE -> ""
+    }
+}

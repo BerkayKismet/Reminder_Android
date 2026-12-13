@@ -1,0 +1,53 @@
+package com.example.lifeos.ui.settings
+
+import com.example.lifeos.domain.model.AutoSyncInterval
+import com.example.lifeos.domain.model.CalendarConflictPolicy
+import com.example.lifeos.domain.model.SyncCarrier
+import com.example.lifeos.domain.model.ThemeMode
+import java.time.LocalTime
+
+sealed interface SettingsUserAction {
+    data class SetThemeMode(val mode: ThemeMode) : SettingsUserAction
+    data class SetUseDynamicColor(val enabled: Boolean) : SettingsUserAction
+    data class SetDefaultNotificationTime(val time: LocalTime) : SettingsUserAction
+    data class SetDefaultRemindBeforeMinutes(val minutes: Int) : SettingsUserAction
+    data class SetDefaultCategoryId(val categoryId: Long?) : SettingsUserAction
+    data class SetSnoozeMinutes(val minutes: Int) : SettingsUserAction
+    data class SetAppLockEnabled(val enabled: Boolean) : SettingsUserAction
+    data class SetSyncOptInEnabled(val enabled: Boolean) : SettingsUserAction
+    data class SetSyncCarrier(val carrier: SyncCarrier) : SettingsUserAction
+    data class SetSyncFolderUri(val uri: String?) : SettingsUserAction
+    data class SetWebDavUrl(val url: String?) : SettingsUserAction
+    data class SetWebDavUsername(val username: String?) : SettingsUserAction
+    data class SaveWebDavPassword(val password: String) : SettingsUserAction
+    data object ClearWebDavPassword : SettingsUserAction
+    data class SetAutoSyncInterval(val interval: AutoSyncInterval) : SettingsUserAction
+    data class SaveAutoSyncPassphrase(val passphrase: String) : SettingsUserAction
+    data object ClearAutoSyncPassphrase : SettingsUserAction
+    data class SyncPushEncrypted(val passphrase: String) : SettingsUserAction
+    data class SyncPullEncrypted(val passphrase: String) : SettingsUserAction
+    data object ConfirmSyncPull : SettingsUserAction
+    data object CancelSyncPullPreview : SettingsUserAction
+    data class SetQuietHoursEnabled(val enabled: Boolean) : SettingsUserAction
+    data class SetQuietHoursStart(val time: LocalTime) : SettingsUserAction
+    data class SetQuietHoursEnd(val time: LocalTime) : SettingsUserAction
+    data class SetDailyDigestEnabled(val enabled: Boolean) : SettingsUserAction
+    data class SetDailyDigestTime(val time: LocalTime) : SettingsUserAction
+    data class SetLocationRemindersEnabled(val enabled: Boolean) : SettingsUserAction
+    data class SaveHomeLocation(
+        val latitude: Double? = null,
+        val longitude: Double? = null,
+    ) : SettingsUserAction
+    data class SaveWorkLocation(
+        val latitude: Double? = null,
+        val longitude: Double? = null,
+    ) : SettingsUserAction
+    data object ClearHomeLocation : SettingsUserAction
+    data object ClearWorkLocation : SettingsUserAction
+    data class SetCalendarSyncEnabled(val enabled: Boolean) : SettingsUserAction
+    data class SetCalendarConflictPolicy(
+        val policy: CalendarConflictPolicy,
+    ) : SettingsUserAction
+    data object SyncDeviceCalendarNow : SettingsUserAction
+    data class SetHealthConnectEnabled(val enabled: Boolean) : SettingsUserAction
+}

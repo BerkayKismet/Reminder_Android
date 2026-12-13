@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="quick_add"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_quick_add_short"
+        android:shortcutLongLabel="@string/shortcut_quick_add_long">
+        <intent
+            android:action="com.example.lifeos.action.QUICK_ADD"
+            android:targetPackage="com.example.lifeos"
+            android:targetClass="com.example.lifeos.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="today_brief"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_today_brief_short"
+        android:shortcutLongLabel="@string/shortcut_today_brief_long">
+        <intent
+            android:action="com.example.lifeos.action.TODAY_BRIEF"
+            android:targetPackage="com.example.lifeos"
+            android:targetClass="com.example.lifeos.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="open_focus"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_focus_short"
+        android:shortcutLongLabel="@string/shortcut_focus_long">
+        <intent
+            android:action="com.example.lifeos.action.OPEN_FOCUS"
+            android:targetPackage="com.example.lifeos"
+            android:targetClass="com.example.lifeos.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="open_journal"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_journal_short"
+        android:shortcutLongLabel="@string/shortcut_journal_long">
+        <intent
+            android:action="com.example.lifeos.action.OPEN_JOURNAL"
+            android:targetPackage="com.example.lifeos"
+            android:targetClass="com.example.lifeos.MainActivity" />
+    </shortcut>
+</shortcuts>

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AppFunctionAppMetadata xmlns:appfn="http://schemas.android.com/apk/androidx.appfunctions"
+    appfn:instructions="LifeOS kişisel görev, alışkanlık, odak ve günlük uygulaması. createQuickTask ile görev ekle; summarizeToday ile bugün özeti al; openFocusScreen ve openJournalEditor PendingIntent döner."
+    appfn:displayDescription="@string/app_functions_display_description" />

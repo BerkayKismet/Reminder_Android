@@ -1,0 +1,61 @@
+---
+description: Google önerilen Android mimarisi, katmanlar ve proje stack kuralları
+alwaysApply: true
+---
+
+# LifeOS — Google Android Standartları
+
+Bu proje Google [Guide to app architecture](https://developer.android.com/topic/architecture) ve [UI events](https://developer.android.com/topic/architecture/ui-layer/events) kurallarına uyar. Yeni kod aynı sözleşmeyi bozmamalı.
+
+## Katmanlar (sıkı sınırlar)
+
+```
+ui/ (Compose + ViewModel) → domain/ (UseCase + modeller) → data/ (Repository impl, Room, DataStore)
+```
+
+- UI yalnızca domain modellerini ve UseCase/Repository arayüzlerini kullanır; Room entity, Dao, Converters import etme.
+- Domain Android framework API’lerine (Context, Intent, Room) bağımlı olmaz.
+- Data katmanı domain modellerine mapper ile dönüştürür (`data/mapper`).
+- Bildirim/widget yan etkileri `notification/` ve `widget/` paketlerinde kalır; ViewModel koordine eder.
+
+## UDF + MVVM (Google UI layer)
+
+- **Ekran başına tek ViewModel** (navigation destination / screen-level). ViewModel’i reusable composable’a geçirme.
+- Durum: tek `uiState: StateFlow<TaskUiState>` (`stateIn` + `WhileSubscribed(5_000)` tercih).
+- Kullanıcı aksiyonları: sealed `TaskUserAction` → `viewModel.onAction(...)`. Compose repository çağırmaz.
+- ViewModel → UI “event”i **Channel / SharedFlow ile gönderme**. Snackbar vb. `uiState.userMessage` olsun; UI gösterince `UserMessageShown` ile temizle.
+- Lifecycle-aware toplama: `collectAsStateWithLifecycle()`.
+- Route composable ViewModel tutar; content `state` + `onAction` alır.
+
+```kotlin
+// ❌ BAD — Compose içinde repository / Room; VM’i alt ağaca geçirme
+@Composable fun Screen(repo: TaskRepository) { … }
+@Composable fun Content(viewModel: TaskViewModel) { … }
+
+// ❌ BAD — one-off ViewModel event (Channel / SharedFlow)
+_events.send(TaskUiEvent.BackupFailed)
+
+// ✅ GOOD — state + action; mesaj da state
+@Composable fun MainScreenContent(
+    uiState: TaskUiState,
+    onAction: (TaskUserAction) -> Unit,
+) { … }
+```
+
+## İş kuralları
+
+- Yazma / karmaşık okuma mantığı UseCase’te (`domain/usecase`); ViewModel orkestrasyon yapar.
+- Yeni özellik: domain model → repository arayüzü → data impl → UseCase → UiState/Action → Compose.
+- DI yalnızca Hilt (`di/`); manuel singleton / Service Locator ekleme.
+
+## Asenkron ve kalıcılık
+
+- Coroutines + Flow; ana thread’de Room/IO yok.
+- Yerel DB: Room; ayarlar: DataStore Preferences; yedek: mevcut BackupManager JSON akışı.
+- Alarm/bildirim: mevcut `TaskAlarmScheduler` / `TaskNotificationCoordinator` yolunu kullan.
+
+## Dil ve kalite
+
+- Kotlin only; Java ekleme.
+- `minSdk 36`, `targetSdk`/`compileSdk` 37, JDK 17.
+- Mevcut paket isimleri ve stilini koru; gereksiz abstraction / fazla dosya üretme.

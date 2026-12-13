@@ -1,0 +1,37 @@
+---
+description: Hilt dependency injection ve EntryPoint kuralları
+globs: app/src/main/java/com/example/lifeos/di/**/*.kt,app/src/main/java/com/example/lifeos/LifeOsApplication.kt,app/src/main/java/com/example/lifeos/MainActivity.kt
+alwaysApply: false
+---
+
+# Hilt DI
+
+Tüm bağımlılık enjeksiyonu Hilt ile; manuel singleton / Service Locator ekleme.
+
+## Kurulum
+
+- Application: `@HiltAndroidApp` (`LifeOsApplication`).
+- Activity: `@AndroidEntryPoint` (`MainActivity`).
+- ViewModel: `@HiltViewModel` + `@Inject constructor`.
+- Receiver’lar Hilt destekliyorsa `@AndroidEntryPoint` (ör. `NotificationReceiver`).
+
+## Modüller
+
+- Binding’ler `di/` altında (`DatabaseModule`, `RepositoryModule`, `WidgetModule`).
+- Interface → impl: `@Binds` / `@Provides` + `@Singleton` mevcut stilde.
+- Yeni repository: domain arayüz + data impl + `RepositoryModule` binding.
+
+## EntryPoint istisnası
+
+- Glance / AppWidget Hilt ile doğrudan inject olmaz → `ReminderEntryPoint`.
+- EntryPoint’e yalnızca widget/boot gibi framework giriş noktalarının ihtiyaç duyduğu API’leri ekle; şişirme.
+
+```kotlin
+// ❌ BAD
+object ServiceLocator { val db: TaskDatabase = … }
+
+// ✅ GOOD
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class RepositoryModule { … }
+```

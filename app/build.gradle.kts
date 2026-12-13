@@ -1,18 +1,34 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
-    id("kotlin-kapt")
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.hilt)
+    alias(libs.plugins.androidx.baselineprofile)
+}
+
+configurations.configureEach {
+    resolutionStrategy.force(libs.kotlinMetadataJvm)
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
 }
 
 android {
-    namespace = "com.example.reminder"
-    compileSdk = 36
+    namespace = "com.example.lifeos"
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
-        applicationId = "com.example.reminder"
-        minSdk = 33
-        targetSdk = 36
+        applicationId = "com.example.lifeos"
+        minSdk = 36
+        targetSdk = 37
         versionCode = 1
         versionName = "1.0"
 
@@ -21,19 +37,12 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
+            // AGP 9.3+: code + resource shrinking (R8). See
+            // https://developer.android.com/topic/performance/app-optimization/enable-app-optimization
+            optimization {
+                enable = true
+            }
         }
-    }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-    kotlinOptions {
-        jvmTarget = "17"
     }
     buildFeatures {
         compose = true
@@ -44,26 +53,74 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.adaptiveNavSuite)
+    implementation(libs.composeAdaptive)
+    implementation(libs.androidx.navigation3.runtime)
+    implementation(libs.androidx.navigation3.ui)
+    implementation(libs.androidx.lifecycle.viewmodel.navigation3)
+    implementation(libs.kotlinx.serialization.core)
 
-    // Room database
-    implementation("androidx.room:room-runtime:2.8.2")
-    implementation("androidx.room:room-ktx:2.8.2")
-    kapt("androidx.room:room-compiler:2.8.2")
+    // Room
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
 
     // ViewModel
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
 
-    // Navigation
-    implementation("androidx.navigation:navigation-compose:2.9.5")
+    // Hilt
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
+    ksp(libs.kotlinMetadataJvm)
+    implementation(libs.androidx.hilt.navigation.compose)
+    implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
 
     // Material Icons Extended
-    implementation("androidx.compose.material:material-icons-extended:1.7.8")
+    implementation(libs.androidx.compose.material.icons.extended)
+
+    // Glance widgets
+    implementation(libs.androidx.glance.appwidget)
+    implementation(libs.androidx.glance.material3)
+
+    // DataStore preferences
+    implementation(libs.androidx.datastore.preferences)
+
+    // Biometric app lock
+    implementation(libs.androidx.biometric)
+
+    // SAF DocumentTree helpers (G1b sync folder)
+    implementation(libs.androidx.documentfile)
+
+    // Geofencing for context reminders
+    implementation(libs.playServicesLocation)
+
+    // Fiş OCR (on-device) + Health Connect opt-in
+    implementation(libs.mlkitTextRecognition)
+    implementation(libs.androidxHealthConnect)
+
+    // WorkManager (opt-in otomatik G1 sync)
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.hilt.work)
+    ksp(libs.androidx.hilt.compiler)
+
+    // App Functions (sistem / agent kısayolları)
+    implementation(libs.androidx.appfunctions)
+    ksp(libs.androidx.appfunctions.compiler)
+
+    // Sync parolaları: Tink Aead + Keystore; legacy ESP migrasyonu için security-crypto
+    implementation(libs.tinkAndroid)
+    implementation(libs.androidx.security.crypto)
+
+    // Baseline Profiles (installed on release)
+    implementation(libs.androidx.profileinstaller)
+    baselineProfile(project(":baseline-profile"))
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

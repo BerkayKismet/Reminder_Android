@@ -1,124 +1,178 @@
-# 📅 Takvim Todo - Hatırlatma Uygulaması
+# LifeOS
 
-Modern ve kullanıcı dostu bir Android hatırlatma uygulaması. Görevlerinizi organize edin, hatırlatmalar alın ve günlük planlarınızı takip edin.
+Kapsamlı kişisel yaşam işletim sistemi. Görev, alışkanlık, etkinlik, hatırlatma, not, kişi, varlık, proje, yer ve paylaşılan listeleri tek çekirdek modelde yönetir; Jetpack Compose + Room ile çevrimdışı çalışır. Sıradaki özellikler: [docs/YASAM_ISLETIM_SISTEMI_PLAN.md](docs/YASAM_ISLETIM_SISTEMI_PLAN.md).
 
-## ✨ Özellikler
+Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 
-### 📋 Görev Yönetimi
-- **Görev Ekleme/Düzenleme**: Başlık, açıklama ve öncelik seviyesi ile görevler oluşturun
-- **Kategori Sistemi**: Görevlerinizi renkli kategorilerle organize edin
-- **Öncelik Seviyeleri**: Görevlerinizi önem seviyesine göre sıralayın
-- **Tekrarlanan Görevler**: Günlük, haftalık veya özel aralıklarla tekrarlanan görevler oluşturun
+## Dokümantasyon
 
-### 📱 Modern Arayüz
-- **Jetpack Compose**: Modern ve akıcı kullanıcı arayüzü
-- **Material Design 3**: Google'ın en güncel tasarım dilini kullanır
-- **Takvim Görünümü**: Görevlerinizi tarih bazında görüntüleyin
-- **Kategori Filtreleme**: Görevleri kategori bazında filtreleyin
+| Dosya | Rol |
+| --- | --- |
+| Bu README | Ürün özeti, tamamlanan özellikler, kurulum, izinler |
+| [AGENTS.md](AGENTS.md) | AI agent indeksi ve mimari kurallar |
+| [docs/YASAM_ISLETIM_SISTEMI_PLAN.md](docs/YASAM_ISLETIM_SISTEMI_PLAN.md) | Sıradaki işler (boş; N tamam) |
 
-### 🔔 Bildirim Sistemi
-- **Akıllı Hatırlatmalar**: Görevleriniz için özelleştirilebilir bildirim zamanları
-- **Tam Zamanlı Bildirimler**: Android 13+ için exact alarm desteği
-- **Titreşim ve Ses**: Bildirimler için özelleştirilebilir uyarılar
+Çekirdek + H–N tamam. Room **5** (güncel şema; migration yok, destructive recreate), yedek **v16**.
 
-### 💾 Veri Yönetimi
-- **Room Database**: Güvenli ve hızlı yerel veri depolama
-- **Offline Çalışma**: İnternet bağlantısı olmadan tam işlevsellik
-- **Veri Senkronizasyonu**: Gerçek zamanlı görev güncellemeleri
+## Özellikler
 
-## 🛠️ Teknik Detaylar
+### Yaşam öğeleri
+- **Görev / etkinlik / hatırlatma / not / alışkanlık** (`LifeItemKind`); formda tür seçici
+- Alt görevler, yıldız, arşiv, tahmini süre (`estimatedMinutes`), enerji etiketi (`contextTag`)
+- Tekrarlayan öğeler; birden fazla hatırlatma offset’i
+- Hızlı ekleme (doğal dil + sesli: `yarın 15:00 doktor`, `alışkanlık su`, `eve gelince süt`, `@anne ara`)
+- **Günlük** (`journal_entries`); Bugün hub’da “bugünün günlüğü”; FAB’dan da
+- **Ekler** (`attachments`): app files kopyası; görev/kişi/varlık/proje FK; yedekte dosya içeriği
+- Paylaşılan liste **alışveriş / checklist** şablonları
+- Not → göreve çevirme; rutin şablonları (sabah / akşam)
+- Alışkanlık tamamlaması `habit_logs` üzerinden (görev tamamlamadan ayrı)
+- İlaç / doz alanları + doz penceresi / kaçırma durumu (hatırlatma dili; tıbbi cihaz / teşhis iddiası yok)
+- **GTD**: `inbox` / `next` / `waiting` / `someday` (scheduled = NEXT veya WAITING)
+- Görev bağımlılığı: `blockedByTaskId` (engellenen tamamlamada uyarı)
 
-### Geliştirme Ortamı
-- **Kotlin**: %100 Kotlin ile geliştirilmiştir
-- **Android SDK**: Minimum API 33 (Android 13+)
-- **Target SDK**: API 36
-- **Java Version**: 17
+### Organizasyon (Faz H) ve hedefler (Faz J)
+- **Projeler** (`projects` + `tasks.projectId`); form ve Bugün/Alanlar filtre
+- **Hedefler** (`goals`: metrik, dönem, `categoryId`, isteğe bağlı `projectId` / `linkedHabitId`); ilerleme habit log veya proje görevlerinden
+- Alanlar dashboard: açık proje, hedef ilerleme, haftalık yük
+- Global arama + komut paleti (görev, kişi, varlık, proje, hedef, alan)
+- Haftalık **life review** sihirbazı
 
-### Kullanılan Teknolojiler
-- **Jetpack Compose**: UI framework
-- **Material Design 3**: Tasarım sistemi
-- **Room Database**: Veritabanı ORM
-- **ViewModel & LiveData**: MVVM mimarisi
-- **Navigation Compose**: Sayfa geçişleri
-- **BroadcastReceiver**: Bildirim sistemi
+### Bugün, Plan, Alanlar
+- **Bugün** hub: gecikenler, görevler, etkinlikler, alışkanlıklar, not inbox, bağlamlı hatırlatmalar, iletişim / bakım şeritleri, yük özeti
+- **Plan** tek sekmede Takvim | Ajanda; geniş ekranda takvim + liste
+- Zaman blokları (`estimatedMinutes` / EVENT) ve haftalık yoğunluk ısı şeridi
+- Takvimde etkinlik ve **doğum günü** işaretleri
+- **Alanlar** yaşam alanı omurgası; **Daha fazla** hub (İnsanlar, Varlıklar, Finans, Projeler, Yerler, paylaşılan listeler, yedek, ayarlar)
+- FAB **Oluştur** menüsü: görev / alışkanlık / etkinlik / hatırlatma / not / kişi / varlık / proje / hedef / günlük
+- Odak modu (tek taahhüt + zamanlayıcı); haftalık içgörü (yargılamayan dil)
+- İnsanlar ve Varlıklar (bağ + bakım / fatura hatırlatması; **Contacts import** + birleştirme / geri alma)
+- Paylaşılan listeler (sahip/üye, davet süresi/yenileme; ince **aile panosu**; sosyal feed yok)
 
-### Mimari
-- **MVVM Pattern**: Model-View-ViewModel mimarisi
-- **Repository Pattern**: Veri erişim katmanı
-- **Dependency Injection**: Manuel dependency management
-- **Clean Architecture**: Katmanlı mimari yaklaşımı
+### Yerler ve takvim (Faz I)
+- **Yer kartları** (`places`: Ev / İş / özel); eski geofence Ev/İş tercihleri migrate edilir
+- Konum (geofence) hatırlatmalarında kayıtlı yerlerden seçim
+- **ICS** dosya içe ve dışa aktarma
+- **CalendarContract** opt-in cihaz takvimi senkronu (çakışma: son yazan veya takvim-birincil; kapalıyken I/O yok)
 
-## 📦 Kurulum
+### Finans ve sağlık (Faz L)
+- **Finans panosu**: tekrarlayan Finans alanı TASK’ları + `CreateBillReminderUseCase`
+- İnce **`expense_logs`** (tam muhasebe / banka agregasyonu değil)
+- Fiş **OCR** (ML Kit on-device; kullanıcı onayından sonra kayıt)
+- **Health Connect** opt-in → Bugün habit bağlamında adım; kapalıyken okuma yok
+- İlaç programı cilası: `doseWindowMinutes` + yaklaşıyor / doz zamanı / pencere geçti / alındı
 
-### Gereksinimler
-- Android Studio Hedgehog veya üzeri
-- Android SDK 33+
-- Java 17
+### Bildirimler ve bağlam
+- Exact alarm; bildirimden ertele / tamamla
+- Konum (geofence), Wi‑Fi SSID ve **Bluetooth / araç** bağlamlı hatırlatmalar; sessiz saatler
+- Günlük digest; widget ile aynı truth
 
-### Adımlar
-1. Projeyi klonlayın:
-   ```bash
-   git clone [repository-url]
-   cd Reminder
-   ```
+### Veri, yedek ve süreklilik
+- Room + DataStore; internet gerekmez. Şema değişince yerel DB yeniden oluşur — süreklilik yedek/sync ile
+- JSON yedek **v16** (Contacts lookup/batch + shared list membership/expiry) ve .ics içe/dışa aktarma
+- Opt-in şifreli yedek (PBKDF2 + AES-GCM zarf)
+- Opt-in sync: **SAF DocumentTree** veya **WebDAV** (varsayılan kapalı; yerel-only her zaman) + **WorkManager otomatik sync** + pull’da **çakışma önizleme** (onaylı restore)
+- **Android Auto Backup** kuralları (Room + DataStore; sync secrets hariç)
+- Tema, dinamik renk, quiet hours, uygulama kilidi (biyometri)
 
-2. Android Studio'da projeyi açın
+### Widget, kısayollar ve platform (Faz M)
+- Glance **Bugün** widget’ı: özet, habit toggle, Bugün / Odak / Günlük deep link
+- Launcher kısayolları + **App Functions** (ekle, özetle, odak, journal)
 
-3. Gradle sync işlemini tamamlayın
+## Mimari
 
-4. Uygulamayı çalıştırın (F5 veya Run butonu)
+```
+UI (Compose)  →  ViewModel (TaskUiState / TaskUserAction)
+                      ↓
+                 Domain (UseCase + modeller)
+                      ↓
+                 Data (Repository → Room / DataStore)
+```
 
-## 🎯 Kullanım
+- **MVVM + UDF**: `TaskUiState` / `TaskUserAction` / `TaskUserMessage`
+- **Navigation 3**: üst seviye sekmeler + ikincil rotalar (`NavDisplay`)
+- **Domain**: UI Room entity görmez
+- **Hilt**, bildirim coordinator’ları, Glance widget
 
-### Görev Oluşturma
-1. Ana ekranda "+" butonuna tıklayın
-2. Görev başlığı ve açıklamasını girin
-3. Tarih ve saat seçin
-4. Kategori ve öncelik seviyesini belirleyin
-5. Tekrarlama ayarlarını yapın (isteğe bağlı)
-6. "Ekle" butonuna tıklayın
+| Paket | Rol |
+| --- | --- |
+| `ui/` | Ekranlar, bileşenler, ViewModel, navigasyon, tema |
+| `domain/` | Modeller, use case’ler, repository arayüzleri |
+| `data/` | Room, mapper, repository, backup, sync, calendar, preferences |
+| `notification/` | Alarm, geofence, Wi‑Fi, Bluetooth, digest |
+| `widget/` | Bugün widget’ı |
+| `appfunctions/` | App Functions (ekle / özet / odak / journal) |
+| `di/` | Hilt modülleri |
 
-### Kategori Yönetimi
-- Görev eklerken yeni kategori oluşturabilirsiniz
-- Kategoriler için renk ve ikon seçebilirsiniz
-- Kategori bazında görev filtreleme yapabilirsiniz
+## Teknolojiler
 
-### Bildirim Ayarları
-- Görev oluştururken bildirim zamanını ayarlayın
-- Sistem ayarlarından bildirim izinlerini verin
-- Bildirimler için özel ses ve titreşim seçenekleri
+| Alan | Seçim |
+| --- | --- |
+| Dil | Kotlin |
+| UI | Jetpack Compose, Material 3 |
+| Navigasyon | Navigation 3 |
+| DI | Hilt |
+| Veritabanı | Room |
+| Ayarlar | DataStore Preferences |
+| Asenkron | Coroutines + Flow |
+| Widget | Glance AppWidget |
+| Arka plan | WorkManager (opt-in otomatik G1 sync) |
+| Agent / kısayol | App Functions + launcher shortcuts |
+| Güvenlik | BiometricPrompt; sync parolası EncryptedSharedPreferences |
+| Build | AGP 9.x (built-in Kotlin), KSP, Compose BOM, R8 + Baseline Profiles |
 
-## 🔐 İzinler
+## Modüller
 
-Uygulama aşağıdaki izinleri gerektirir:
-- `POST_NOTIFICATIONS`: Bildirim gönderme
-- `SCHEDULE_EXACT_ALARM`: Tam zamanlı alarm kurma
-- `USE_EXACT_ALARM`: Alarm kullanma
-- `WAKE_LOCK`: Cihazı uyandırma
-- `VIBRATE`: Titreşim
+| Modül | Açıklama |
+| --- | --- |
+| `:app` | Ana uygulama |
+| `:baseline-profile` | Baseline Profile üretimi |
 
-## 📱 Desteklenen Sürümler
+## Gereksinimler
 
-- **Minimum Android**: 13 (API 33)
-- **Önerilen**: Android 14+ (API 34+)
-- **Target**: Android 15 (API 36)
+- Android Studio (güncel)
+- JDK 17
+- minSdk 36 (Android 16+)
+- compileSdk / targetSdk 37
 
-## 🤝 Katkıda Bulunma
+## Kurulum
 
-1. Fork yapın
-2. Feature branch oluşturun (`git checkout -b feature/amazing-feature`)
-3. Değişikliklerinizi commit edin (`git commit -m 'Add amazing feature'`)
-4. Branch'inizi push edin (`git push origin feature/amazing-feature`)
-5. Pull Request oluşturun
+```bash
+git clone <repository-url>
+cd Reminder_Android
+```
 
-## 📄 Lisans
+1. Projeyi Android Studio’da açın
+2. Gradle sync tamamlayın
+3. Emülatör veya cihazda Run ile çalıştırın
 
-Bu proje MIT lisansı altında lisanslanmıştır. Detaylar için [LICENSE](LICENSE) dosyasına bakın.
+## Kullanım özeti
 
-## 👨‍💻 Geliştirici
+1. **Bugün** hub’dan güne bakın; hızlı ekleme veya form ile öğe oluşturun
+2. Plan’da gün seçin veya Ajanda ile yaklaşanlara bakın; Alanlar / proje / GTD ile filtreleyin
+3. Daha fazla → İnsanlar / Varlıklar / Finans / Projeler / Yerler / Paylaşılan listeler
+4. Yedekleme: düz JSON, şifreli zarf veya .ics (içe/dışa)
+5. Ayarlar: tema, kilit, konum hatırlatma, quiet hours, isteğe bağlı sync klasörü, isteğe bağlı cihaz takvimi / Health Connect
+6. İsteğe bağlı Bugün widget’ı ve launcher kısayolları
 
-Bu uygulama modern Android geliştirme pratikleri kullanılarak geliştirilmiştir.
+## İzinler
 
----
+| İzin | Amaç |
+| --- | --- |
+| `POST_NOTIFICATIONS` | Hatırlatma bildirimleri |
+| `SCHEDULE_EXACT_ALARM` | Tam zamanlı alarm |
+| `RECEIVE_BOOT_COMPLETED` | Açılış sonrası alarmları yeniden kurma |
+| `ACCESS_FINE_LOCATION` / arka plan konum | Bağlamlı (geofence) hatırlatmalar — Ayarlar’dan |
+| `NEARBY_WIFI_DEVICES` | Wi‑Fi SSID bağlam tetikleri (`neverForLocation`) |
+| `READ_CALENDAR` / `WRITE_CALENDAR` | Opt-in cihaz takvimi senkronu — Ayarlar’dan |
+| `READ_CONTACTS` | Opt-in rehber → İnsanlar import (birleştirme / geri alma) |
+| `INTERNET` | Opt-in WebDAV sync — Ayarlar’dan |
+| `health.READ_STEPS` | Opt-in Health Connect adım bağlamı — Ayarlar’dan |
+| `WAKE_LOCK` | Bildirim anında cihazı uyandırma |
+| `VIBRATE` | Titreşim |
+| `USE_BIOMETRIC` | Uygulama kilidi |
 
-**Not**: Bu uygulama Android 13+ sürümleri için optimize edilmiştir ve en iyi performansı bu sürümlerde gösterecektir.
+## Testler
+
+```bash
+./gradlew :app:testDebugUnitTest
+```

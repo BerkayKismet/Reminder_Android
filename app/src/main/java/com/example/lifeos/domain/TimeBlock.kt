@@ -1,0 +1,32 @@
+package com.example.lifeos.domain
+
+import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.domain.model.Task
+import java.time.LocalTime
+
+data class TimeBlock(
+    val task: Task,
+    val start: LocalTime,
+    val end: LocalTime,
+    val minutes: Int,
+)
+
+object TimeBlockPlanner {
+    fun blocksForDay(tasks: List<Task>): List<TimeBlock> {
+        return tasks
+            .filter {
+                !it.isArchived &&
+                    (it.kind == LifeItemKind.TASK ||
+                        it.kind == LifeItemKind.EVENT ||
+                        it.kind == LifeItemKind.REMINDER)
+            }
+            .map { task ->
+                val minutes = task.estimatedMinutes?.takeIf { it > 0 }
+                    ?: if (task.kind == LifeItemKind.EVENT) 60 else 30
+                val start = task.notificationTime
+                val end = start.plusMinutes(minutes.toLong())
+                TimeBlock(task = task, start = start, end = end, minutes = minutes)
+            }
+            .sortedBy { it.start }
+    }
+}

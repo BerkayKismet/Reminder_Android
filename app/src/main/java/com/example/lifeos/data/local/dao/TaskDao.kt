@@ -1,0 +1,323 @@
+package com.example.lifeos.data.local.dao
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import com.example.lifeos.data.local.entity.TaskEntity
+import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
+
+@Dao
+interface TaskDao {
+    @Query(
+        """
+        SELECT * FROM tasks
+        WHERE date = :date
+          AND kind != 'NOTE'
+          AND kind != 'REMINDER'
+          AND kind != 'HABIT'
+        ORDER BY createdAt ASC
+        """,
+    )
+    fun getTasksByDate(date: LocalDate): Flow<List<TaskEntity>>
+
+    @Query(
+        """
+        SELECT * FROM tasks
+        WHERE date = :date
+          AND kind != 'NOTE'
+          AND kind != 'REMINDER'
+          AND kind != 'HABIT'
+        ORDER BY createdAt ASC
+        """,
+    )
+    suspend fun getTasksByDateSync(date: LocalDate): List<TaskEntity>
+
+    @Query("SELECT * FROM tasks ORDER BY date ASC, createdAt ASC")
+    suspend fun getAllTasks(): List<TaskEntity>
+
+    @Query("SELECT * FROM tasks WHERE isArchived = 0 ORDER BY date ASC, createdAt ASC")
+    fun observeActiveTasks(): Flow<List<TaskEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTasks(tasks: List<TaskEntity>)
+
+    @Query("DELETE FROM tasks")
+    suspend fun deleteAllTasks()
+
+    @Query(
+        """
+        SELECT * FROM tasks
+        WHERE date BETWEEN :from AND :to
+          AND isCompleted = 0
+          AND isArchived = 0
+          AND kind != 'NOTE'
+          AND kind != 'HABIT'
+          AND kind != 'REMINDER'
+        ORDER BY date ASC, notificationTime ASC, createdAt ASC
+        """,
+    )
+    fun getUpcomingTasks(from: LocalDate, to: LocalDate): Flow<List<TaskEntity>>
+
+    @Query(
+        """
+        SELECT * FROM tasks
+        WHERE date < :before
+          AND isCompleted = 0
+          AND isArchived = 0
+          AND kind != 'NOTE'
+          AND kind != 'HABIT'
+          AND kind != 'REMINDER'
+        ORDER BY date ASC, notificationTime ASC, createdAt ASC
+        """,
+    )
+    fun getOverdueTasks(before: LocalDate): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks WHERE seriesId = :seriesId")
+    suspend fun getTasksBySeriesId(seriesId: Long): List<TaskEntity>
+
+    @Query("SELECT * FROM tasks WHERE id = :id LIMIT 1")
+    suspend fun getTaskById(id: Long): TaskEntity?
+
+    @Query(
+        """
+        SELECT * FROM tasks
+        WHERE hasNotification = 1
+          AND isCompleted = 0
+          AND isArchived = 0
+          AND date >= :from
+          AND kind != 'NOTE'
+        """,
+    )
+    suspend fun getSchedulableTasks(from: LocalDate): List<TaskEntity>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertTask(task: TaskEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertTask(task: TaskEntity): Long
+
+    @Update
+    suspend fun updateTask(task: TaskEntity)
+
+    @Delete
+    suspend fun deleteTask(task: TaskEntity)
+
+    @Query("DELETE FROM tasks WHERE seriesId = :seriesId")
+    suspend fun deleteBySeriesId(seriesId: Long)
+
+    @Query("SELECT id FROM tasks WHERE seriesId = :seriesId")
+    suspend fun getTaskIdsBySeriesId(seriesId: Long): List<Long>
+
+    @Query("UPDATE tasks SET isCompleted = :isCompleted WHERE id = :id")
+    suspend fun updateTaskCompletion(id: Long, isCompleted: Boolean)
+
+    @Query("UPDATE tasks SET isArchived = :isArchived WHERE id = :id")
+    suspend fun updateTaskArchived(id: Long, isArchived: Boolean)
+
+    @Query("UPDATE tasks SET manualOrder = :manualOrder WHERE id = :id")
+    suspend fun updateManualOrder(id: Long, manualOrder: Int)
+
+    @Query("SELECT COALESCE(MAX(manualOrder), -1) FROM tasks WHERE date = :date")
+    suspend fun getMaxManualOrder(date: LocalDate): Int
+
+    @Query("SELECT * FROM tasks WHERE isRepeating = 1 AND id = seriesId AND isArchived = 0")
+    suspend fun getRepeatingSeriesAnchors(): List<TaskEntity>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM tasks WHERE seriesId = :seriesId AND date = :date)")
+    suspend fun hasOccurrence(seriesId: Long, date: LocalDate): Boolean
+
+    @Query("SELECT * FROM tasks WHERE seriesId = :seriesId AND date = :date LIMIT 1")
+    suspend fun getOccurrence(seriesId: Long, date: LocalDate): TaskEntity?
+
+    @Query(
+        """
+        SELECT DISTINCT date FROM tasks
+        WHERE date BETWEEN :startDate AND :endDate
+          AND isArchived = 0
+          AND kind = 'TASK'
+        """,
+    )
+    suspend fun getTaskDatesInRange(startDate: LocalDate, endDate: LocalDate): List<LocalDate>
+
+    @Query(
+        """
+        SELECT DISTINCT date FROM tasks
+        WHERE date BETWEEN :startDate AND :endDate
+          AND isArchived = 0
+          AND kind = 'EVENT'
+        """,
+    )
+    suspend fun getEventDatesInRange(startDate: LocalDate, endDate: LocalDate): List<LocalDate>
+
+    @Query("UPDATE tasks SET seriesId = :seriesId WHERE id = :id")
+    suspend fun updateSeriesId(id: Long, seriesId: Long)
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM tasks
+        WHERE date = :date AND isArchived = 0 AND kind != 'NOTE' AND kind != 'HABIT'
+        """,
+    )
+    suspend fun countTasksOn(date: LocalDate): Int
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM tasks
+        WHERE date = :date
+          AND isCompleted = 1
+          AND isArchived = 0
+          AND kind != 'NOTE'
+          AND kind != 'HABIT'
+        """,
+    )
+    suspend fun countCompletedOn(date: LocalDate): Int
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM tasks
+        WHERE date BETWEEN :from AND :to
+          AND isArchived = 0
+          AND kind != 'NOTE'
+          AND kind != 'HABIT'
+        """,
+    )
+    suspend fun countTasksBetween(from: LocalDate, to: LocalDate): Int
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM tasks
+        WHERE date BETWEEN :from AND :to
+          AND isCompleted = 1
+          AND isArchived = 0
+          AND kind != 'NOTE'
+          AND kind != 'HABIT'
+        """,
+    )
+    suspend fun countCompletedBetween(from: LocalDate, to: LocalDate): Int
+
+    @Query(
+        """
+        SELECT DISTINCT date FROM tasks
+        WHERE isCompleted = 1 AND isArchived = 0 AND date <= :until
+        ORDER BY date DESC
+        """,
+    )
+    suspend fun getCompletedDates(until: LocalDate): List<LocalDate>
+
+    @Query(
+        """
+        SELECT * FROM tasks
+        WHERE kind = 'HABIT' AND isArchived = 0
+        ORDER BY manualOrder ASC, createdAt ASC
+        """,
+    )
+    fun observeActiveHabits(): Flow<List<TaskEntity>>
+
+    @Query(
+        """
+        SELECT * FROM tasks
+        WHERE kind = 'HABIT' AND isArchived = 0
+        ORDER BY manualOrder ASC, createdAt ASC
+        """,
+    )
+    suspend fun getActiveHabits(): List<TaskEntity>
+
+    @Query(
+        """
+        SELECT * FROM tasks
+        WHERE date = :date
+          AND isArchived = 0
+          AND kind != 'HABIT'
+          AND kind != 'NOTE'
+        ORDER BY notificationTime ASC, manualOrder ASC, createdAt ASC
+        """,
+    )
+    fun observeNonHabitItemsForDate(date: LocalDate): Flow<List<TaskEntity>>
+
+    @Query(
+        """
+        SELECT * FROM tasks
+        WHERE kind = 'NOTE' AND isArchived = 0
+        ORDER BY createdAt DESC
+        """,
+    )
+    fun observeInboxNotes(): Flow<List<TaskEntity>>
+
+    @Query(
+        """
+        SELECT * FROM tasks
+        WHERE kind = 'NOTE' AND isArchived = 0
+        ORDER BY createdAt DESC
+        """,
+    )
+    suspend fun getInboxNotes(): List<TaskEntity>
+
+    @Query(
+        """
+        SELECT * FROM tasks
+        WHERE kind = 'REMINDER'
+          AND isArchived = 0
+          AND isCompleted = 0
+          AND contextTrigger IN ('ARRIVE', 'EXIT', 'WIFI', 'BLUETOOTH')
+        ORDER BY createdAt DESC
+        """,
+    )
+    fun observeContextReminders(): Flow<List<TaskEntity>>
+
+    @Query(
+        """
+        SELECT * FROM tasks
+        WHERE kind = 'REMINDER'
+          AND isArchived = 0
+          AND isCompleted = 0
+          AND (
+            (
+              contextTrigger IN ('ARRIVE', 'EXIT')
+              AND latitude IS NOT NULL
+              AND longitude IS NOT NULL
+            )
+            OR (
+              contextTrigger = 'WIFI'
+              AND wifiSsid IS NOT NULL
+            )
+            OR (
+              contextTrigger = 'BLUETOOTH'
+              AND bluetoothName IS NOT NULL
+            )
+          )
+        ORDER BY createdAt DESC
+        """,
+    )
+    suspend fun getSchedulableContextReminders(): List<TaskEntity>
+
+    @Query("SELECT * FROM tasks WHERE personId = :personId")
+    suspend fun getTasksByPersonId(personId: Long): List<TaskEntity>
+
+    @Query("SELECT * FROM tasks WHERE assetId = :assetId")
+    suspend fun getTasksByAssetId(assetId: Long): List<TaskEntity>
+
+    @Query("UPDATE tasks SET personId = NULL WHERE personId = :personId")
+    suspend fun clearPersonLinks(personId: Long)
+
+    @Query("UPDATE tasks SET personId = :toPersonId WHERE personId = :fromPersonId")
+    suspend fun reassignPersonLinks(fromPersonId: Long, toPersonId: Long)
+
+    @Query("UPDATE tasks SET assetId = NULL WHERE assetId = :assetId")
+    suspend fun clearAssetLinks(assetId: Long)
+
+    @Query("SELECT * FROM tasks WHERE sharedListId = :sharedListId")
+    suspend fun getTasksBySharedListId(sharedListId: Long): List<TaskEntity>
+
+    @Query("SELECT * FROM tasks WHERE projectId = :projectId")
+    suspend fun getTasksByProjectId(projectId: Long): List<TaskEntity>
+
+    @Query("UPDATE tasks SET sharedListId = NULL WHERE sharedListId = :sharedListId")
+    suspend fun clearSharedListLinks(sharedListId: Long)
+
+    @Query("UPDATE tasks SET projectId = NULL WHERE projectId = :projectId")
+    suspend fun clearProjectLinks(projectId: Long)
+}

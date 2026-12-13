@@ -1,0 +1,215 @@
+package com.example.lifeos.data.backup
+
+import com.example.lifeos.domain.ReminderOffsets
+import com.example.lifeos.domain.backup.BackupFieldParsers
+import com.example.lifeos.domain.model.ContextTriggerType
+import com.example.lifeos.domain.model.GtdStatus
+import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.domain.model.RepeatType
+import com.example.lifeos.domain.model.SubTask
+import com.example.lifeos.domain.model.Task
+import java.time.LocalDate
+import java.time.LocalTime
+import java.util.UUID
+import org.json.JSONArray
+import org.json.JSONObject
+
+internal object BackupTaskJson {
+    fun tasksToJson(tasks: List<Task>): JSONArray = tasks.toBackupJsonArray(::toJson)
+
+    fun tasksFrom(array: JSONArray): List<Task> {
+        return buildList {
+            for (i in 0 until array.length()) {
+                val obj = array.getJSONObject(i)
+                add(
+                    Task(
+                        id = obj.getLong("id"),
+                        title = obj.optString("title").ifBlank { obj.getString("taskItem") },
+                        description = obj.optString("description", ""),
+                        date = LocalDate.parse(obj.getString("date")),
+                        isCompleted = obj.optBoolean("isCompleted", false),
+                        isRepeating = obj.optBoolean("isRepeating", false),
+                        repeatInterval = obj.optInt("repeatInterval", 0),
+                        repeatType = runCatching {
+                            RepeatType.valueOf(obj.optString("repeatType", RepeatType.NONE.name))
+                        }.getOrDefault(RepeatType.NONE),
+                        createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
+                        notificationTime = runCatching {
+                            LocalTime.parse(obj.optString("notificationTime", "09:00"))
+                        }.getOrDefault(LocalTime.of(9, 0)),
+                        hasNotification = obj.optBoolean("hasNotification", true),
+                        remindBeforeOffsets = obj.parseRemindBeforeOffsets(),
+                        categoryId = obj.getLong("categoryId"),
+                        isStarred = obj.parseIsStarred(),
+                        isArchived = obj.optBoolean("isArchived", false),
+                        manualOrder = obj.optInt("manualOrder", obj.optLong("id", 0L).toInt()),
+                        seriesId = if (obj.isNull("seriesId")) null else obj.getLong("seriesId"),
+                        kind = LifeItemKind.fromStorage(
+                            obj.optString("kind").ifBlank {
+                                obj.optString("itemKind", LifeItemKind.TASK.name)
+                            },
+                        ),
+                        estimatedMinutes = if (obj.isNull("estimatedMinutes")) {
+                            null
+                        } else {
+                            obj.optInt("estimatedMinutes").takeIf { it > 0 }
+                        },
+                        rescheduleCount = obj.optInt("rescheduleCount", 0).coerceAtLeast(0),
+                        habitTargetPerDay = obj.optInt("habitTargetPerDay", 1).coerceAtLeast(1),
+                        isMedication = obj.optBoolean("isMedication", false),
+                        doseLabel = obj.optString("doseLabel").trim()
+                            .takeIf { it.isNotEmpty() },
+                        doseWindowMinutes = obj.optIntOrNull("doseWindowMinutes")
+                            ?.coerceIn(5, 24 * 60),
+                        contextTrigger = ContextTriggerType.fromStorage(
+                            obj.optString("contextTrigger", ContextTriggerType.NONE.name),
+                        ),
+                        contextTag = obj.optString("contextTag").trim()
+                            .takeIf { it.isNotEmpty() },
+                        placeKey = obj.optString("placeKey").trim().takeIf { it.isNotEmpty() },
+                        placeLabel = obj.optString("placeLabel").trim()
+                            .takeIf { it.isNotEmpty() },
+                        latitude = if (obj.isNull("latitude")) null else obj.optDouble("latitude"),
+                        longitude = if (obj.isNull("longitude")) {
+                            null
+                        } else {
+                            obj.optDouble("longitude")
+                        },
+                        geofenceRadiusMeters = obj.optInt("geofenceRadiusMeters", 150)
+                            .coerceIn(50, 2000),
+                        wifiSsid = obj.optString("wifiSsid").trim().trim('"')
+                            .takeIf { it.isNotEmpty() },
+                        bluetoothName = obj.optString("bluetoothName").trim()
+                            .takeIf { it.isNotEmpty() },
+                        personId = if (obj.isNull("personId")) null else obj.optLong("personId"),
+                        assetId = if (obj.isNull("assetId")) null else obj.optLong("assetId"),
+                        sharedListId = if (obj.isNull("sharedListId")) {
+                            null
+                        } else {
+                            obj.optLong("sharedListId")
+                        },
+                        projectId = if (obj.isNull("projectId")) {
+                            null
+                        } else {
+                            obj.optLong("projectId")
+                        },
+                        gtdStatus = GtdStatus.fromStorage(
+                            obj.optString("gtdStatus", GtdStatus.INBOX.name),
+                        ),
+                        blockedByTaskId = if (obj.isNull("blockedByTaskId")) {
+                            null
+                        } else {
+                            obj.optLong("blockedByTaskId")
+                        },
+                        subtasks = obj.optJSONArray("subtasks").toSubTaskList(),
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun toJson(task: Task): JSONObject {
+        return JSONObject()
+            .put("id", task.id)
+            .put("title", task.title)
+            .put("description", task.description)
+            .put("date", task.date.toString())
+            .put("isCompleted", task.isCompleted)
+            .put("isRepeating", task.isRepeating)
+            .put("repeatInterval", task.repeatInterval)
+            .put("repeatType", task.repeatType.name)
+            .put("createdAt", task.createdAt)
+            .put("notificationTime", task.notificationTime.toString())
+            .put("hasNotification", task.hasNotification)
+            .put(
+                "remindBeforeOffsets",
+                JSONArray().apply {
+                    ReminderOffsets.normalize(task.remindBeforeOffsets).forEach { put(it) }
+                },
+            )
+            .put("categoryId", task.categoryId)
+            .put("isStarred", task.isStarred)
+            .put("isArchived", task.isArchived)
+            .put("manualOrder", task.manualOrder)
+            .put("seriesId", task.seriesId)
+            .put("kind", task.kind.name)
+            .put("estimatedMinutes", task.estimatedMinutes)
+            .put("rescheduleCount", task.rescheduleCount)
+            .put("habitTargetPerDay", task.habitTargetPerDay)
+            .put("isMedication", task.isMedication)
+            .put("doseLabel", task.doseLabel)
+            .put("doseWindowMinutes", task.doseWindowMinutes)
+            .put("contextTrigger", task.contextTrigger.name)
+            .put("contextTag", task.contextTag)
+            .put("placeKey", task.placeKey)
+            .put("placeLabel", task.placeLabel)
+            .put("latitude", task.latitude)
+            .put("longitude", task.longitude)
+            .put("geofenceRadiusMeters", task.geofenceRadiusMeters)
+            .put("wifiSsid", task.wifiSsid)
+            .put("bluetoothName", task.bluetoothName)
+            .put("personId", task.personId)
+            .put("assetId", task.assetId)
+            .put("sharedListId", task.sharedListId)
+            .put("projectId", task.projectId)
+            .put("gtdStatus", task.gtdStatus.name)
+            .put("blockedByTaskId", task.blockedByTaskId)
+            .put(
+                "subtasks",
+                JSONArray().apply {
+                    task.subtasks.forEach { subtask ->
+                        put(
+                            JSONObject()
+                                .put("id", subtask.id)
+                                .put("title", subtask.title)
+                                .put("isCompleted", subtask.isCompleted),
+                        )
+                    }
+                },
+            )
+    }
+}
+
+private fun JSONObject.parseIsStarred(): Boolean {
+    val isStarred = if (has("isStarred")) optBoolean("isStarred", false) else null
+    val priority = if (isStarred == null) optString("priority", "NONE") else null
+    return BackupFieldParsers.resolveIsStarred(
+        isStarred = isStarred,
+        priority = priority,
+        isPinned = optBoolean("isPinned", false),
+    )
+}
+
+private fun JSONObject.parseRemindBeforeOffsets(): List<Int> {
+    val array = optJSONArray("remindBeforeOffsets")
+    if ((array != null) && (array.length() > 0)) {
+        return ReminderOffsets.normalize(
+            buildList {
+                for (i in 0 until array.length()) {
+                    add(array.getInt(i))
+                }
+            },
+        )
+    }
+    return ReminderOffsets.fromLegacyMinutes(optInt("remindBeforeMinutes", 0))
+}
+
+private fun JSONArray?.toSubTaskList(): List<SubTask> {
+    if (this == null) return emptyList()
+    return buildList {
+        for (i in 0 until length()) {
+            val obj = optJSONObject(i) ?: continue
+            val title = obj.optString("title").trim()
+            if (title.isEmpty()) continue
+            add(
+                SubTask(
+                    id = obj.optString("id").ifBlank {
+                        UUID.randomUUID().toString()
+                    },
+                    title = title,
+                    isCompleted = obj.optBoolean("isCompleted", false),
+                ),
+            )
+        }
+    }
+}

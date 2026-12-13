@@ -1,0 +1,87 @@
+package com.example.lifeos.di
+
+import android.content.Context
+import androidx.room.Room
+import com.example.lifeos.data.local.TaskDatabase
+import com.example.lifeos.data.local.dao.AssetDao
+import com.example.lifeos.data.local.dao.AttachmentDao
+import com.example.lifeos.data.local.dao.CategoryDao
+import com.example.lifeos.data.local.dao.ExpenseLogDao
+import com.example.lifeos.data.local.dao.GoalDao
+import com.example.lifeos.data.local.dao.HabitCompletionDao
+import com.example.lifeos.data.local.dao.JournalEntryDao
+import com.example.lifeos.data.local.dao.PersonDao
+import com.example.lifeos.data.local.dao.PlaceDao
+import com.example.lifeos.data.local.dao.ProjectDao
+import com.example.lifeos.data.local.dao.SharedListDao
+import com.example.lifeos.data.local.dao.TaskDao
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+object DatabaseModule {
+
+    @Provides
+    @Singleton
+    fun provideTaskDatabase(
+        @ApplicationContext context: Context,
+    ): TaskDatabase {
+        // Eski şema / bozulmuş dosyaları taşıma; tek temiz DB dosyası kullan.
+        TaskDatabase.LEGACY_DATABASE_NAMES.forEach { legacyName ->
+            context.deleteDatabase(legacyName)
+        }
+
+        return Room.databaseBuilder(
+            context,
+            TaskDatabase::class.java,
+            TaskDatabase.NAME,
+        )
+            // Şema yükseltme/düşürmede migration yoksa DB yeniden oluşturulur.
+            // Not: fallbackToDestructiveMigrationOnDowngrade() çağırma — requireMigration'ı
+            // tekrar true yapıp upgrade fallback'ini iptal eder (Room 2.8).
+            .fallbackToDestructiveMigration(dropAllTables = true)
+            .build()
+    }
+
+    @Provides
+    fun provideTaskDao(database: TaskDatabase): TaskDao = database.taskDao()
+
+    @Provides
+    fun provideCategoryDao(database: TaskDatabase): CategoryDao = database.categoryDao()
+
+    @Provides
+    fun provideHabitCompletionDao(database: TaskDatabase): HabitCompletionDao =
+        database.habitCompletionDao()
+
+    @Provides
+    fun providePersonDao(database: TaskDatabase): PersonDao = database.personDao()
+
+    @Provides
+    fun provideAssetDao(database: TaskDatabase): AssetDao = database.assetDao()
+
+    @Provides
+    fun provideSharedListDao(database: TaskDatabase): SharedListDao = database.sharedListDao()
+
+    @Provides
+    fun provideProjectDao(database: TaskDatabase): ProjectDao = database.projectDao()
+
+    @Provides
+    fun providePlaceDao(database: TaskDatabase): PlaceDao = database.placeDao()
+
+    @Provides
+    fun provideGoalDao(database: TaskDatabase): GoalDao = database.goalDao()
+
+    @Provides
+    fun provideJournalEntryDao(database: TaskDatabase): JournalEntryDao = database.journalEntryDao()
+
+    @Provides
+    fun provideAttachmentDao(database: TaskDatabase): AttachmentDao = database.attachmentDao()
+
+    @Provides
+    fun provideExpenseLogDao(database: TaskDatabase): ExpenseLogDao = database.expenseLogDao()
+}

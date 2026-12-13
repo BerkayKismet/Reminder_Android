@@ -1,0 +1,357 @@
+package com.example.lifeos.ui.screens
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.example.lifeos.R
+import com.example.lifeos.domain.model.Task
+import com.example.lifeos.ui.PlanPane
+import com.example.lifeos.ui.TaskSortOrder
+import com.example.lifeos.ui.TaskUiState
+import com.example.lifeos.ui.TaskUserAction
+import com.example.lifeos.ui.catalog.CatalogUiState
+import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.ui.components.AgendaSection
+import com.example.lifeos.ui.components.CalendarView
+import com.example.lifeos.ui.components.TaskList
+import com.example.lifeos.ui.components.TimeBlocksSection
+import com.example.lifeos.ui.components.WeeklyDensityRow
+
+@Composable
+internal fun CreateKindMenuItem(
+    labelRes: Int,
+    kind: LifeItemKind,
+    onSelect: (LifeItemKind) -> Unit,
+) {
+    DropdownMenuItem(
+        text = { Text(stringResource(labelRes)) },
+        onClick = { onSelect(kind) },
+    )
+}
+
+@Composable
+internal fun PlanTabContent(
+    uiState: TaskUiState,
+    catalog: CatalogUiState,
+    onAction: (TaskUserAction) -> Unit,
+    onOpenEditTask: (Task) -> Unit,
+    onOpenFocus: (Task) -> Unit,
+    useTwoPaneCalendar: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        val panes = PlanPane.entries
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+        ) {
+            panes.forEachIndexed { index, pane ->
+                SegmentedButton(
+                    selected = uiState.planPane == pane,
+                    onClick = { onAction(TaskUserAction.SetPlanPane(pane)) },
+                    shape = SegmentedButtonDefaults.itemShape(
+                        index = index,
+                        count = panes.size,
+                    ),
+                    label = {
+                        Text(
+                            text = stringResource(
+                                when (pane) {
+                                    PlanPane.CALENDAR -> R.string.plan_pane_calendar
+                                    PlanPane.AGENDA -> R.string.plan_pane_agenda
+                                },
+                            ),
+                        )
+                    },
+                )
+            }
+        }
+
+        when (uiState.planPane) {
+            PlanPane.CALENDAR -> {
+                CalendarDestination(
+                    uiState = uiState,
+                    catalog = catalog,
+                    onAction = onAction,
+                    onOpenEditTask = onOpenEditTask,
+                    onOpenFocus = onOpenFocus,
+                    useTwoPane = useTwoPaneCalendar,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            PlanPane.AGENDA -> {
+                AgendaSection(
+                    tasks = uiState.filteredUpcomingTasks,
+                    overdueTasks = uiState.filteredOverdueTasks,
+                    categories = catalog.categories,
+                    onTaskCompleted = { id, completed ->
+                        onAction(TaskUserAction.UpdateTaskCompletion(id, completed))
+                    },
+                    onTaskDeleted = { onAction(TaskUserAction.DeleteTask(it)) },
+                    onTaskDeletedCompletely = {
+                        onAction(TaskUserAction.DeleteTaskCompletely(it))
+                    },
+                    onTaskClick = onOpenEditTask,
+                    onTaskFocus = onOpenFocus,
+                    onTaskLongClick = { task ->
+                        onAction(TaskUserAction.EnterSelectionMode(task.id))
+                    },
+                    onTaskStarred = {
+                        onAction(TaskUserAction.ToggleTaskStarred(it))
+                    },
+                    selectionMode = uiState.selectionMode,
+                    selectedTaskIds = uiState.selectedTaskIds,
+                    onSelectionToggle = {
+                        onAction(TaskUserAction.ToggleTaskSelection(it))
+                    },
+                    onSubTaskCompleted = { taskId, subTaskId, completed ->
+                        onAction(
+                            TaskUserAction.UpdateSubTaskCompletion(
+                                taskId = taskId,
+                                subTaskId = subTaskId,
+                                isCompleted = completed,
+                            ),
+                        )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalendarDestination(
+    uiState: TaskUiState,
+    catalog: CatalogUiState,
+    onAction: (TaskUserAction) -> Unit,
+    onOpenEditTask: (Task) -> Unit,
+    onOpenFocus: (Task) -> Unit,
+    useTwoPane: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    @Composable
+    fun TaskPane(listModifier: Modifier) {
+        TaskList(
+            tasks = uiState.filteredTasks,
+            onTaskCompleted = { id, completed ->
+                onAction(TaskUserAction.UpdateTaskCompletion(id, completed))
+            },
+            onTaskDeleted = { onAction(TaskUserAction.DeleteTask(it)) },
+            onTaskDeletedCompletely = {
+                onAction(TaskUserAction.DeleteTaskCompletely(it))
+            },
+            onTaskClick = onOpenEditTask,
+            onTaskFocus = onOpenFocus,
+            onTaskLongClick = {
+                onAction(TaskUserAction.EnterSelectionMode(it.id))
+            },
+            onTaskStarred = {
+                onAction(TaskUserAction.ToggleTaskStarred(it))
+            },
+            selectionMode = uiState.selectionMode,
+            selectedTaskIds = uiState.selectedTaskIds,
+            onSelectionToggle = {
+                onAction(TaskUserAction.ToggleTaskSelection(it))
+            },
+            onSubTaskCompleted = { taskId, subTaskId, completed ->
+                onAction(
+                    TaskUserAction.UpdateSubTaskCompletion(
+                        taskId = taskId,
+                        subTaskId = subTaskId,
+                        isCompleted = completed,
+                    ),
+                )
+            },
+            reorderEnabled = (uiState.sortOrder == TaskSortOrder.MANUAL) &&
+                (!uiState.selectionMode),
+            onReorder = { onAction(TaskUserAction.ReorderTasks(it)) },
+            categories = catalog.categories,
+            modifier = listModifier,
+        )
+    }
+
+    if (useTwoPane) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                CalendarView(
+                    selectedDate = uiState.selectedDate,
+                    onDateSelected = { onAction(TaskUserAction.SelectDate(it)) },
+                    taskDates = uiState.taskDates,
+                    eventDates = uiState.eventDates,
+                    overdueDates = uiState.overdueDates,
+                    birthdayDates = catalog.birthdayDates(uiState.selectedDate.year),
+                ) { onAction(TaskUserAction.MonthChanged(it)) }
+                WeeklyDensityRow(
+                    tasks = uiState.activeTasks,
+                    anchorDate = uiState.selectedDate,
+                )
+                TimeBlocksSection(tasks = uiState.filteredTasks)
+            }
+            TaskPane(Modifier.weight(1f))
+        }
+    } else {
+        Column(
+            modifier = modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            CalendarView(
+                selectedDate = uiState.selectedDate,
+                onDateSelected = { onAction(TaskUserAction.SelectDate(it)) },
+                taskDates = uiState.taskDates,
+                eventDates = uiState.eventDates,
+                overdueDates = uiState.overdueDates,
+                birthdayDates = catalog.birthdayDates(uiState.selectedDate.year),
+                onMonthChanged = { onAction(TaskUserAction.MonthChanged(it)) },
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+            WeeklyDensityRow(
+                tasks = uiState.activeTasks,
+                anchorDate = uiState.selectedDate,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+            TimeBlocksSection(
+                tasks = uiState.filteredTasks,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+            TaskPane(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun SearchAndFilterSection(
+    searchQuery: String,
+    onSearchQueryChanged: (String) -> Unit,
+    filtersExpanded: Boolean,
+    activeFilterCount: Int,
+    onToggleFilters: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = onSearchQueryChanged,
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                placeholder = {
+                    Text(
+                        text = stringResource(R.string.search_tasks),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                shape = MaterialTheme.shapes.medium,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                    unfocusedBorderColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                        .copy(alpha = 0.35f),
+                ),
+            )
+            IconButton(
+                onClick = onToggleFilters,
+                modifier = Modifier
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(
+                        if (filtersExpanded || (activeFilterCount > 0)) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLowest
+                        },
+                    ),
+            ) {
+                Icon(
+                    imageVector = if (filtersExpanded) {
+                        Icons.Default.ExpandLess
+                    } else {
+                        Icons.Outlined.Tune
+                    },
+                    contentDescription = if (activeFilterCount > 0) {
+                        stringResource(R.string.filters_active, activeFilterCount)
+                    } else {
+                        stringResource(R.string.filters_label)
+                    },
+                    tint = if (filtersExpanded || (activeFilterCount > 0)) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = filtersExpanded,
+            enter = fadeIn() + slideInVertically { -it / 4 },
+            exit = fadeOut() + slideOutVertically { -it / 4 },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                content()
+            }
+        }
+    }
+}

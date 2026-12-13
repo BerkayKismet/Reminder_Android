@@ -1,0 +1,180 @@
+package com.example.lifeos.di
+
+import com.example.lifeos.data.attachment.ContentResolverAttachmentReader
+import com.example.lifeos.data.backup.BackupManager
+import com.example.lifeos.data.calendar.CalendarContractDeviceCalendarGateway
+import com.example.lifeos.data.contacts.ContactsContractGateway
+import com.example.lifeos.data.preferences.DefaultTaskTemplateRepository
+import com.example.lifeos.data.preferences.DefaultUserPreferencesRepository
+import com.example.lifeos.domain.calendar.DeviceCalendarGateway
+import com.example.lifeos.domain.contacts.ContactsGateway
+import com.example.lifeos.data.health.HealthConnectClientGateway
+import com.example.lifeos.data.ocr.MlKitReceiptTextRecognizer
+import com.example.lifeos.data.repository.DefaultAssetRepository
+import com.example.lifeos.data.repository.DefaultAttachmentRepository
+import com.example.lifeos.data.repository.DefaultCategoryRepository
+import com.example.lifeos.data.repository.DefaultExpenseRepository
+import com.example.lifeos.data.repository.DefaultGoalRepository
+import com.example.lifeos.data.repository.DefaultHabitRepository
+import com.example.lifeos.data.repository.DefaultJournalRepository
+import com.example.lifeos.data.repository.DefaultPersonRepository
+import com.example.lifeos.data.repository.DefaultPlaceRepository
+import com.example.lifeos.data.repository.DefaultProjectRepository
+import com.example.lifeos.data.repository.DefaultSharedListRepository
+import com.example.lifeos.data.repository.DefaultTaskRepository
+import com.example.lifeos.domain.attachment.ContentAttachmentReader
+import com.example.lifeos.domain.health.HealthConnectGateway
+import com.example.lifeos.domain.ocr.ReceiptTextRecognizer
+import com.example.lifeos.domain.repository.AssetRepository
+import com.example.lifeos.domain.repository.AttachmentRepository
+import com.example.lifeos.domain.repository.BackupRepository
+import com.example.lifeos.domain.repository.CategoryRepository
+import com.example.lifeos.domain.repository.ExpenseRepository
+import com.example.lifeos.domain.repository.GoalRepository
+import com.example.lifeos.domain.repository.HabitRepository
+import com.example.lifeos.domain.repository.JournalRepository
+import com.example.lifeos.domain.repository.PersonRepository
+import com.example.lifeos.domain.repository.PlaceRepository
+import com.example.lifeos.domain.repository.ProjectRepository
+import com.example.lifeos.domain.repository.SharedListRepository
+import com.example.lifeos.domain.repository.TaskRepository
+import com.example.lifeos.domain.repository.TaskTemplateRepository
+import com.example.lifeos.domain.repository.UserPreferencesRepository
+import com.example.lifeos.data.sync.GatedSyncTransport
+import com.example.lifeos.domain.sync.SyncTransport
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class RepositoryModule {
+
+    @Binds
+    @Singleton
+    abstract fun bindTaskRepository(
+        impl: DefaultTaskRepository,
+    ): TaskRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCategoryRepository(
+        impl: DefaultCategoryRepository
+    ): CategoryRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindHabitRepository(
+        impl: DefaultHabitRepository,
+    ): HabitRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindPersonRepository(
+        impl: DefaultPersonRepository,
+    ): PersonRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAssetRepository(
+        impl: DefaultAssetRepository,
+    ): AssetRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindSharedListRepository(
+        impl: DefaultSharedListRepository,
+    ): SharedListRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindProjectRepository(
+        impl: DefaultProjectRepository,
+    ): ProjectRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindPlaceRepository(
+        impl: DefaultPlaceRepository,
+    ): PlaceRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindGoalRepository(
+        impl: DefaultGoalRepository,
+    ): GoalRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindJournalRepository(
+        impl: DefaultJournalRepository,
+    ): JournalRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAttachmentRepository(
+        impl: DefaultAttachmentRepository,
+    ): AttachmentRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindExpenseRepository(
+        impl: DefaultExpenseRepository,
+    ): ExpenseRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindReceiptTextRecognizer(
+        impl: MlKitReceiptTextRecognizer,
+    ): ReceiptTextRecognizer
+
+    @Binds
+    @Singleton
+    abstract fun bindContentAttachmentReader(
+        impl: ContentResolverAttachmentReader,
+    ): ContentAttachmentReader
+
+    @Binds
+    @Singleton
+    abstract fun bindHealthConnectGateway(
+        impl: HealthConnectClientGateway,
+    ): HealthConnectGateway
+
+    @Binds
+    @Singleton
+    abstract fun bindUserPreferencesRepository(
+        impl: DefaultUserPreferencesRepository
+    ): UserPreferencesRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindBackupRepository(
+        impl: BackupManager
+    ): BackupRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindTaskTemplateRepository(
+        impl: DefaultTaskTemplateRepository
+    ): TaskTemplateRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindSyncTransport(
+        impl: GatedSyncTransport,
+    ): SyncTransport
+
+    @Binds
+    @Singleton
+    abstract fun bindDeviceCalendarGateway(
+        impl: CalendarContractDeviceCalendarGateway,
+    ): DeviceCalendarGateway
+
+    @Binds
+    @Singleton
+    abstract fun bindContactsGateway(
+        impl: ContactsContractGateway,
+    ): ContactsGateway
+}

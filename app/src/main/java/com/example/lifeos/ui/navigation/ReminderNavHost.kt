@@ -1,0 +1,552 @@
+package com.example.lifeos.ui.navigation
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.Today
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.dropUnlessResumed
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.ui.NavDisplay
+import com.example.lifeos.R
+import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.ui.HomeTab
+import com.example.lifeos.ui.TaskEditorState
+import com.example.lifeos.ui.TaskUiState
+import com.example.lifeos.ui.TaskUserAction
+import com.example.lifeos.ui.TaskUserMessage
+import com.example.lifeos.ui.catalog.CatalogUiState
+import com.example.lifeos.ui.screens.AddTaskScreen
+import com.example.lifeos.ui.screens.AssetsScreen
+import com.example.lifeos.ui.screens.BackupScreen
+import com.example.lifeos.ui.screens.CategoryManagementScreen
+import com.example.lifeos.ui.screens.FinanceBoardScreen
+import com.example.lifeos.ui.screens.FocusScreen
+import com.example.lifeos.ui.screens.GoalsScreen
+import com.example.lifeos.ui.screens.HomeScreen
+import com.example.lifeos.ui.screens.MoreScreen
+import com.example.lifeos.ui.screens.PeopleScreen
+import com.example.lifeos.ui.screens.PlacesScreen
+import com.example.lifeos.ui.screens.ProjectsScreen
+import com.example.lifeos.ui.screens.SettingsScreen
+import com.example.lifeos.ui.screens.SharedListsScreen
+import com.example.lifeos.ui.screens.UserMessageEffect
+import com.example.lifeos.ui.settings.SettingsUserAction
+import com.example.lifeos.ui.backup.BackupUserAction
+import com.example.lifeos.ui.catalog.CatalogUserAction
+import com.example.lifeos.ui.finance.FinanceUserAction
+import com.example.lifeos.ui.journal.JournalUserAction
+import com.example.lifeos.ui.settings.SettingsUiState
+import com.example.lifeos.domain.model.FinanceBoard
+import com.example.lifeos.domain.model.ReceiptOcrDraft
+
+@Composable
+fun ReminderNavHost(
+    uiState: TaskUiState,
+    editorState: TaskEditorState,
+    catalog: CatalogUiState,
+    onAction: (TaskUserAction) -> Unit,
+    onSettingsAction: (SettingsUserAction) -> Unit,
+    onBackupAction: (BackupUserAction) -> Unit,
+    pendingEncryptedImportUri: String?,
+    onCatalogAction: (CatalogUserAction) -> Unit,
+    onFinanceAction: (FinanceUserAction) -> Unit,
+    financeBoard: FinanceBoard,
+    pendingReceiptDraft: ReceiptOcrDraft?,
+    onJournalAction: (JournalUserAction) -> Unit,
+    showJournalEditor: Boolean,
+    settingsMessage: TaskUserMessage?,
+    settingsUi: SettingsUiState,
+    onSettingsMessageShown: () -> Unit,
+    snackbarHostState: SnackbarHostState,
+    modifier: Modifier = Modifier,
+) {
+    val navigationState = rememberNavigationState(
+        startRoute = TodayRoute,
+        topLevelRoutes = TopLevelRoutes,
+    )
+    val navigator = remember(navigationState) { Navigator(navigationState) }
+
+    LaunchedEffect(uiState.pendingOpenToday) {
+        if (uiState.pendingOpenToday) {
+            navigator.navigate(TodayRoute)
+            onAction(TaskUserAction.SetHomeTab(HomeTab.TODAY))
+            onAction(TaskUserAction.ConsumeOpenToday)
+        }
+    }
+
+    LaunchedEffect(uiState.pendingOpenFocusTaskId) {
+        val taskId = uiState.pendingOpenFocusTaskId ?: return@LaunchedEffect
+        navigator.navigate(FocusRoute(taskId))
+        onAction(TaskUserAction.ConsumeOpenFocus)
+    }
+
+    LaunchedEffect(uiState.pendingOpenJournal) {
+        if (uiState.pendingOpenJournal) {
+            onJournalAction(JournalUserAction.Show)
+            onAction(TaskUserAction.ConsumeOpenJournal)
+        }
+    }
+
+    val taskLinks = catalog.taskLinks(uiState.activeTasks)
+
+    val homeNavigation = HomeScreenNavigation(
+        onOpenSettings = dropUnlessResumed { navigator.navigate(SettingsRoute) },
+        onOpenBackup = dropUnlessResumed { navigator.navigate(BackupRoute) },
+        onOpenCategories = dropUnlessResumed { navigator.navigate(CategoriesRoute) },
+        onOpenPeople = dropUnlessResumed { navigator.navigate(PeopleRoute) },
+        onOpenAssets = dropUnlessResumed { navigator.navigate(AssetsRoute) },
+        onOpenProjects = dropUnlessResumed { navigator.navigate(ProjectsRoute) },
+        onOpenGoals = dropUnlessResumed { navigator.navigate(GoalsRoute) },
+        onOpenAddTask = dropUnlessResumed {
+            onAction(TaskUserAction.ShowTaskEditor)
+        },
+        onOpenAddKind = { kind: LifeItemKind ->
+            onAction(TaskUserAction.ShowTaskEditorForKind(kind))
+        },
+        onOpenEditTask = { task ->
+            onAction(TaskUserAction.ShowEditTaskDialog(task))
+        },
+    ) { task ->
+        navigator.navigate(FocusRoute(task.id))
+    }
+    val moreNavigation = MoreScreenNavigation(
+        onOpenSettings = homeNavigation.onOpenSettings,
+        onOpenBackup = homeNavigation.onOpenBackup,
+        onOpenCategories = homeNavigation.onOpenCategories,
+        onOpenPeople = homeNavigation.onOpenPeople,
+        onOpenAssets = homeNavigation.onOpenAssets,
+        onOpenFinance = dropUnlessResumed { navigator.navigate(FinanceRoute) },
+        onOpenSharedLists = dropUnlessResumed { navigator.navigate(SharedListsRoute) },
+        onOpenProjects = homeNavigation.onOpenProjects,
+        onOpenGoals = homeNavigation.onOpenGoals,
+        onOpenPlaces = dropUnlessResumed { navigator.navigate(PlacesRoute) },
+    )
+
+    LaunchedEffect(editorState.showTaskEditor, editorState.editingTask?.id) {
+        val editorOnTop = navigationState.currentKey().isTaskEditor()
+        when {
+            editorState.showTaskEditor && !editorOnTop -> {
+                navigator.popEditorIfPresent()
+                val target = editorState.editingTask?.id?.let(::EditTaskRoute) ?: AddTaskRoute
+                if (editorState.editingTask != null) {
+                    navigator.navigate(CalendarRoute)
+                    onAction(TaskUserAction.SetHomeTab(HomeTab.CALENDAR))
+                }
+                navigator.navigate(target)
+            }
+            !editorState.showTaskEditor && editorOnTop -> {
+                navigator.popEditorIfPresent()
+            }
+        }
+    }
+
+    val entryProvider: (NavKey) -> NavEntry<NavKey> = entryProvider {
+        entry<TodayRoute> {
+            HomeScreen(
+                uiState = uiState,
+                catalog = catalog,
+                homeTab = HomeTab.TODAY,
+                onAction = onAction,
+                onCatalogAction = onCatalogAction,
+                onJournalAction = onJournalAction,
+                showJournalEditor = showJournalEditor,
+                snackbarHostState = snackbarHostState,
+                navigation = homeNavigation,
+            )
+        }
+        entry<CalendarRoute> {
+            HomeScreen(
+                uiState = uiState,
+                catalog = catalog,
+                homeTab = HomeTab.CALENDAR,
+                onAction = onAction,
+                onCatalogAction = onCatalogAction,
+                onJournalAction = onJournalAction,
+                showJournalEditor = showJournalEditor,
+                snackbarHostState = snackbarHostState,
+                navigation = homeNavigation,
+            )
+        }
+        entry<AreasRoute> {
+            HomeScreen(
+                uiState = uiState,
+                catalog = catalog,
+                homeTab = HomeTab.AREAS,
+                onAction = onAction,
+                onCatalogAction = onCatalogAction,
+                onJournalAction = onJournalAction,
+                showJournalEditor = showJournalEditor,
+                snackbarHostState = snackbarHostState,
+                navigation = homeNavigation,
+            )
+        }
+        entry<MoreRoute> {
+            MoreScreen(navigation = moreNavigation)
+        }
+        entry<SettingsRoute> {
+            SettingsScreen(
+                preferences = uiState.preferences,
+                categories = catalog.categories,
+                hasWebDavPassword = settingsUi.hasWebDavPassword,
+                syncConflictPreview = settingsUi.syncConflictPreview,
+                onBack = dropUnlessResumed { navigator.goBack() },
+                onOpenBackup = dropUnlessResumed { navigator.navigate(BackupRoute) },
+                onAction = onSettingsAction,
+            )
+        }
+        entry<BackupRoute> {
+            BackupScreen(
+                onBack = dropUnlessResumed { navigator.goBack() },
+                onExport = { onBackupAction(BackupUserAction.ExportBackup(it)) },
+                onExportEncrypted = { uri, passphrase ->
+                    onBackupAction(BackupUserAction.ExportEncryptedBackup(uri, passphrase))
+                },
+                onExportIcs = { onBackupAction(BackupUserAction.ExportIcsBackup(it)) },
+                onImportIcs = { onBackupAction(BackupUserAction.ImportIcsBackup(it)) },
+                onImport = { uri, passphrase ->
+                    onBackupAction(BackupUserAction.ImportBackup(uri, passphrase))
+                },
+                pendingEncryptedImportUri = pendingEncryptedImportUri,
+            ) {
+                onBackupAction(BackupUserAction.CancelEncryptedImport)
+            }
+        }
+        entry<CategoriesRoute> {
+            CategoryManagementScreen(
+                categories = catalog.categories,
+                onBack = dropUnlessResumed { navigator.goBack() },
+                onAddCategory = { onCatalogAction(CatalogUserAction.AddCategory(it)) },
+                onEditCategory = { onCatalogAction(CatalogUserAction.UpdateCategory(it)) },
+                onDeleteCategory = { onCatalogAction(CatalogUserAction.DeleteCategory(it)) },
+            )
+        }
+        entry<PeopleRoute> {
+            PeopleScreen(
+                people = catalog.people,
+                linkedTasksByPersonId = taskLinks.byPersonId,
+                lastImportBatchId = catalog.lastImportBatchId,
+                mergeCandidates = catalog.mergeCandidates,
+                onBack = dropUnlessResumed { navigator.goBack() },
+                onUpsertPerson = { onCatalogAction(CatalogUserAction.UpsertPerson(it)) },
+                onArchivePerson = { onCatalogAction(CatalogUserAction.ArchivePerson(it)) },
+                onMarkContacted = { onCatalogAction(CatalogUserAction.MarkPersonContacted(it)) },
+                onImportContacts = { onCatalogAction(CatalogUserAction.ImportContacts) },
+                onUndoContactsImport = {
+                    onCatalogAction(CatalogUserAction.UndoContactsImport(it))
+                },
+                onMergePeople = { keepId, discardId ->
+                    onCatalogAction(CatalogUserAction.MergePeople(keepId, discardId))
+                },
+                onDismissMergeCandidates = {
+                    onCatalogAction(CatalogUserAction.DismissContactsMergeCandidates)
+                },
+                onOpenTask = { task -> onAction(TaskUserAction.ShowEditTaskDialog(task)) },
+            )
+        }
+        entry<FinanceRoute> {
+            FinanceBoardScreen(
+                board = financeBoard,
+                pendingReceiptDraft = pendingReceiptDraft,
+                onBack = dropUnlessResumed { navigator.goBack() },
+                onOpenTask = { task ->
+                    onAction(TaskUserAction.ShowEditTaskDialog(task))
+                },
+                onCreateBillReminder = { title ->
+                    onCatalogAction(CatalogUserAction.CreateBillReminder(title))
+                },
+                onAddExpense = { amountMinor, merchant, note ->
+                    onFinanceAction(
+                        FinanceUserAction.AddExpenseLog(
+                            amountMinor = amountMinor,
+                            merchant = merchant,
+                            note = note,
+                        ),
+                    )
+                },
+                onScanReceipt = { uri ->
+                    onFinanceAction(FinanceUserAction.ScanReceiptImage(uri))
+                },
+                onConfirmReceipt = { draft ->
+                    onFinanceAction(FinanceUserAction.ConfirmReceiptExpense(draft))
+                },
+                onDismissReceipt = {
+                    onFinanceAction(FinanceUserAction.DismissReceiptDraft)
+                },
+                onUpdateReceiptDraft = { draft ->
+                    onFinanceAction(FinanceUserAction.UpdateReceiptDraft(draft))
+                },
+            )
+        }
+        entry<AssetsRoute> {
+            AssetsScreen(
+                assets = catalog.assets,
+                linkedTasksByAssetId = taskLinks.byAssetId,
+                onBack = dropUnlessResumed { navigator.goBack() },
+                onUpsertAsset = { onCatalogAction(CatalogUserAction.UpsertAsset(it)) },
+                onArchiveAsset = { onCatalogAction(CatalogUserAction.ArchiveAsset(it)) },
+                onCreateMaintenanceReminder = {
+                    onCatalogAction(CatalogUserAction.CreateMaintenanceReminder(it))
+                },
+                onCreateBillReminder = { title, assetId ->
+                    onCatalogAction(CatalogUserAction.CreateBillReminder(title, assetId))
+                },
+                onOpenTask = { task -> onAction(TaskUserAction.ShowEditTaskDialog(task)) },
+            )
+        }
+        entry<SharedListsRoute> {
+            SharedListsScreen(
+                sharedLists = catalog.sharedLists,
+                linkedTasksBySharedListId = taskLinks.bySharedListId,
+                familyBoard = catalog.familyBoard,
+                onBack = dropUnlessResumed { navigator.goBack() },
+                onCreateList = { name, template ->
+                    onCatalogAction(CatalogUserAction.CreateSharedList(name, template))
+                },
+                onJoinByCode = { code, name ->
+                    onCatalogAction(CatalogUserAction.JoinSharedList(code, name))
+                },
+                onArchiveList = { onCatalogAction(CatalogUserAction.ArchiveSharedList(it)) },
+                onRenewInvite = {
+                    onCatalogAction(CatalogUserAction.RenewSharedListInvite(it))
+                },
+                onOpenTask = { task -> onAction(TaskUserAction.ShowEditTaskDialog(task)) },
+            )
+        }
+        entry<ProjectsRoute> {
+            ProjectsScreen(
+                projects = catalog.projects,
+                categories = catalog.categories,
+                linkedTasksByProjectId = taskLinks.byProjectId,
+                onBack = dropUnlessResumed { navigator.goBack() },
+                onUpsertProject = { onCatalogAction(CatalogUserAction.UpsertProject(it)) },
+                onArchiveProject = { onCatalogAction(CatalogUserAction.ArchiveProject(it)) },
+                onOpenTask = { task -> onAction(TaskUserAction.ShowEditTaskDialog(task)) },
+            )
+        }
+        entry<GoalsRoute> {
+            GoalsScreen(
+                goals = catalog.goals,
+                categories = catalog.categories,
+                projects = catalog.projects,
+                habits = uiState.activeTasks.filter { it.kind == LifeItemKind.HABIT },
+                activeTasks = uiState.activeTasks,
+                habitCompletions = catalog.habitCompletions,
+                onBack = dropUnlessResumed { navigator.goBack() },
+                onUpsertGoal = { onCatalogAction(CatalogUserAction.UpsertGoal(it)) },
+                onArchiveGoal = { onCatalogAction(CatalogUserAction.ArchiveGoal(it)) },
+            )
+        }
+        entry<PlacesRoute> {
+            PlacesScreen(
+                places = catalog.places,
+                onBack = dropUnlessResumed { navigator.goBack() },
+                onUpsertPlace = { onCatalogAction(CatalogUserAction.UpsertPlace(it)) },
+                onArchivePlace = { onCatalogAction(CatalogUserAction.ArchivePlace(it)) },
+                onCaptureCoordinates = { key ->
+                    onCatalogAction(CatalogUserAction.SavePlaceCoordinates(placeKey = key))
+                },
+            )
+        }
+        entry<AddTaskRoute> {
+            AddTaskScreen(
+                onBack = dropUnlessResumed {
+                    navigator.goBack()
+                    onAction(TaskUserAction.HideTaskEditor)
+                },
+                onSaveTask = { onAction(TaskUserAction.AddTask(it)) },
+                categories = catalog.categories,
+                people = catalog.people,
+                assets = catalog.assets,
+                sharedLists = catalog.sharedLists,
+                projects = catalog.projects,
+                places = catalog.places,
+                linkableTasks = uiState.activeTasks,
+                templates = uiState.templates,
+                onSaveTemplate = { name, form ->
+                    onAction(TaskUserAction.SaveTaskTemplate(name, form))
+                },
+                onManageCategories = dropUnlessResumed { navigator.navigate(CategoriesRoute) },
+                preferredKind = editorState.editorPreferredKind,
+                preferences = uiState.preferences,
+                defaultNotificationTime = uiState.preferences.defaultNotificationTime,
+                defaultRemindBeforeMinutes = uiState.preferences.defaultRemindBeforeMinutes,
+                defaultCategoryId = uiState.preferences.defaultCategoryId,
+            )
+        }
+        entry<EditTaskRoute> { key ->
+            val editingTask = remember(
+                key.taskId,
+                editorState.editingTask,
+                uiState.tasksForSelectedDate,
+                uiState.todayHub,
+            ) {
+                editorState.editingTask?.takeIf { it.id == key.taskId }
+                    ?: uiState.tasksForSelectedDate.find { it.id == key.taskId }
+                    ?: uiState.upcomingTasks.find { it.id == key.taskId }
+                    ?: uiState.overdueTasks.find { it.id == key.taskId }
+                    ?: uiState.todayHub.contextReminders.find { it.id == key.taskId }
+                    ?: uiState.activeTasks.find { it.id == key.taskId }
+            }
+            AddTaskScreen(
+                onBack = dropUnlessResumed {
+                    navigator.goBack()
+                    onAction(TaskUserAction.HideTaskEditor)
+                },
+                onSaveTask = { onAction(TaskUserAction.UpdateTask(it)) },
+                categories = catalog.categories,
+                people = catalog.people,
+                assets = catalog.assets,
+                sharedLists = catalog.sharedLists,
+                projects = catalog.projects,
+                places = catalog.places,
+                linkableTasks = uiState.activeTasks,
+                templates = uiState.templates,
+                onSaveTemplate = { name, form ->
+                    onAction(TaskUserAction.SaveTaskTemplate(name, form))
+                },
+                onManageCategories = dropUnlessResumed { navigator.navigate(CategoriesRoute) },
+                editingTask = editingTask,
+                preferredKind = editingTask?.kind ?: editorState.editorPreferredKind,
+                preferences = uiState.preferences,
+                defaultNotificationTime = uiState.preferences.defaultNotificationTime,
+                defaultRemindBeforeMinutes = uiState.preferences.defaultRemindBeforeMinutes,
+                defaultCategoryId = uiState.preferences.defaultCategoryId,
+                attachments = editorState.attachmentsForEditingTask,
+                onAddAttachment = { uri, name, mime ->
+                    val taskId = editingTask?.id ?: return@AddTaskScreen
+                    onAction(
+                        TaskUserAction.AddAttachmentFromUri(
+                            uri = uri,
+                            displayName = name,
+                            mimeType = mime,
+                            taskId = taskId,
+                        ),
+                    )
+                },
+            ) { id ->
+                onAction(TaskUserAction.DeleteAttachment(id))
+            }
+        }
+        entry<FocusRoute> { key ->
+            val focusTask = remember(
+                key.taskId,
+                uiState.activeTasks,
+                uiState.tasksForSelectedDate,
+                uiState.upcomingTasks,
+                uiState.overdueTasks,
+            ) {
+                uiState.activeTasks.find { it.id == key.taskId }
+                    ?: uiState.tasksForSelectedDate.find { it.id == key.taskId }
+                    ?: uiState.upcomingTasks.find { it.id == key.taskId }
+                    ?: uiState.overdueTasks.find { it.id == key.taskId }
+            }
+            FocusScreen(
+                task = focusTask,
+                preferences = uiState.preferences,
+                onBack = dropUnlessResumed { navigator.goBack() },
+                onComplete = { taskId ->
+                    onAction(TaskUserAction.UpdateTaskCompletion(taskId, isCompleted = true))
+                    navigator.goBack()
+                },
+            )
+        }
+    }
+
+    NavigationSuiteScaffold(
+        modifier = modifier,
+        navigationSuiteItems = {
+            TopLevelNavItems.forEach { item ->
+                val selected = navigationState.topLevelRoute == item.route
+                item(
+                    icon = {
+                        Icon(
+                            imageVector = item.icon,
+                            contentDescription = stringResource(item.labelRes),
+                        )
+                    },
+                    label = { Text(stringResource(item.labelRes)) },
+                    selected = selected,
+                    onClick = {
+                        navigator.navigate(item.route)
+                        onAction(TaskUserAction.SetHomeTab(item.homeTab))
+                    },
+                )
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.background,
+    ) {
+        val settingsSnackbarHostState = remember { SnackbarHostState() }
+        UserMessageEffect(
+            userMessage = settingsMessage,
+            snackbarHostState = settingsSnackbarHostState,
+            onMessageShown = onSettingsMessageShown,
+        )
+        Box(modifier = Modifier.fillMaxSize()) {
+            NavDisplay(
+                entries = navigationState.toDecoratedEntries(entryProvider),
+            ) {
+                val leavingEditor = navigationState.currentKey().isTaskEditor()
+                navigator.goBack()
+                if (leavingEditor) {
+                    onAction(TaskUserAction.HideTaskEditor)
+                }
+            }
+            SnackbarHost(
+                hostState = settingsSnackbarHostState,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+    }
+}
+
+private data class TopLevelNavItem(
+    val route: AppRoute,
+    val homeTab: HomeTab,
+    val icon: ImageVector,
+    val labelRes: Int,
+)
+
+private val TopLevelNavItems = listOf(
+    TopLevelNavItem(
+        route = TodayRoute,
+        homeTab = HomeTab.TODAY,
+        icon = Icons.Outlined.Today,
+        labelRes = R.string.tab_today,
+    ),
+    TopLevelNavItem(
+        route = CalendarRoute,
+        homeTab = HomeTab.CALENDAR,
+        icon = Icons.Outlined.CalendarMonth,
+        labelRes = R.string.tab_calendar,
+    ),
+    TopLevelNavItem(
+        route = AreasRoute,
+        homeTab = HomeTab.AREAS,
+        icon = Icons.Outlined.GridView,
+        labelRes = R.string.tab_areas,
+    ),
+    TopLevelNavItem(
+        route = MoreRoute,
+        homeTab = HomeTab.MORE,
+        icon = Icons.Outlined.MoreHoriz,
+        labelRes = R.string.tab_more,
+    ),
+)

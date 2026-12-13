@@ -1,0 +1,91 @@
+package com.example.lifeos.domain.model
+
+import java.time.LocalDate
+import java.time.LocalTime
+
+/**
+ * Domain model for a reminder task.
+ * Exposed by repositories to UI / use cases (Google app architecture).
+ */
+data class Task(
+    val id: Long = 0,
+    val title: String,
+    val description: String = "",
+    val date: LocalDate,
+    val isCompleted: Boolean = false,
+    val isRepeating: Boolean = false,
+    val repeatInterval: Int = 0,
+    val repeatType: RepeatType = RepeatType.NONE,
+    val createdAt: Long = System.currentTimeMillis(),
+    val notificationTime: LocalTime = LocalTime.of(9, 0),
+    val hasNotification: Boolean = true,
+    /**
+     * Minutes before [notificationTime] for each reminder.
+     * `0` means fire at notificationTime. Empty is treated as at-time only.
+     */
+    val remindBeforeOffsets: List<Int> = listOf(0),
+    val categoryId: Long,
+    val isStarred: Boolean = false,
+    val isArchived: Boolean = false,
+    /** Kullanıcı sürükle-bırak sırası; küçük değer üstte. */
+    val manualOrder: Int = 0,
+    /**
+     * Shared id for all occurrences of a repeating series.
+     * Anchor row uses `seriesId == id`. One-off tasks keep this null.
+     */
+    val seriesId: Long? = null,
+    val kind: LifeItemKind = LifeItemKind.TASK,
+    /** Tahmini süre (dakika); odak / time-boxing fazı için. */
+    val estimatedMinutes: Int? = null,
+    /** Bildirim erteleme / tarih kaydırma sayısı (içgörü; yargılamayan dil). */
+    val rescheduleCount: Int = 0,
+    /** Alışkanlık günlük hedef sayısı. */
+    val habitTargetPerDay: Int = 1,
+    /** Alışkanlık dikeyi: ilaç hatırlatması (tıbbi cihaz iddiası yok). */
+    val isMedication: Boolean = false,
+    /** Örn. "1 tablet", "5 ml". */
+    val doseLabel: String? = null,
+    /** Doz penceresi (dakika); null = varsayılan 60. */
+    val doseWindowMinutes: Int? = null,
+    /** Bağlamlı hatırlatma tetik türü (konum / Wi‑Fi). */
+    val contextTrigger: ContextTriggerType = ContextTriggerType.NONE,
+    /** Enerji / bağlam etiketi ([ContextTags]). */
+    val contextTag: String? = null,
+    /** Kayıtlı yer anahtarı: home / work / custom_*. */
+    val placeKey: String? = null,
+    val placeLabel: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val geofenceRadiusMeters: Int = 150,
+    /** Wi‑Fi SSID eşleşmesi (tırnaklar olmadan). */
+    val wifiSsid: String? = null,
+    /** Bluetooth cihaz adı eşleşmesi (araç / kulaklık). */
+    val bluetoothName: String? = null,
+    /** Opsiyonel kişi bağı (Faz D). */
+    val personId: Long? = null,
+    /** Opsiyonel varlık bağı (Faz D). */
+    val assetId: Long? = null,
+    /** Opsiyonel paylaşılan liste bağı (G2). */
+    val sharedListId: Long? = null,
+    /** Opsiyonel proje bağı (Faz H). */
+    val projectId: Long? = null,
+    /** GTD durumu; scheduled ayrı enum değil ([isGtdScheduled]). */
+    val gtdStatus: GtdStatus = GtdStatus.INBOX,
+    /** Bu görev tamamlanmadan önce bitmesi gereken görev (tek FK). */
+    val blockedByTaskId: Long? = null,
+    val subtasks: List<SubTask> = emptyList()
+) {
+    val hasContextTrigger: Boolean
+        get() = contextTrigger == ContextTriggerType.ARRIVE ||
+            contextTrigger == ContextTriggerType.EXIT ||
+            contextTrigger == ContextTriggerType.WIFI ||
+            contextTrigger == ContextTriggerType.BLUETOOTH
+    val hasLocationContextTrigger: Boolean
+        get() = contextTrigger == ContextTriggerType.ARRIVE ||
+            contextTrigger == ContextTriggerType.EXIT
+    val completedSubtaskCount: Int
+        get() = subtasks.count { it.isCompleted }
+
+    val subtaskProgressLabel: String?
+        get() = if (subtasks.isEmpty()) null else "$completedSubtaskCount/${subtasks.size}"
+}

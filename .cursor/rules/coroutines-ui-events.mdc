@@ -1,0 +1,38 @@
+---
+description: viewModelScope, Flow ve Google UDF userMessage kuralları
+globs: app/src/main/java/com/example/lifeos/ui/**/*.kt
+alwaysApply: false
+---
+
+# Coroutines & UI Events
+
+Google UDF: durum `StateFlow`/`uiState`. ViewModel kaynaklı geçici mesajlar **state** (`userMessage`); Channel/SharedFlow one-off event antipattern.
+
+## ViewModel
+
+- Uzun işler `viewModelScope.launch`; GlobalScope yok.
+- UI state: `StateFlow` + `stateIn` / `combine`.
+- Başarı/hata snackbar: `controls` / `uiState.userMessage = TaskUserMessage.…` (string resource ID değil, sealed mesaj; UI çevirir).
+- Mesaj gösterildikten sonra UI `TaskUserAction.UserMessageShown` gönderir → `userMessage = null`.
+- IO hatalarını yutma; kullanıcıya `userMessage` + log (gerekirse).
+- ViewModel’e `Context` / `Resources` / ham lokalize string koyma.
+
+```kotlin
+// ❌ BAD — Channel / SharedFlow one-off
+_events.send(BackupFailed)
+
+// ❌ BAD — ViewModel’de lokalize string
+uiState.copy(userMessage = "Yedek başarısız")
+
+// ✅ GOOD — state’te sealed mesaj; UI stringResource ile gösterir
+controls.update { it.copy(userMessage = TaskUserMessage.BackupFailed) }
+// UI gösterince:
+onAction(TaskUserAction.UserMessageShown)
+```
+
+## Compose
+
+- `collectAsStateWithLifecycle()`; düz `collectAsState` tercih etme.
+- `uiState.userMessage?.let { msg -> LaunchedEffect(msg) { showSnackbar…; onAction(UserMessageShown) } }`.
+- Ephemeral UI (filtre genişletme, dropdown) Compose `remember` ile kalabilir.
+- Receiver / widget yan etkilerini UI thread’de bloklama; mevcut coordinator yollarını kullan.

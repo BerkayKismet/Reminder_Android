@@ -1,0 +1,231 @@
+package com.example.lifeos
+
+import android.Manifest
+import android.app.AlarmManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.lifeos.domain.model.ThemeMode
+import com.example.lifeos.notification.NotificationReceiver
+import com.example.lifeos.ui.TaskUserAction
+import com.example.lifeos.ui.TaskViewModel
+import com.example.lifeos.ui.catalog.CatalogViewModel
+import com.example.lifeos.ui.components.AppLockScreen
+import com.example.lifeos.ui.screens.MainScreen
+import com.example.lifeos.ui.theme.LifeOsTheme
+import com.example.lifeos.widget.TodayTasksWidget
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.MutableStateFlow
+
+@AndroidEntryPoint
+class MainActivity : FragmentActivity() {
+
+    private val pendingNotificationTaskId = MutableStateFlow(NO_TASK_ID)
+    private val pendingQuickAdd = MutableStateFlow(value = false)
+    private val pendingTodayBrief = MutableStateFlow(value = false)
+    private val pendingOpenFocus = MutableStateFlow(value = false)
+    private val pendingOpenJournal = MutableStateFlow(value = false)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        applyIncomingIntent(intent)
+
+        setContent {
+            val viewModel: TaskViewModel = hiltViewModel()
+            val catalogViewModel: CatalogViewModel = hiltViewModel()
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val notificationTaskId by pendingNotificationTaskId.collectAsStateWithLifecycle()
+            val openQuickAdd by pendingQuickAdd.collectAsStateWithLifecycle()
+            val openTodayBrief by pendingTodayBrief.collectAsStateWithLifecycle()
+            val openFocus by pendingOpenFocus.collectAsStateWithLifecycle()
+            val openJournal by pendingOpenJournal.collectAsStateWithLifecycle()
+            val darkTheme = when (uiState.preferences.themeMode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+
+            var unlocked by remember { mutableStateOf(!uiState.preferences.appLockEnabled) }
+
+            LaunchedEffect(uiState.preferences.appLockEnabled) {
+                if (!uiState.preferences.appLockEnabled) {
+                    unlocked = true
+                }
+            }
+
+            val notificationPermissionLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission(),
+            ) { granted ->
+                viewModel.onAction(
+                    TaskUserAction.NotificationCapabilityChanged(
+                        notificationsGranted = granted,
+                        exactAlarmsAllowed = canScheduleExactAlarms(),
+                    ),
+                )
+            }
+
+            LaunchedEffect(Unit) {
+                if (!hasNotificationPermission()) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                viewModel.onAction(
+                    TaskUserAction.NotificationCapabilityChanged(
+                        notificationsGranted = hasNotificationPermission(),
+                        exactAlarmsAllowed = canScheduleExactAlarms(),
+                    ),
+                )
+            }
+
+            LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+                if (uiState.preferences.appLockEnabled) {
+                    unlocked = false
+                }
+            }
+
+            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+                viewModel.onAction(TaskUserAction.AppResumed)
+                viewModel.onAction(
+                    TaskUserAction.NotificationCapabilityChanged(
+                        notificationsGranted = hasNotificationPermission(),
+                        exactAlarmsAllowed = canScheduleExactAlarms(),
+                    ),
+                )
+            }
+
+            LaunchedEffect(notificationTaskId) {
+                if ((notificationTaskId != NO_TASK_ID) && unlocked) {
+                    pendingNotificationTaskId.value = NO_TASK_ID
+                    viewModel.onAction(
+                        TaskUserAction.OpenTaskFromNotification(notificationTaskId),
+                    )
+                }
+            }
+
+            LaunchedEffect(openQuickAdd, unlocked) {
+                if (openQuickAdd && unlocked) {
+                    pendingQuickAdd.value = false
+                    viewModel.onAction(TaskUserAction.ShowTaskEditor)
+                }
+            }
+
+            LaunchedEffect(openTodayBrief, unlocked) {
+                if (openTodayBrief && unlocked) {
+                    pendingTodayBrief.value = false
+                    viewModel.onAction(TaskUserAction.RequestTodayBrief)
+                }
+            }
+
+            LaunchedEffect(openFocus, unlocked) {
+                if (openFocus && unlocked) {
+                    pendingOpenFocus.value = false
+                    viewModel.onAction(TaskUserAction.RequestOpenFocus)
+                }
+            }
+
+            LaunchedEffect(openJournal, unlocked) {
+                if (openJournal && unlocked) {
+                    pendingOpenJournal.value = false
+                    viewModel.onAction(TaskUserAction.RequestOpenJournal)
+                }
+            }
+
+            LifeOsTheme(
+                darkTheme = darkTheme,
+                dynamicColor = uiState.preferences.useDynamicColor,
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background,
+                ) {
+                    if (!unlocked) {
+                        AppLockScreen(
+                            onUnlocked = { unlocked = true },
+                        )
+                    } else {
+                        MainScreen(
+                            viewModel = viewModel,
+                            catalogViewModel = catalogViewModel,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        applyIncomingIntent(intent)
+    }
+
+    private fun applyIncomingIntent(intent: Intent?) {
+        pendingNotificationTaskId.value = extractTaskId(intent)
+        pendingQuickAdd.value = extractQuickAdd(intent)
+        pendingTodayBrief.value = extractTodayBrief(intent)
+        pendingOpenFocus.value = extractOpenFocus(intent)
+        pendingOpenJournal.value = extractOpenJournal(intent)
+    }
+
+    private fun hasNotificationPermission(): Boolean {
+        return ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun canScheduleExactAlarms(): Boolean {
+        val alarmManager = getSystemService(ALARM_SERVICE) as AlarmManager
+        return alarmManager.canScheduleExactAlarms()
+    }
+
+    private fun extractTaskId(intent: Intent?): Long {
+        return intent?.getLongExtra(NotificationReceiver.EXTRA_TASK_ID, NO_TASK_ID) ?: NO_TASK_ID
+    }
+
+    private fun extractQuickAdd(intent: Intent?): Boolean {
+        intent ?: return false
+        return (intent.action == AppShortcutIntents.ACTION_QUICK_ADD) ||
+            intent.getBooleanExtra(TodayTasksWidget.EXTRA_OPEN_QUICK_ADD, false)
+    }
+
+    private fun extractTodayBrief(intent: Intent?): Boolean {
+        return intent?.action == AppShortcutIntents.ACTION_TODAY_BRIEF
+    }
+
+    private fun extractOpenFocus(intent: Intent?): Boolean {
+        intent ?: return false
+        return (intent.action == AppShortcutIntents.ACTION_OPEN_FOCUS) ||
+            intent.getBooleanExtra(AppShortcutIntents.EXTRA_OPEN_FOCUS, false)
+    }
+
+    private fun extractOpenJournal(intent: Intent?): Boolean {
+        intent ?: return false
+        return (intent.action == AppShortcutIntents.ACTION_OPEN_JOURNAL) ||
+            intent.getBooleanExtra(AppShortcutIntents.EXTRA_OPEN_JOURNAL, false)
+    }
+
+    companion object {
+        private const val NO_TASK_ID = -1L
+    }
+}

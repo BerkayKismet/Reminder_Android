@@ -1,0 +1,165 @@
+package com.example.lifeos.ui.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.SelectAll
+import androidx.compose.material.icons.filled.Unarchive
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.lifeos.R
+
+@Composable
+fun SelectionActionBar(
+    selectedCount: Int,
+    showArchivedOnly: Boolean,
+    onSelectAll: () -> Unit,
+    onClearSelection: () -> Unit,
+    onCompleteSelected: () -> Unit,
+    onArchiveSelected: () -> Unit,
+    onUnarchiveSelected: () -> Unit,
+    onDeleteSelected: () -> Unit,
+    onExit: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var showDeleteConfirm by remember { mutableStateOf(value = false) }
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        tonalElevation = 3.dp,
+        shadowElevation = 6.dp,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onExit) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(R.string.cancel)
+                        )
+                    }
+                    Text(
+                        text = pluralStringResource(
+                            R.plurals.selection_count,
+                            selectedCount,
+                            selectedCount
+                        ),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Row {
+                    IconButton(onClick = onSelectAll) {
+                        Icon(
+                            imageVector = Icons.Default.SelectAll,
+                            contentDescription = stringResource(R.string.selection_select_all)
+                        )
+                    }
+                    if (!showArchivedOnly) {
+                        IconButton(
+                            onClick = onCompleteSelected,
+                            enabled = selectedCount > 0
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.DoneAll,
+                                contentDescription = stringResource(R.string.selection_complete)
+                            )
+                        }
+                        IconButton(
+                            onClick = onArchiveSelected,
+                            enabled = selectedCount > 0
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Archive,
+                                contentDescription = stringResource(R.string.selection_archive)
+                            )
+                        }
+                    } else {
+                        IconButton(
+                            onClick = onUnarchiveSelected,
+                            enabled = selectedCount > 0
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Unarchive,
+                                contentDescription = stringResource(R.string.selection_unarchive)
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = { showDeleteConfirm = true },
+                        enabled = selectedCount > 0
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = stringResource(R.string.selection_delete)
+                        )
+                    }
+                }
+            }
+            if (selectedCount > 0) {
+                TextButton(onClick = onClearSelection) {
+                    Text(stringResource(R.string.selection_clear))
+                }
+            }
+        }
+    }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text(stringResource(R.string.delete_selected_title)) },
+            text = {
+                Text(
+                    pluralStringResource(
+                        R.plurals.delete_selected_message,
+                        selectedCount,
+                        selectedCount
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirm = false
+                        onDeleteSelected()
+                    }
+                ) {
+                    Text(stringResource(R.string.delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+}

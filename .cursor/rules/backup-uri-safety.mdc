@@ -1,0 +1,32 @@
+---
+description: JSON yedekleme sözleşmesi ve SAF URI güvenlik kuralları
+globs: app/src/main/java/com/example/lifeos/data/backup/**/*.kt,app/src/main/java/com/example/lifeos/ui/screens/BackupScreen.kt,app/src/main/java/com/example/lifeos/ui/screens/MainScreen.kt
+alwaysApply: false
+---
+
+# Backup & URI Güvenliği
+
+Yedekleme `BackupManager` + Storage Access Framework (SAF) üzerinden yürür.
+
+## Sözleşme
+
+- Format: JSON; kök alanlar `version`, `exportedAt`, `categories`, `tasks` (içerik sürümü `BackupFormats.VERSION`).
+- Şifreli zarf (G0, opt-in): `format=yasam-encrypted-backup` + PBKDF2/AES-GCM; düz v8 import kırılmaz.
+- Sürüm: içerik `version` daha yüksekse `require` ile reddet; geriye dönük alanları `opt*` ile oku.
+- Import transaction içinde (`database.withTransaction`); önce alarmları iptal et, sonra replace, sonra reschedule.
+- MIME / CreateDocument–OpenDocument launcher’ları MainScreen’deki mevcut akışla kalsın.
+
+## Güvenlik
+
+- Ham dosya yolu / `File` ile dışa-içe aktarma yazma; yalnızca kullanıcı seçimli `Uri` + `ContentResolver`.
+- URI’yi kalıcı permission olmadan saklama; tek seferlik okuma/yazma.
+- JSON parse hatalarını yutma → `TaskUserMessage.BackupFailed` (`uiState.userMessage`).
+- Import sonrası widget yenilemeyi ViewModel/koordinatör yolundan tetikle.
+
+```kotlin
+// ❌ BAD
+File("/sdcard/backup.json").writeText(json)
+
+// ✅ GOOD
+context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
+```

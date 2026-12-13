@@ -1,0 +1,465 @@
+package com.example.lifeos.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.lifeos.R
+import com.example.lifeos.domain.model.ContextTags
+import com.example.lifeos.domain.model.ContextTriggerType
+import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.domain.model.Place
+import com.example.lifeos.domain.model.PlaceKind
+import com.example.lifeos.domain.model.SavedPlaceKeys
+import com.example.lifeos.domain.model.TaskTemplate
+import com.example.lifeos.domain.model.UserPreferences
+
+@Composable
+internal fun AddTaskTemplateRow(
+    templates: List<TaskTemplate>,
+    onApply: (TaskTemplate) -> Unit,
+) {
+    Text(
+        text = stringResource(R.string.templates_label),
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier.padding(bottom = 8.dp),
+    )
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(bottom = 16.dp),
+    ) {
+        items(templates, key = { it.id }) { template ->
+            FilterChip(
+                selected = false,
+                onClick = { onApply(template) },
+                label = { Text(template.name) },
+            )
+        }
+    }
+}
+
+@Composable
+internal fun AddTaskKindSection(
+    state: AddTaskEditorState,
+    isEditing: Boolean,
+) {
+    Text(
+        text = stringResource(R.string.kind_label),
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier.padding(bottom = 8.dp),
+    )
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(bottom = 16.dp),
+    ) {
+        LifeItemKind.entries.forEach { kind ->
+            FilterChip(
+                selected = state.itemKind == kind,
+                onClick = { state.itemKind = kind },
+                enabled = !isEditing,
+                label = { Text(kindLabel(kind)) },
+            )
+        }
+    }
+    if (state.itemKind == LifeItemKind.HABIT) {
+        AddTaskHabitFields(state = state)
+    }
+}
+
+@Composable
+private fun kindLabel(kind: LifeItemKind): String {
+    return when (kind) {
+        LifeItemKind.TASK -> stringResource(R.string.kind_task)
+        LifeItemKind.HABIT -> stringResource(R.string.kind_habit)
+        LifeItemKind.EVENT -> stringResource(R.string.kind_event)
+        LifeItemKind.NOTE -> stringResource(R.string.kind_note)
+        LifeItemKind.REMINDER -> stringResource(R.string.kind_reminder)
+    }
+}
+
+@Composable
+private fun AddTaskHabitFields(state: AddTaskEditorState) {
+    Text(
+        text = stringResource(R.string.habit_target_label),
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier.padding(bottom = 8.dp),
+    )
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(bottom = 16.dp),
+    ) {
+        listOf(1, 2, 3, 5).forEach { target ->
+            FilterChip(
+                selected = state.habitTargetPerDay == target,
+                onClick = { state.habitTargetPerDay = target },
+                label = { Text(target.toString()) },
+            )
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.medication_toggle),
+            modifier = Modifier.weight(1f),
+            fontSize = 16.sp,
+        )
+        Switch(
+            checked = state.isMedication,
+            onCheckedChange = { state.isMedication = it },
+        )
+    }
+    if (state.isMedication) {
+        OutlinedTextField(
+            value = state.doseLabel,
+            onValueChange = { state.doseLabel = it },
+            label = { Text(stringResource(R.string.medication_dose_label)) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+            singleLine = true,
+        )
+        OutlinedTextField(
+            value = state.doseWindowMinutesText,
+            onValueChange = { state.doseWindowMinutesText = it.filter { ch -> ch.isDigit() } },
+            label = { Text(stringResource(R.string.medication_dose_window_label)) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+            singleLine = true,
+        )
+        Text(
+            text = stringResource(R.string.medication_disclaimer),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 16.dp),
+        )
+    }
+}
+
+@Composable
+internal fun AddTaskTitleFields(state: AddTaskEditorState) {
+    OutlinedTextField(
+        value = state.taskItem,
+        onValueChange = { state.taskItem = it },
+        label = { Text(stringResource(R.string.task_item_label)) },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp),
+    )
+    OutlinedTextField(
+        value = state.description,
+        onValueChange = { state.description = it },
+        label = { Text(stringResource(R.string.task_description_label)) },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 16.dp),
+        minLines = 2,
+    )
+}
+
+@Composable
+internal fun AddTaskEffortSection(state: AddTaskEditorState) {
+    OutlinedTextField(
+        value = state.estimatedMinutesText,
+        onValueChange = { state.estimatedMinutesText = it.filter(Char::isDigit).take(3) },
+        label = { Text(stringResource(R.string.estimated_minutes_label)) },
+        singleLine = true,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp),
+    )
+    Text(
+        text = stringResource(R.string.energy_label),
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier.padding(bottom = 8.dp),
+    )
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(bottom = 16.dp),
+    ) {
+        FilterChip(
+            selected = state.contextTag == null,
+            onClick = { state.contextTag = null },
+            label = { Text(stringResource(R.string.energy_none)) },
+        )
+        FilterChip(
+            selected = state.contextTag == ContextTags.ENERGY_LOW,
+            onClick = { state.contextTag = ContextTags.ENERGY_LOW },
+            label = { Text(stringResource(R.string.energy_low)) },
+        )
+        FilterChip(
+            selected = state.contextTag == ContextTags.ENERGY_MEDIUM,
+            onClick = { state.contextTag = ContextTags.ENERGY_MEDIUM },
+            label = { Text(stringResource(R.string.energy_medium)) },
+        )
+        FilterChip(
+            selected = state.contextTag == ContextTags.ENERGY_HIGH,
+            onClick = { state.contextTag = ContextTags.ENERGY_HIGH },
+            label = { Text(stringResource(R.string.energy_high)) },
+        )
+    }
+}
+
+@Composable
+internal fun AddTaskContextSection(
+    state: AddTaskEditorState,
+    places: List<Place>,
+    preferences: UserPreferences,
+) {
+    Text(
+        text = stringResource(R.string.context_trigger_label),
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier.padding(bottom = 8.dp),
+    )
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(bottom = 12.dp),
+    ) {
+        FilterChip(
+            selected = state.contextTrigger == ContextTriggerType.ARRIVE,
+            onClick = { state.contextTrigger = ContextTriggerType.ARRIVE },
+            label = { Text(stringResource(R.string.context_trigger_arrive)) },
+        )
+        FilterChip(
+            selected = state.contextTrigger == ContextTriggerType.EXIT,
+            onClick = { state.contextTrigger = ContextTriggerType.EXIT },
+            label = { Text(stringResource(R.string.context_trigger_exit)) },
+        )
+        FilterChip(
+            selected = state.contextTrigger == ContextTriggerType.WIFI,
+            onClick = { state.contextTrigger = ContextTriggerType.WIFI },
+            label = { Text(stringResource(R.string.context_trigger_wifi)) },
+        )
+        FilterChip(
+            selected = state.contextTrigger == ContextTriggerType.BLUETOOTH,
+            onClick = { state.contextTrigger = ContextTriggerType.BLUETOOTH },
+            label = { Text(stringResource(R.string.context_trigger_bluetooth)) },
+        )
+    }
+    when (state.contextTrigger) {
+        ContextTriggerType.WIFI -> {
+            OutlinedTextField(
+                value = state.wifiSsid,
+                onValueChange = { state.wifiSsid = it },
+                label = { Text(stringResource(R.string.context_wifi_ssid_label)) },
+                placeholder = { Text(stringResource(R.string.context_wifi_ssid_hint)) },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp),
+            )
+        }
+        ContextTriggerType.BLUETOOTH -> {
+            OutlinedTextField(
+                value = state.bluetoothName,
+                onValueChange = { state.bluetoothName = it },
+                label = { Text(stringResource(R.string.context_bluetooth_name_label)) },
+                placeholder = { Text(stringResource(R.string.context_bluetooth_name_hint)) },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp),
+            )
+        }
+        else -> {
+            AddTaskPlacePicker(state = state, places = places, preferences = preferences)
+        }
+    }
+}
+
+@Composable
+private fun AddTaskPlacePicker(
+    state: AddTaskEditorState,
+    places: List<Place>,
+    preferences: UserPreferences,
+) {
+    Text(
+        text = stringResource(R.string.context_place_label),
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier.padding(bottom = 8.dp),
+    )
+    val placeChoices = places.ifEmpty {
+        listOf(
+            Place(
+                key = SavedPlaceKeys.HOME,
+                label = stringResource(R.string.context_place_home),
+                kind = PlaceKind.HOME,
+                latitude = preferences.homeLatitude,
+                longitude = preferences.homeLongitude,
+            ),
+            Place(
+                key = SavedPlaceKeys.WORK,
+                label = stringResource(R.string.context_place_work),
+                kind = PlaceKind.WORK,
+                latitude = preferences.workLatitude,
+                longitude = preferences.workLongitude,
+            ),
+        )
+    }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(bottom = 8.dp),
+    ) {
+        placeChoices.forEach { place ->
+            FilterChip(
+                selected = state.placeKey == place.key,
+                onClick = { state.placeKey = place.key },
+                enabled = placeChipEnabled(place, preferences),
+                label = { Text(place.label) },
+            )
+        }
+    }
+    val selectedPlace = places.firstOrNull { it.key == state.placeKey }
+    if (selectedPlaceMissing(selectedPlace, state.placeKey, preferences)) {
+        Text(
+            text = stringResource(R.string.context_place_missing),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(bottom = 16.dp),
+        )
+    } else {
+        Spacer(modifier = Modifier.height(8.dp))
+    }
+}
+
+private fun placeChipEnabled(place: Place, preferences: UserPreferences): Boolean {
+    return place.hasCoordinates ||
+        ((place.key == SavedPlaceKeys.HOME) &&
+            (preferences.homeLatitude != null) &&
+            (preferences.homeLongitude != null)) ||
+        ((place.key == SavedPlaceKeys.WORK) &&
+            (preferences.workLatitude != null) &&
+            (preferences.workLongitude != null))
+}
+
+private fun selectedPlaceMissing(
+    selectedPlace: Place?,
+    placeKey: String,
+    preferences: UserPreferences,
+): Boolean {
+    return when {
+        selectedPlace != null ->
+            !selectedPlace.hasCoordinates &&
+                !(
+                    (selectedPlace.key == SavedPlaceKeys.HOME) &&
+                        (preferences.homeLatitude != null) &&
+                        (preferences.homeLongitude != null)
+                    ) &&
+                !(
+                    (selectedPlace.key == SavedPlaceKeys.WORK) &&
+                        (preferences.workLatitude != null) &&
+                        (preferences.workLongitude != null)
+                    )
+        placeKey == SavedPlaceKeys.WORK ->
+            (preferences.workLatitude == null) || (preferences.workLongitude == null)
+        else ->
+            (preferences.homeLatitude == null) || (preferences.homeLongitude == null)
+    }
+}
+
+@Composable
+internal fun AddTaskSubtasksSection(state: AddTaskEditorState) {
+    Text(
+        text = stringResource(R.string.subtasks_label),
+        fontSize = 16.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier.padding(bottom = 8.dp),
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        state.subtasks.forEachIndexed { index, subtask ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(
+                    checked = subtask.isCompleted,
+                    onCheckedChange = { checked ->
+                        state.subtasks = state.subtasks.toMutableList().also {
+                            it[index] = subtask.copy(isCompleted = checked)
+                        }
+                    },
+                )
+                OutlinedTextField(
+                    value = subtask.title,
+                    onValueChange = { value ->
+                        state.subtasks = state.subtasks.toMutableList().also {
+                            it[index] = subtask.copy(title = value)
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                )
+                IconButton(
+                    onClick = {
+                        state.subtasks = state.subtasks.toMutableList().also { it.removeAt(index) }
+                    },
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(R.string.delete),
+                    )
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedTextField(
+                value = state.newSubtaskTitle,
+                onValueChange = { state.newSubtaskTitle = it },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                label = { Text(stringResource(R.string.subtask_hint)) },
+            )
+            IconButton(onClick = state::addSubtask) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = stringResource(R.string.add_subtask),
+                )
+            }
+        }
+    }
+}

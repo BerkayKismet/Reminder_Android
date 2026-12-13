@@ -1,0 +1,369 @@
+package com.example.lifeos.data.mapper
+
+import com.example.lifeos.data.local.entity.AssetEntity
+import com.example.lifeos.data.local.entity.AttachmentEntity
+import com.example.lifeos.data.local.entity.CategoryEntity
+import com.example.lifeos.data.local.entity.ExpenseLogEntity
+import com.example.lifeos.data.local.entity.GoalEntity
+import com.example.lifeos.data.local.entity.HabitCompletionEntity
+import com.example.lifeos.data.local.entity.JournalEntryEntity
+import com.example.lifeos.data.local.entity.PersonEntity
+import com.example.lifeos.data.local.entity.PlaceEntity
+import com.example.lifeos.data.local.entity.ProjectEntity
+import com.example.lifeos.data.local.entity.SharedListEntity
+import com.example.lifeos.data.local.entity.TaskEntity
+import com.example.lifeos.domain.ReminderOffsets
+import com.example.lifeos.domain.model.Asset
+import com.example.lifeos.domain.model.Attachment
+import com.example.lifeos.domain.model.Category
+import com.example.lifeos.domain.model.ExpenseLog
+import com.example.lifeos.domain.model.Goal
+import com.example.lifeos.domain.model.HabitCompletion
+import com.example.lifeos.domain.model.JournalEntry
+import com.example.lifeos.domain.model.Person
+import com.example.lifeos.domain.model.Place
+import com.example.lifeos.domain.model.Project
+import com.example.lifeos.domain.model.SharedList
+import com.example.lifeos.domain.model.Task
+
+fun TaskEntity.toDomain(): Task {
+    val offsets = ReminderOffsets.normalize(remindBeforeOffsets)
+    return Task(
+        id = id,
+        title = title,
+        description = description,
+        date = date,
+        isCompleted = isCompleted,
+        isRepeating = isRepeating,
+        repeatInterval = repeatInterval,
+        repeatType = repeatType,
+        createdAt = createdAt,
+        notificationTime = notificationTime,
+        hasNotification = hasNotification,
+        remindBeforeOffsets = offsets,
+        categoryId = categoryId,
+        isStarred = isStarred,
+        isArchived = isArchived,
+        manualOrder = manualOrder,
+        seriesId = seriesId,
+        kind = kind,
+        estimatedMinutes = estimatedMinutes,
+        rescheduleCount = rescheduleCount.coerceAtLeast(0),
+        habitTargetPerDay = habitTargetPerDay.coerceAtLeast(1),
+        isMedication = isMedication,
+        doseLabel = doseLabel?.trim()?.takeIf { it.isNotEmpty() },
+        doseWindowMinutes = doseWindowMinutes?.coerceIn(5, 24 * 60),
+        contextTrigger = contextTrigger,
+        contextTag = contextTag,
+        placeKey = placeKey,
+        placeLabel = placeLabel,
+        latitude = latitude,
+        longitude = longitude,
+        geofenceRadiusMeters = geofenceRadiusMeters.coerceIn(50, 2000),
+        wifiSsid = wifiSsid?.trim()?.trim('"')?.takeIf { it.isNotEmpty() },
+        bluetoothName = bluetoothName?.trim()?.takeIf { it.isNotEmpty() },
+        personId = personId,
+        assetId = assetId,
+        sharedListId = sharedListId,
+        projectId = projectId,
+        gtdStatus = gtdStatus,
+        blockedByTaskId = blockedByTaskId,
+        subtasks = subtasks,
+    )
+}
+
+fun Task.toEntity(): TaskEntity {
+    val offsets = ReminderOffsets.normalize(remindBeforeOffsets)
+    return TaskEntity(
+        id = id,
+        title = title,
+        description = description,
+        date = date,
+        isCompleted = isCompleted,
+        isRepeating = isRepeating,
+        repeatInterval = repeatInterval,
+        repeatType = repeatType,
+        createdAt = createdAt,
+        notificationTime = notificationTime,
+        hasNotification = hasNotification,
+        remindBeforeOffsets = offsets,
+        categoryId = categoryId,
+        isStarred = isStarred,
+        isArchived = isArchived,
+        manualOrder = manualOrder,
+        seriesId = seriesId,
+        kind = kind,
+        estimatedMinutes = estimatedMinutes,
+        rescheduleCount = rescheduleCount.coerceAtLeast(0),
+        habitTargetPerDay = habitTargetPerDay.coerceAtLeast(1),
+        isMedication = isMedication,
+        doseLabel = doseLabel?.trim()?.takeIf { it.isNotEmpty() },
+        doseWindowMinutes = doseWindowMinutes?.coerceIn(5, 24 * 60),
+        contextTrigger = contextTrigger,
+        contextTag = contextTag,
+        placeKey = placeKey,
+        placeLabel = placeLabel,
+        latitude = latitude,
+        longitude = longitude,
+        geofenceRadiusMeters = geofenceRadiusMeters.coerceIn(50, 2000),
+        wifiSsid = wifiSsid?.trim()?.trim('"')?.takeIf { it.isNotEmpty() },
+        bluetoothName = bluetoothName?.trim()?.takeIf { it.isNotEmpty() },
+        personId = personId,
+        assetId = assetId,
+        sharedListId = sharedListId,
+        projectId = projectId,
+        gtdStatus = gtdStatus,
+        blockedByTaskId = blockedByTaskId,
+        subtasks = subtasks,
+    )
+}
+
+fun CategoryEntity.toDomain(): Category = Category(
+    id = id,
+    name = name,
+    color = color,
+    icon = icon,
+)
+
+fun Category.toEntity(): CategoryEntity = CategoryEntity(
+    id = id,
+    name = name,
+    color = color,
+    icon = icon,
+)
+
+fun HabitCompletionEntity.toDomain(): HabitCompletion = HabitCompletion(
+    id = id,
+    habitId = habitId,
+    date = date,
+    completedAt = completedAt,
+    count = count,
+)
+
+fun HabitCompletion.toEntity(): HabitCompletionEntity = HabitCompletionEntity(
+    id = id,
+    habitId = habitId,
+    date = date,
+    completedAt = completedAt,
+    count = count.coerceAtLeast(1),
+)
+
+fun PersonEntity.toDomain(): Person = Person(
+    id = id,
+    displayName = displayName,
+    relationLabel = relationLabel?.trim()?.takeIf { it.isNotEmpty() },
+    birthday = birthday,
+    notes = notes?.trim()?.takeIf { it.isNotEmpty() },
+    lastContactAt = lastContactAt,
+    preferredContactEveryDays = preferredContactEveryDays?.takeIf { it > 0 },
+    contactsLookupKey = contactsLookupKey?.trim()?.takeIf { it.isNotEmpty() },
+    importBatchId = importBatchId?.trim()?.takeIf { it.isNotEmpty() },
+    createdAt = createdAt,
+    isArchived = isArchived,
+)
+
+fun Person.toEntity(): PersonEntity = PersonEntity(
+    id = id,
+    displayName = displayName.trim(),
+    relationLabel = relationLabel?.trim()?.takeIf { it.isNotEmpty() },
+    birthday = birthday,
+    notes = notes?.trim()?.takeIf { it.isNotEmpty() },
+    lastContactAt = lastContactAt,
+    preferredContactEveryDays = preferredContactEveryDays?.takeIf { it > 0 },
+    contactsLookupKey = contactsLookupKey?.trim()?.takeIf { it.isNotEmpty() },
+    importBatchId = importBatchId?.trim()?.takeIf { it.isNotEmpty() },
+    createdAt = createdAt,
+    isArchived = isArchived,
+)
+
+fun AssetEntity.toDomain(): Asset = Asset(
+    id = id,
+    displayName = displayName,
+    assetType = assetType,
+    notes = notes?.trim()?.takeIf { it.isNotEmpty() },
+    nextMaintenanceAt = nextMaintenanceAt,
+    maintenanceEveryDays = maintenanceEveryDays?.takeIf { it > 0 },
+    categoryId = categoryId,
+    createdAt = createdAt,
+    isArchived = isArchived,
+)
+
+fun Asset.toEntity(): AssetEntity = AssetEntity(
+    id = id,
+    displayName = displayName.trim(),
+    assetType = assetType,
+    notes = notes?.trim()?.takeIf { it.isNotEmpty() },
+    nextMaintenanceAt = nextMaintenanceAt,
+    maintenanceEveryDays = maintenanceEveryDays?.takeIf { it > 0 },
+    categoryId = categoryId,
+    createdAt = createdAt,
+    isArchived = isArchived,
+)
+
+fun SharedListEntity.toDomain(): SharedList = SharedList(
+    id = id,
+    displayName = displayName,
+    inviteCode = inviteCode,
+    membership = membership,
+    inviteExpiresAtEpochMs = inviteExpiresAtEpochMs,
+    createdAt = createdAt,
+    isArchived = isArchived,
+)
+
+fun SharedList.toEntity(): SharedListEntity = SharedListEntity(
+    id = id,
+    displayName = displayName.trim(),
+    inviteCode = inviteCode.trim().uppercase(),
+    membership = membership,
+    inviteExpiresAtEpochMs = inviteExpiresAtEpochMs,
+    createdAt = createdAt,
+    isArchived = isArchived,
+)
+
+fun ProjectEntity.toDomain(): Project = Project(
+    id = id,
+    title = title,
+    categoryId = categoryId,
+    status = status,
+    targetDate = targetDate,
+    notes = notes?.trim()?.takeIf { it.isNotEmpty() },
+    createdAt = createdAt,
+    isArchived = isArchived,
+)
+
+fun Project.toEntity(): ProjectEntity = ProjectEntity(
+    id = id,
+    title = title.trim(),
+    categoryId = categoryId,
+    status = status,
+    targetDate = targetDate,
+    notes = notes?.trim()?.takeIf { it.isNotEmpty() },
+    createdAt = createdAt,
+    isArchived = isArchived,
+)
+
+fun PlaceEntity.toDomain(): Place = Place(
+    id = id,
+    key = key,
+    label = label,
+    kind = kind,
+    latitude = latitude,
+    longitude = longitude,
+    radiusMeters = radiusMeters.coerceIn(50, 2000),
+    createdAt = createdAt,
+    isArchived = isArchived,
+)
+
+fun Place.toEntity(): PlaceEntity = PlaceEntity(
+    id = id,
+    key = key.trim(),
+    label = label.trim(),
+    kind = kind,
+    latitude = latitude,
+    longitude = longitude,
+    radiusMeters = radiusMeters.coerceIn(50, 2000),
+    createdAt = createdAt,
+    isArchived = isArchived,
+)
+
+fun GoalEntity.toDomain(): Goal = Goal(
+    id = id,
+    title = title,
+    categoryId = categoryId,
+    projectId = projectId,
+    linkedHabitId = linkedHabitId,
+    metricTarget = metricTarget.coerceAtLeast(0),
+    metricUnit = metricUnit?.trim()?.takeIf { it.isNotEmpty() },
+    currentValue = currentValue.coerceAtLeast(0),
+    period = period,
+    startDate = startDate,
+    endDate = endDate,
+    status = status,
+    notes = notes?.trim()?.takeIf { it.isNotEmpty() },
+    createdAt = createdAt,
+    isArchived = isArchived,
+)
+
+fun Goal.toEntity(): GoalEntity = GoalEntity(
+    id = id,
+    title = title.trim(),
+    categoryId = categoryId,
+    projectId = projectId,
+    linkedHabitId = linkedHabitId,
+    metricTarget = metricTarget.coerceAtLeast(0),
+    metricUnit = metricUnit?.trim()?.takeIf { it.isNotEmpty() },
+    currentValue = currentValue.coerceAtLeast(0),
+    period = period,
+    startDate = startDate,
+    endDate = endDate,
+    status = status,
+    notes = notes?.trim()?.takeIf { it.isNotEmpty() },
+    createdAt = createdAt,
+    isArchived = isArchived,
+)
+
+fun JournalEntryEntity.toDomain(): JournalEntry = JournalEntry(
+    id = id,
+    entryDate = entryDate,
+    body = body,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+)
+
+fun JournalEntry.toEntity(): JournalEntryEntity = JournalEntryEntity(
+    id = id,
+    entryDate = entryDate,
+    body = body.trim(),
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+)
+
+fun AttachmentEntity.toDomain(): Attachment = Attachment(
+    id = id,
+    displayName = displayName,
+    relativePath = relativePath,
+    mimeType = mimeType,
+    sizeBytes = sizeBytes.coerceAtLeast(0),
+    taskId = taskId,
+    personId = personId,
+    assetId = assetId,
+    projectId = projectId,
+    createdAt = createdAt,
+)
+
+fun Attachment.toEntity(): AttachmentEntity = AttachmentEntity(
+    id = id,
+    displayName = displayName.trim(),
+    relativePath = relativePath.trim(),
+    mimeType = mimeType.trim().ifEmpty { "application/octet-stream" },
+    sizeBytes = sizeBytes.coerceAtLeast(0),
+    taskId = taskId,
+    personId = personId,
+    assetId = assetId,
+    projectId = projectId,
+    createdAt = createdAt,
+)
+
+fun ExpenseLogEntity.toDomain(): ExpenseLog = ExpenseLog(
+    id = id,
+    amountMinor = amountMinor.coerceAtLeast(0),
+    currencyCode = currencyCode.trim().uppercase().ifBlank { "TRY" },
+    note = note?.trim()?.takeIf { it.isNotEmpty() },
+    merchant = merchant?.trim()?.takeIf { it.isNotEmpty() },
+    loggedAt = loggedAt,
+    categoryId = categoryId,
+    linkedTaskId = linkedTaskId,
+    createdAt = createdAt,
+)
+
+fun ExpenseLog.toEntity(): ExpenseLogEntity = ExpenseLogEntity(
+    id = id,
+    amountMinor = amountMinor.coerceAtLeast(0),
+    currencyCode = currencyCode.trim().uppercase().ifBlank { "TRY" },
+    note = note?.trim()?.takeIf { it.isNotEmpty() },
+    merchant = merchant?.trim()?.takeIf { it.isNotEmpty() },
+    loggedAt = loggedAt,
+    categoryId = categoryId,
+    linkedTaskId = linkedTaskId,
+    createdAt = createdAt,
+)

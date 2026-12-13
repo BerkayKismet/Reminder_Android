@@ -1,0 +1,318 @@
+package com.example.lifeos.ui.screens
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.example.lifeos.R
+import com.example.lifeos.domain.ReminderOffsets
+import com.example.lifeos.domain.model.Attachment
+import com.example.lifeos.domain.model.RepeatType
+import java.time.format.DateTimeFormatter
+
+private val remindBeforeOptions = ReminderOffsets.OPTIONS
+
+@Composable
+internal fun AddTaskNotificationSection(
+    state: AddTaskEditorState,
+    onPickTime: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.send_notification),
+            modifier = Modifier.weight(1f),
+            fontSize = 16.sp,
+        )
+        Switch(
+            checked = state.hasNotification,
+            onCheckedChange = { state.hasNotification = it },
+        )
+    }
+    if (state.hasNotification) {
+        AddTaskNotificationDetails(state = state, onPickTime = onPickTime)
+    }
+}
+
+@Composable
+private fun AddTaskNotificationDetails(
+    state: AddTaskEditorState,
+    onPickTime: () -> Unit,
+) {
+    OutlinedTextField(
+        value = state.notificationTime.format(DateTimeFormatter.ofPattern("HH:mm")),
+        onValueChange = {},
+        readOnly = true,
+        label = { Text(stringResource(R.string.notification_time)) },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp)
+            .clickable(onClick = onPickTime),
+        trailingIcon = {
+            Icon(
+                imageVector = Icons.Default.AccessTime,
+                contentDescription = stringResource(R.string.select_time),
+            )
+        },
+    )
+    Text(
+        text = stringResource(R.string.remind_before_label),
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier.padding(bottom = 4.dp),
+    )
+    Text(
+        text = stringResource(R.string.remind_before_multi_hint),
+        fontSize = 12.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(bottom = 8.dp),
+    )
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(bottom = 16.dp),
+    ) {
+        items(remindBeforeOptions) { minutes ->
+            FilterChip(
+                selected = state.remindBeforeOffsets.contains(minutes),
+                onClick = {
+                    state.remindBeforeOffsets = toggleReminderOffset(
+                        current = state.remindBeforeOffsets,
+                        minutes = minutes,
+                    )
+                },
+                label = {
+                    Text(
+                        text = if (minutes == 0) {
+                            stringResource(R.string.remind_at_time)
+                        } else {
+                            stringResource(R.string.remind_minutes_before, minutes)
+                        },
+                    )
+                },
+            )
+        }
+    }
+}
+
+@Composable
+internal fun AddTaskRepeatSection(state: AddTaskEditorState) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.repeating_task),
+            modifier = Modifier.weight(1f),
+            fontSize = 16.sp,
+        )
+        Switch(
+            checked = state.isRepeating,
+            onCheckedChange = { state.isRepeating = it },
+        )
+    }
+    if (state.isRepeating) {
+        AddTaskRepeatDetails(state = state)
+    }
+}
+
+@Composable
+private fun AddTaskRepeatDetails(state: AddTaskEditorState) {
+    Text(
+        text = stringResource(R.string.repeat_type_label),
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier.padding(bottom = 8.dp),
+    )
+    RepeatType.entries.filter { it != RepeatType.NONE }.forEach { type ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectable(
+                    selected = state.repeatType == type,
+                    onClick = { state.repeatType = type },
+                )
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RadioButton(
+                selected = state.repeatType == type,
+                onClick = { state.repeatType = type },
+            )
+            Text(
+                text = type.name,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+    }
+    if (state.repeatType == RepeatType.CUSTOM) {
+        OutlinedTextField(
+            value = state.customInterval,
+            onValueChange = { state.customInterval = it },
+            label = { Text(stringResource(R.string.custom_interval_label)) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp),
+        )
+    }
+}
+
+@Composable
+internal fun AddTaskAttachmentsSection(
+    attachments: List<Attachment>,
+    onAddAttachment: (Uri, String?, String?) -> Unit,
+    onDeleteAttachment: (Long) -> Unit,
+) {
+    val pickAttachment = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        onAddAttachment(uri, null, null)
+    }
+    Text(
+        text = stringResource(R.string.attachments_title),
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
+    )
+    if (attachments.isEmpty()) {
+        Text(
+            text = stringResource(R.string.attachments_empty),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    } else {
+        attachments.forEach { attachment ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = attachment.displayName,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                IconButton(onClick = { onDeleteAttachment(attachment.id) }) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = stringResource(R.string.attachment_delete_cd),
+                    )
+                }
+            }
+        }
+    }
+    TextButton(
+        onClick = { pickAttachment.launch(arrayOf("*/*")) },
+        modifier = Modifier.padding(top = 4.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Default.AttachFile,
+            contentDescription = null,
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(stringResource(R.string.attachment_add))
+    }
+    Spacer(modifier = Modifier.height(12.dp))
+}
+
+@Composable
+internal fun TimePickerDialog(
+    title: String? = null,
+    onCancel: () -> Unit,
+    onConfirm: () -> Unit,
+    toggle: @Composable () -> Unit = {},
+    content: @Composable () -> Unit,
+) {
+    val dialogTitle = title ?: stringResource(R.string.select_time)
+    Dialog(onDismissRequest = onCancel) {
+        Surface(
+            shape = MaterialTheme.shapes.extraLarge,
+            tonalElevation = 6.dp,
+            modifier = Modifier
+                .width(IntrinsicSize.Min)
+                .height(IntrinsicSize.Min)
+                .background(
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = MaterialTheme.colorScheme.surface,
+                ),
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 20.dp),
+                    text = dialogTitle,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                content()
+                Row(
+                    modifier = Modifier
+                        .height(40.dp)
+                        .fillMaxWidth(),
+                ) {
+                    toggle()
+                    Spacer(modifier = Modifier.weight(1f))
+                    TextButton(onClick = onCancel) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                    TextButton(onClick = onConfirm) {
+                        Text(stringResource(R.string.ok))
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun toggleReminderOffset(current: Set<Int>, minutes: Int): Set<Int> {
+    return if (current.contains(minutes)) {
+        if (current.size <= 1) current else current - minutes
+    } else {
+        current + minutes
+    }
+}

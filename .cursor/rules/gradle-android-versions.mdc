@@ -1,0 +1,49 @@
+---
+description: Version catalog, AGP/Kotlin/Compose sürüm ve bağımlılık kuralları
+globs: "**/*.{gradle.kts,toml}"
+alwaysApply: false
+---
+
+# Gradle & Sürümler
+
+Bağımlılıkları Google / AndroidX önerilerine ve bu projenin version catalog’una göre yönet.
+
+## Kaynak of truth
+
+- Tüm sürümler [`gradle/libs.versions.toml`](gradle/libs.versions.toml) içinde.
+- `build.gradle.kts` içinde hardcode version string yazma; `libs.*` alias kullan.
+- Yeni kütüphane: önce catalog’a ekle, sonra module’de `implementation(libs…)`.
+
+## Mevcut stack (değiştirirken bilinçli ol)
+
+| Bileşen | Projede |
+| --- | --- |
+| AGP | 9.x (`com.android.application`) |
+| Kotlin | 2.x + Compose Compiler plugin |
+| Compose | BOM (`androidx.compose:compose-bom`) |
+| DI | Hilt + KSP (kapt yok) |
+| DB | Room + KSP |
+| Prefs | DataStore Preferences |
+| Widget | Glance AppWidget + Material3 |
+
+## Kurallar
+
+- Compose artifact’larında ayrı version verme; BOM platform’u kullan.
+- Annotation processing: KSP (`ksp(…)`); yeni kapt ekleme.
+- `org.jetbrains.kotlin.android` / kapt ekleme; AGP 9 built-in Kotlin kullan.
+- JDK: module’de `java { toolchain { languageVersion = JavaLanguageVersion.of(17) } }` (Google JDK rehberi).
+- Release: AGP 9.3+ `optimization { enable = true }` (R8 code + resource). Keep kuralları gerekirse `src/<variant>/keepRules/*.keep`.
+- Baseline Profiles: `:baseline-profile` + `androidx.baselineprofile` + `profileinstaller`; üretmek için bağlı cihazla `:app:generateBaselineProfile`.
+- Adaptive: `adaptiveNavSuite` / `composeAdaptive` catalog alias’ları (material3 leaf ile çakışmasın).
+- `minSdk` / `targetSdk` / `compileSdk` değerlerini README ve mevcut `app/build.gradle.kts` ile hizalı tut (şu an 36 / 37).
+- Sürüm yükseltirken: catalog → sync → derleme; kırılgan API’leri (Hilt, Room, Glance) birlikte doğrula.
+- Kullanılmayan bağımlılık / catalog girdisi ekleme; Navigation yalnızca çok ekranlı akışta.
+
+```kotlin
+// ❌ BAD
+implementation("androidx.compose.material3:material3:1.4.0")
+
+// ✅ GOOD
+implementation(platform(libs.androidx.compose.bom))
+implementation(libs.androidx.compose.material3)
+```
