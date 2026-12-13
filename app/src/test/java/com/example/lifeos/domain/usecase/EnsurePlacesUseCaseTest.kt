@@ -122,6 +122,7 @@ class EnsurePlacesUseCaseTest {
         override suspend fun setDailyDigestEnabled(enabled: Boolean) = Unit
         override suspend fun setDailyDigestTime(time: LocalTime) = Unit
         override suspend fun setLocationRemindersEnabled(enabled: Boolean) = Unit
+        override suspend fun setAwayModeEnabled(enabled: Boolean) = Unit
         override suspend fun setSyncOptInEnabled(enabled: Boolean) = Unit
         override suspend fun setSyncCarrier(
             carrier: com.example.lifeos.domain.model.SyncCarrier,
@@ -129,6 +130,7 @@ class EnsurePlacesUseCaseTest {
         override suspend fun setSyncFolderUri(uri: String?) = Unit
         override suspend fun setWebDavUrl(url: String?) = Unit
         override suspend fun setWebDavUsername(username: String?) = Unit
+        override suspend fun setLastG1SyncAtEpochMillis(epochMillis: Long?) = Unit
         override suspend fun setAutoSyncInterval(
             interval: com.example.lifeos.domain.model.AutoSyncInterval,
         ) = Unit
@@ -153,5 +155,12 @@ class EnsurePlacesUseCaseTest {
         override suspend fun setCalendarId(calendarId: Long?) = Unit
         override suspend fun setCalendarLastSyncAt(epochMillis: Long?) = Unit
         override suspend fun setHealthConnectEnabled(enabled: Boolean) = Unit
+        override suspend fun setOnboardingCompleted(completed: Boolean) = Unit
+        override suspend fun setSimpleMode(enabled: Boolean) = Unit
+        override suspend fun setTodayUrgentOnly(enabled: Boolean) = Unit
+        override suspend fun setLastBackupAtEpochMillis(epochMillis: Long?) = Unit
+        override suspend fun setBackupReminderMutedUntilEpochMillis(epochMillis: Long?) = Unit
+        override suspend fun setEveningWindDownDismissedEpochDay(epochDay: Long?) = Unit
+        override suspend fun setAdvancedLifeToolsEnabled(enabled: Boolean) = Unit
     }
 }

@@ -7,9 +7,21 @@ data class TodayHabitStatus(
     val habit: Task,
     val completionCount: Int,
     val targetPerDay: Int,
+    /** Üst üste tamamlanan gün (yargılamayan dil). */
+    val streakDays: Int = 0,
+    /** Bu hafta günlük hedefi karşılanan gün sayısı. */
+    val weekDaysDone: Int = 0,
+    /** Haftalık gün hedefi; 0 = kapalı. */
+    val targetPerWeek: Int = 0,
 ) {
     val isDoneForToday: Boolean
         get() = completionCount >= targetPerDay.coerceAtLeast(1)
+
+    val hasWeeklyTarget: Boolean
+        get() = targetPerWeek > 0
+
+    val isWeekGoalMet: Boolean
+        get() = hasWeeklyTarget && weekDaysDone >= targetPerWeek
 }
 
 data class TodayHub(

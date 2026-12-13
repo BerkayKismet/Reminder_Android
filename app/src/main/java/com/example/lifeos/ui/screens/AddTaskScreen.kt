@@ -18,6 +18,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -28,11 +30,15 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -50,7 +56,10 @@ import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.model.TaskTemplate
 import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.ui.AddTaskForm
+import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneOffset
 
 @Composable
 fun AddTaskScreen(
@@ -70,6 +79,7 @@ fun AddTaskScreen(
     editingTask: Task? = null,
     preferredKind: LifeItemKind = LifeItemKind.TASK,
     preferences: UserPreferences = UserPreferences(),
+    initialDate: LocalDate = LocalDate.now(),
     defaultNotificationTime: LocalTime = LocalTime.of(9, 0),
     defaultRemindBeforeMinutes: Int = 0,
     defaultCategoryId: Long? = null,
@@ -86,6 +96,7 @@ fun AddTaskScreen(
             defaultRemindBeforeMinutes = defaultRemindBeforeMinutes,
             defaultCategoryId = defaultCategoryId,
             categories = categories,
+            initialDate = initialDate,
         )
     }
     LaunchedEffect(editingTask?.id, preferredKind) {
@@ -93,12 +104,46 @@ fun AddTaskScreen(
     }
 
     val showTimePicker = remember { mutableStateOf(value = false) }
+    val showDatePicker = remember { mutableStateOf(value = false) }
     val showSaveTemplateDialog = remember { mutableStateOf(value = false) }
     val templateName = remember { mutableStateOf(value = "") }
     val timePickerState = rememberTimePickerState(
         initialHour = state.notificationTime.hour,
         initialMinute = state.notificationTime.minute,
     )
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = state.taskDate
+            .atStartOfDay(ZoneOffset.UTC)
+            .toInstant()
+            .toEpochMilli(),
+    )
+
+    if (showDatePicker.value) {
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker.value = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            state.taskDate = Instant.ofEpochMilli(millis)
+                                .atZone(ZoneOffset.UTC)
+                                .toLocalDate()
+                        }
+                        showDatePicker.value = false
+                    },
+                ) {
+                    Text(stringResource(R.string.ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker.value = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
 
     if (showTimePicker.value) {
         TimePickerDialog(
@@ -162,6 +207,7 @@ fun AddTaskScreen(
             onAddAttachment = onAddAttachment,
             onDeleteAttachment = onDeleteAttachment,
             onPickTime = { showTimePicker.value = true },
+            onPickOtherDate = { showDatePicker.value = true },
             onSaveTemplateClick = {
                 templateName.value = state.taskItem.trim()
                 showSaveTemplateDialog.value = true
@@ -249,10 +295,15 @@ private fun AddTaskEditorForm(
     onAddAttachment: (Uri, String?, String?) -> Unit,
     onDeleteAttachment: (Long) -> Unit,
     onPickTime: () -> Unit,
+    onPickOtherDate: () -> Unit,
     onSaveTemplateClick: () -> Unit,
     onSaveTask: () -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
+    val simpleMode = preferences.simpleMode
+    var showAdvanced by rememberSaveable(editingTaskId, simpleMode) {
+        mutableStateOf(!simpleMode || isEditing)
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -266,18 +317,23 @@ private fun AddTaskEditorForm(
                 focusManager.clearFocus()
             },
     ) {
-        if (!isEditing && templates.isNotEmpty()) {
+        if (showAdvanced && !isEditing && templates.isNotEmpty()) {
             AddTaskTemplateRow(
                 templates = templates,
             ) { template ->
                 state.applyTemplate(template, categories, defaultCategoryId)
             }
         }
-        AddTaskKindSection(state = state, isEditing = isEditing)
-        AddTaskTitleFields(state = state)
-        if ((state.itemKind != LifeItemKind.NOTE) && (state.itemKind != LifeItemKind.REMINDER)) {
-            AddTaskEffortSection(state = state)
+        if (!simpleMode || showAdvanced || isEditing || (state.itemKind != LifeItemKind.TASK)) {
+            AddTaskKindSection(state = state, isEditing = isEditing)
         }
+        AddTaskTitleFields(state = state)
+        AddTaskCategorySection(
+            categories = categories,
+            selectedCategoryId = state.selectedCategoryId,
+            onSelect = { state.selectedCategoryId = it },
+            onManageCategories = onManageCategories,
+        )
         if (state.itemKind == LifeItemKind.REMINDER) {
             AddTaskContextSection(
                 state = state,
@@ -285,57 +341,73 @@ private fun AddTaskEditorForm(
                 preferences = preferences,
             )
         }
-        if (
-            (state.itemKind != LifeItemKind.HABIT) &&
-            (state.itemKind != LifeItemKind.NOTE) &&
-            (state.itemKind != LifeItemKind.REMINDER)
-        ) {
-            AddTaskSubtasksSection(state = state)
-        }
-        AddTaskCategorySection(
-            categories = categories,
-            selectedCategoryId = state.selectedCategoryId,
-            onSelect = { state.selectedCategoryId = it },
-            onManageCategories = onManageCategories,
-        )
-        AddTaskLinkSection(
-            state = state,
-            people = people,
-            assets = assets,
-            sharedLists = sharedLists,
-        )
-        if ((state.itemKind == LifeItemKind.TASK) || (state.itemKind == LifeItemKind.EVENT)) {
-            AddTaskPlanningSection(
-                state = state,
-                projects = projects,
-                linkableTasks = linkableTasks,
-                editingTaskId = editingTaskId,
-            )
-        }
-        AddTaskStarRow(
-            isStarred = state.isStarred,
-        ) { state.isStarred = !state.isStarred }
         if ((state.itemKind != LifeItemKind.NOTE) && (state.itemKind != LifeItemKind.REMINDER)) {
+            AddTaskDateSection(state = state, onPickOtherDate = onPickOtherDate)
             AddTaskNotificationSection(state = state, onPickTime = onPickTime)
             AddTaskRepeatSection(state = state)
         }
-        Spacer(modifier = Modifier.height(20.dp))
-        if (isEditing) {
-            AddTaskAttachmentsSection(
-                attachments = attachments,
-                onAddAttachment = onAddAttachment,
-                onDeleteAttachment = onDeleteAttachment,
-            )
-        }
         TextButton(
-            onClick = onSaveTemplateClick,
-            enabled = state.taskItem.isNotBlank(),
+            onClick = { showAdvanced = !showAdvanced },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 8.dp),
+                .padding(top = 4.dp),
         ) {
-            Text(stringResource(R.string.template_save))
+            Text(
+                stringResource(
+                    if (showAdvanced) {
+                        R.string.add_task_fewer_options
+                    } else {
+                        R.string.add_task_more_options
+                    },
+                ),
+            )
         }
+        if (showAdvanced) {
+            if ((state.itemKind != LifeItemKind.NOTE) && (state.itemKind != LifeItemKind.REMINDER)) {
+                AddTaskEffortSection(state = state)
+            }
+            if (
+                (state.itemKind != LifeItemKind.HABIT) &&
+                (state.itemKind != LifeItemKind.NOTE) &&
+                (state.itemKind != LifeItemKind.REMINDER)
+            ) {
+                AddTaskSubtasksSection(state = state)
+            }
+            AddTaskLinkSection(
+                state = state,
+                people = people,
+                assets = assets,
+                sharedLists = sharedLists,
+            )
+            if ((state.itemKind == LifeItemKind.TASK) || (state.itemKind == LifeItemKind.EVENT)) {
+                AddTaskPlanningSection(
+                    state = state,
+                    projects = projects,
+                    linkableTasks = linkableTasks,
+                    editingTaskId = editingTaskId,
+                )
+            }
+            AddTaskStarRow(
+                isStarred = state.isStarred,
+            ) { state.isStarred = !state.isStarred }
+            if (isEditing) {
+                AddTaskAttachmentsSection(
+                    attachments = attachments,
+                    onAddAttachment = onAddAttachment,
+                    onDeleteAttachment = onDeleteAttachment,
+                )
+            }
+            TextButton(
+                onClick = onSaveTemplateClick,
+                enabled = state.taskItem.isNotBlank(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+            ) {
+                Text(stringResource(R.string.template_save))
+            }
+        }
+        Spacer(modifier = Modifier.height(20.dp))
         Row(
             modifier = Modifier
                 .fillMaxWidth()

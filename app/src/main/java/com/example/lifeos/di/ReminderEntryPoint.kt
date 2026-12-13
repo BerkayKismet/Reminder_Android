@@ -4,6 +4,7 @@ import com.example.lifeos.domain.repository.HabitRepository
 import com.example.lifeos.domain.repository.TaskRepository
 import com.example.lifeos.domain.repository.UserPreferencesRepository
 import com.example.lifeos.domain.usecase.ToggleHabitCompletionUseCase
+import com.example.lifeos.domain.usecase.ToggleTaskCompletionUseCase
 import com.example.lifeos.notification.TaskAlarmScheduler
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -15,6 +16,7 @@ interface ReminderEntryPoint {
     fun taskRepository(): TaskRepository
     fun habitRepository(): HabitRepository
     fun toggleHabitCompletionUseCase(): ToggleHabitCompletionUseCase
+    fun toggleTaskCompletionUseCase(): ToggleTaskCompletionUseCase
     fun alarmScheduler(): TaskAlarmScheduler
     fun userPreferencesRepository(): UserPreferencesRepository
 }

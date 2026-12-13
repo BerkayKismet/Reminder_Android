@@ -1,0 +1,122 @@
+package com.example.lifeos.domain.usecase
+
+import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.domain.model.Task
+import com.example.lifeos.domain.repository.TaskRepository
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.temporal.TemporalAdjusters
+import javax.inject.Inject
+
+/**
+ * Görev tarihini bugün / yarın / +N gün / hafta sonuna kaydırır.
+ * [Task.rescheduleCount] artar; tamamlanmış veya arşivlenmiş görevde no-op.
+ */
+class RescheduleTaskDateUseCase @Inject constructor(
+    private val taskRepository: TaskRepository,
+) {
+    suspend operator fun invoke(taskId: Long, targetDate: LocalDate): Task? {
+        val task = taskRepository.getTaskById(taskId) ?: return null
+        if (!canReschedule(task)) return null
+        if (task.date == targetDate) return task
+        val updated = task.copy(
+            date = targetDate,
+            rescheduleCount = task.rescheduleCount + 1,
+        )
+        taskRepository.updateTask(updated)
+        return updated
+    }
+
+    suspend fun toToday(taskId: Long, today: LocalDate = LocalDate.now()): Task? =
+        invoke(taskId, today)
+
+    suspend fun toTomorrow(taskId: Long, today: LocalDate = LocalDate.now()): Task? =
+        invoke(taskId, today.plusDays(1))
+
+    /**
+     * Bugün [EVENING_HOUR]:00’a (geçildiyse yarına) kaydırır; bildirim açılır.
+     */
+    suspend fun toThisEvening(
+        taskId: Long,
+        now: LocalDateTime = LocalDateTime.now(),
+    ): Task? {
+        val task = taskRepository.getTaskById(taskId) ?: return null
+        if (!canReschedule(task)) return null
+        val (date, time) = thisEveningTarget(now)
+        if ((task.date == date) &&
+            (task.notificationTime == time) &&
+            task.hasNotification
+        ) {
+            return task
+        }
+        val updated = task.copy(
+            date = date,
+            notificationTime = time,
+            hasNotification = true,
+            rescheduleCount = task.rescheduleCount + 1,
+        )
+        taskRepository.updateTask(updated)
+        return updated
+    }
+
+    suspend fun shiftByDays(taskId: Long, days: Long): Task? {
+        val task = taskRepository.getTaskById(taskId) ?: return null
+        if (!canReschedule(task)) return null
+        return invoke(taskId, task.date.plusDays(days))
+    }
+
+    suspend fun rescheduleMany(
+        taskIds: Collection<Long>,
+        targetDate: LocalDate,
+    ): List<Task> {
+        if (taskIds.isEmpty()) return emptyList()
+        val updated = mutableListOf<Task>()
+        taskIds.forEach { id ->
+            val existing = taskRepository.getTaskById(id) ?: return@forEach
+            if (!canReschedule(existing) || (existing.date == targetDate)) return@forEach
+            invoke(id, targetDate)?.let(updated::add)
+        }
+        return updated
+    }
+
+    companion object {
+        fun canReschedule(task: Task): Boolean =
+            !task.isCompleted && !task.isArchived && when (task.kind) {
+                LifeItemKind.TASK,
+                LifeItemKind.EVENT,
+                LifeItemKind.REMINDER,
+                -> true
+                LifeItemKind.HABIT,
+                LifeItemKind.NOTE,
+                -> false
+            }
+
+        /** Bugün cumartesi/pazar ise bugün; değilse bir sonraki cumartesi. */
+        fun nextWeekend(today: LocalDate = LocalDate.now()): LocalDate {
+            return when (today.dayOfWeek) {
+                DayOfWeek.SATURDAY,
+                DayOfWeek.SUNDAY,
+                -> today
+                else -> today.with(TemporalAdjusters.next(DayOfWeek.SATURDAY))
+            }
+        }
+
+        const val EVENING_HOUR: Int = 19
+
+        data class DateTimeTarget(
+            val date: LocalDate,
+            val time: LocalTime,
+        )
+
+        fun thisEveningTarget(now: LocalDateTime = LocalDateTime.now()): DateTimeTarget {
+            val evening = LocalTime.of(EVENING_HOUR, 0)
+            return if (!now.toLocalTime().isAfter(evening)) {
+                DateTimeTarget(date = now.toLocalDate(), time = evening)
+            } else {
+                DateTimeTarget(date = now.toLocalDate().plusDays(1), time = evening)
+            }
+        }
+    }
+}

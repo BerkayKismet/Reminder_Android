@@ -123,6 +123,29 @@ private fun AddTaskHabitFields(state: AddTaskEditorState) {
             )
         }
     }
+    Text(
+        text = stringResource(R.string.habit_week_target_label),
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier.padding(bottom = 8.dp),
+    )
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(bottom = 16.dp),
+    ) {
+        FilterChip(
+            selected = state.habitTargetPerWeek == 0,
+            onClick = { state.habitTargetPerWeek = 0 },
+            label = { Text(stringResource(R.string.habit_week_target_none)) },
+        )
+        listOf(3, 4, 5, 6, 7).forEach { target ->
+            FilterChip(
+                selected = state.habitTargetPerWeek == target,
+                onClick = { state.habitTargetPerWeek = target },
+                label = { Text(target.toString()) },
+            )
+        }
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()

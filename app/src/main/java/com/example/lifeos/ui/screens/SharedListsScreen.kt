@@ -42,9 +42,11 @@ import androidx.compose.ui.unit.dp
 import com.example.lifeos.R
 import com.example.lifeos.domain.model.FamilyBoard
 import com.example.lifeos.domain.model.SharedList
+import com.example.lifeos.domain.model.SharedListActivity
 import com.example.lifeos.domain.model.SharedListMembership
 import com.example.lifeos.domain.model.SharedListTemplate
 import com.example.lifeos.domain.model.Task
+import com.example.lifeos.ui.components.BackupStatusLabels
 import com.example.lifeos.ui.components.EmptyState
 import java.time.Instant
 import java.time.ZoneId
@@ -63,6 +65,8 @@ fun SharedListsScreen(
     onRenewInvite: (Long) -> Unit,
     onOpenTask: (Task) -> Unit,
     modifier: Modifier = Modifier,
+    syncOptInEnabled: Boolean = false,
+    lastG1SyncAtEpochMillis: Long? = null,
 ) {
     var showCreate by remember { mutableStateOf(value = false) }
     var showJoin by remember { mutableStateOf(value = false) }
@@ -102,19 +106,36 @@ fun SharedListsScreen(
             )
         },
     ) { innerPadding ->
-        if (sharedLists.isEmpty() && familyBoard.openItems.isEmpty()) {
-            Box(
+        if (
+            sharedLists.isEmpty() &&
+            familyBoard.openItems.isEmpty() &&
+            familyBoard.recentCompleted.isEmpty()
+        ) {
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center,
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                EmptyState(
-                    title = stringResource(R.string.shared_lists_empty),
-                    subtitle = stringResource(R.string.shared_lists_empty_hint),
-                    icon = Icons.Outlined.Groups,
+                FamilyBoardSection(
+                    familyBoard = familyBoard,
+                    syncOptInEnabled = syncOptInEnabled,
+                    lastG1SyncAtEpochMillis = lastG1SyncAtEpochMillis,
+                    onOpenTask = onOpenTask,
                 )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    EmptyState(
+                        title = stringResource(R.string.shared_lists_empty),
+                        subtitle = stringResource(R.string.shared_lists_empty_hint),
+                        icon = Icons.Outlined.Groups,
+                    )
+                }
             }
         } else {
             LazyColumn(
@@ -127,12 +148,18 @@ fun SharedListsScreen(
                 item(key = "family_board") {
                     FamilyBoardSection(
                         familyBoard = familyBoard,
+                        syncOptInEnabled = syncOptInEnabled,
+                        lastG1SyncAtEpochMillis = lastG1SyncAtEpochMillis,
                         onOpenTask = onOpenTask,
                     )
                 }
                 items(sharedLists, key = SharedList::id) { list ->
+                    val activity = familyBoard.listActivities.firstOrNull { activity ->
+                        activity.sharedListId == list.id
+                    }
                     SharedListRow(
                         list = list,
+                        activity = activity,
                         onOpen = { detailListId = list.id },
                         onArchive = { onArchiveList(list.id) },
                     ) { onRenewInvite(list.id) }
@@ -180,8 +207,19 @@ fun SharedListsScreen(
 @Composable
 private fun FamilyBoardSection(
     familyBoard: FamilyBoard,
+    syncOptInEnabled: Boolean,
+    lastG1SyncAtEpochMillis: Long?,
     onOpenTask: (Task) -> Unit,
 ) {
+    val syncStatusText = when {
+        !syncOptInEnabled -> stringResource(R.string.family_board_sync_off)
+        (lastG1SyncAtEpochMillis == null) || (lastG1SyncAtEpochMillis <= 0L) ->
+            stringResource(R.string.family_board_last_sync_never)
+        else -> stringResource(
+            R.string.family_board_last_sync,
+            BackupStatusLabels.formatBackupDate(lastG1SyncAtEpochMillis),
+        )
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -191,6 +229,33 @@ private fun FamilyBoardSection(
         Text(
             text = stringResource(R.string.family_board_title),
             style = MaterialTheme.typography.titleSmall,
+        )
+        Text(
+            text = stringResource(R.string.family_board_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = syncStatusText,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = stringResource(R.string.family_board_sync_tip),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (familyBoard.openItems.isEmpty() && familyBoard.recentCompleted.isEmpty()) {
+            Text(
+                text = stringResource(R.string.shared_lists_refresh_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text(
+            text = stringResource(R.string.family_board_open_section),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (familyBoard.openItems.isEmpty()) {
             Text(
@@ -214,12 +279,42 @@ private fun FamilyBoardSection(
                 )
             }
         }
+        Text(
+            text = stringResource(R.string.family_board_recent_section),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        if (familyBoard.recentCompleted.isEmpty()) {
+            Text(
+                text = stringResource(R.string.family_board_recent_empty),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            familyBoard.recentCompleted.forEach { item ->
+                Text(
+                    text = stringResource(
+                        R.string.family_board_item,
+                        item.task.title,
+                        item.sharedList.displayName,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenTask(item.task) }
+                        .padding(vertical = 4.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 
 @Composable
 private fun SharedListRow(
     list: SharedList,
+    activity: SharedListActivity?,
     onOpen: () -> Unit,
     onArchive: () -> Unit,
     onRenewInvite: () -> Unit,
@@ -267,6 +362,18 @@ private fun SharedListRow(
                         color = MaterialTheme.colorScheme.primary,
                     )
                     Text(
+                        text = activityProgressLabel(activity),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    activity?.latestTitle?.takeIf { it.isNotBlank() }?.let { latest ->
+                        Text(
+                            text = stringResource(R.string.shared_list_activity_latest, latest),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(
                         text = stringResource(
                             R.string.shared_list_invite_code_label,
                             list.inviteCode,
@@ -298,6 +405,18 @@ private fun SharedListRow(
             }
         }
     }
+}
+
+@Composable
+private fun activityProgressLabel(activity: SharedListActivity?): String {
+    if (activity == null || activity.totalCount == 0) {
+        return stringResource(R.string.shared_list_activity_empty)
+    }
+    return stringResource(
+        R.string.shared_list_activity_progress,
+        activity.openCount,
+        activity.completedCount,
+    )
 }
 
 private fun formatInviteExpiry(epochMs: Long): String {

@@ -104,7 +104,7 @@ class ToggleHabitCompletionUseCaseTest {
             completions.filter { it.date == date }
 
         override suspend fun getCompletion(habitId: Long, date: LocalDate): HabitCompletion? =
-            completions.find { it.habitId == habitId && it.date == date }
+            completions.find { (it.habitId == habitId) && (it.date == date) }
 
         override suspend fun upsertCompletion(completion: HabitCompletion) {
             completions.removeAll { it.habitId == completion.habitId && it.date == completion.date }
@@ -112,7 +112,7 @@ class ToggleHabitCompletionUseCaseTest {
         }
 
         override suspend fun deleteCompletion(habitId: Long, date: LocalDate) {
-            completions.removeAll { it.habitId == habitId && it.date == date }
+            completions.removeAll { (it.habitId == habitId) && (it.date == date) }
         }
 
         override suspend fun getAllCompletions(): List<HabitCompletion> = completions.toList()

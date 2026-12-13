@@ -123,13 +123,17 @@ internal fun PlanTabContent(
                     onTaskDeletedCompletely = {
                         onAction(TaskUserAction.DeleteTaskCompletely(it))
                     },
+                    onTaskSkipped = { onAction(TaskUserAction.SkipOccurrence(it)) },
                     onTaskClick = onOpenEditTask,
                     onTaskFocus = onOpenFocus,
-                    onTaskLongClick = { task ->
-                        onAction(TaskUserAction.EnterSelectionMode(task.id))
+                    onTaskLongClick = { (id) ->
+                        onAction(TaskUserAction.EnterSelectionMode(id))
                     },
                     onTaskStarred = {
                         onAction(TaskUserAction.ToggleTaskStarred(it))
+                    },
+                    onTaskPostponeThisEvening = { (id) ->
+                        onAction(TaskUserAction.RescheduleTaskThisEvening(id))
                     },
                     selectionMode = uiState.selectionMode,
                     selectedTaskIds = uiState.selectedTaskIds,
@@ -175,13 +179,17 @@ private fun CalendarDestination(
             onTaskDeletedCompletely = {
                 onAction(TaskUserAction.DeleteTaskCompletely(it))
             },
+            onTaskSkipped = { onAction(TaskUserAction.SkipOccurrence(it)) },
             onTaskClick = onOpenEditTask,
             onTaskFocus = onOpenFocus,
-            onTaskLongClick = {
-                onAction(TaskUserAction.EnterSelectionMode(it.id))
+            onTaskLongClick = { (id) ->
+                onAction(TaskUserAction.EnterSelectionMode(id))
             },
             onTaskStarred = {
                 onAction(TaskUserAction.ToggleTaskStarred(it))
+            },
+            onTaskPostponeThisEvening = { (id) ->
+                onAction(TaskUserAction.RescheduleTaskThisEvening(id))
             },
             selectionMode = uiState.selectionMode,
             selectedTaskIds = uiState.selectedTaskIds,

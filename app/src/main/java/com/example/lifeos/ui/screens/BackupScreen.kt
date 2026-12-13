@@ -30,11 +30,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.example.lifeos.R
 import com.example.lifeos.domain.backup.BackupFormats
+import com.example.lifeos.ui.components.BackupStatusLabels
 
 @Composable
 fun BackupScreen(
@@ -46,8 +48,14 @@ fun BackupScreen(
     modifier: Modifier = Modifier,
     onImportIcs: (android.net.Uri) -> Unit = {},
     pendingEncryptedImportUri: String? = null,
+    lastBackupAtEpochMillis: Long? = null,
     onCancelEncryptedImport: () -> Unit = {},
 ) {
+    val resources = LocalResources.current
+    val backupStatus = BackupStatusLabels.backupScreenStatus(
+        resources = resources,
+        lastBackupAtEpochMillis = lastBackupAtEpochMillis,
+    )
     var showExportPassphraseDialog by remember { mutableStateOf(value = false) }
     val exportPassphraseState = rememberTextFieldState()
     val exportPassphraseConfirmState = rememberTextFieldState()
@@ -254,14 +262,43 @@ fun BackupScreen(
             Text(
                 text = stringResource(R.string.backup_message),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = stringResource(R.string.backup_guide_title),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            Text(
+                text = stringResource(R.string.backup_guide_step1),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = stringResource(R.string.backup_guide_step2),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = stringResource(R.string.backup_guide_step3),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = backupStatus,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = stringResource(R.string.backup_update_warning),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Button(
                 onClick = { exportLauncher.launch(BackupFormats.DEFAULT_FILE_NAME) },
                 modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium
+                shape = MaterialTheme.shapes.medium,
             ) {
-                Text(stringResource(R.string.backup_export))
+                Text(stringResource(R.string.backup_quick_export))
             }
             OutlinedButton(
                 onClick = { showExportPassphraseDialog = true },

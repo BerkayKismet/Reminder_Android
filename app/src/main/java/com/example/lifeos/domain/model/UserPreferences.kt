@@ -23,6 +23,10 @@ data class UserPreferences(
     val dailyDigestTime: LocalTime = LocalTime.of(8, 0),
     /** Bağlamlı (konum + Wi‑Fi) hatırlatmalar; Ayarlar’dan kapatılabilir. */
     val locationRemindersEnabled: Boolean = false,
+    /**
+     * Away / tatil: geofence · Wi‑Fi · BT tetiklerini susturur; exact alarm devam eder.
+     */
+    val awayModeEnabled: Boolean = false,
     val homeLatitude: Double? = null,
     val homeLongitude: Double? = null,
     val workLatitude: Double? = null,
@@ -41,6 +45,8 @@ data class UserPreferences(
     val webDavUsername: String? = null,
     /** Opt-in otomatik G1 sync periyodu; [AutoSyncInterval.OFF] iken WorkManager I/O yok. */
     val autoSyncInterval: AutoSyncInterval = AutoSyncInterval.OFF,
+    /** Son başarılı G1 sync (push/pull/auto); null = henüz yok. Aile panosu için. */
+    val lastG1SyncAtEpochMillis: Long? = null,
     /** Cihaz takvimi (CalendarContract) opt-in. Kapalıyken okuma/yazma yok. */
     val calendarSyncEnabled: Boolean = false,
     val calendarConflictPolicy: CalendarConflictPolicy = CalendarConflictPolicy.LAST_WRITE,
@@ -49,4 +55,29 @@ data class UserPreferences(
     val calendarLastSyncAt: Long? = null,
     /** Health Connect opt-in; kapalıyken adım/okuma yok. */
     val healthConnectEnabled: Boolean = false,
+    /** İlk açılış rehberi tamamlandı mı. */
+    val onboardingCompleted: Boolean = false,
+    /**
+     * Basit mod: GTD/proje filtreleri ve gelişmiş form alanları varsayılan gizli;
+     * Bugün hub daha sakin.
+     */
+    val simpleMode: Boolean = true,
+    /** Bugün hub’da yalnızca öncelikli şeritler (geciken + bugünkü taahhütler). */
+    val todayUrgentOnly: Boolean = true,
+    /** Son başarılı JSON/şifreli yedek zamanı (epoch ms); null = hiç yok. */
+    val lastBackupAtEpochMillis: Long? = null,
+    /**
+     * Bugün yedek hatırlatması bu zamana kadar gizlenir (epoch ms).
+     * Yerel-only bilinçli erteleme / 30 gün susturma.
+     */
+    val backupReminderMutedUntilEpochMillis: Long? = null,
+    /**
+     * Akşam kapanışı kartı bu epoch-day için gizlendi (LocalDate.toEpochDay).
+     */
+    val eveningWindDownDismissedEpochDay: Long? = null,
+    /**
+     * Fiş OCR, gider, Health Connect adımı, ilaç doz şeridi.
+     * Kapalıyken Bugün/Finans sade kalır (opt-in).
+     */
+    val advancedLifeToolsEnabled: Boolean = false,
 )

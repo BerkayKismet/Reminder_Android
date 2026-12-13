@@ -44,6 +44,9 @@ class NotificationReceiver : BroadcastReceiver() {
     @Inject
     lateinit var incrementRescheduleCount: com.example.lifeos.domain.usecase.IncrementRescheduleCountUseCase
 
+    @Inject
+    lateinit var rescheduleTaskDate: com.example.lifeos.domain.usecase.RescheduleTaskDateUseCase
+
     override fun onReceive(context: Context, intent: Intent) {
         val taskId = intent.getLongExtra(EXTRA_TASK_ID, 0)
         val taskItem = intent.getStringExtra(EXTRA_TASK_ITEM)
@@ -64,7 +67,7 @@ class NotificationReceiver : BroadcastReceiver() {
                 incrementRescheduleCount(taskId)
                 val snoozeMinutes = intent.getIntExtra(
                     EXTRA_SNOOZE_MINUTES,
-                    userPreferencesRepository.preferencesFlow.first().snoozeMinutes,
+                    SNOOZE_ONE_HOUR_MINUTES,
                 )
                 alarmScheduler.scheduleSnooze(
                     taskId = taskId,
@@ -72,6 +75,22 @@ class NotificationReceiver : BroadcastReceiver() {
                     description = description,
                     minutes = snoozeMinutes,
                 )
+            }
+
+            ACTION_THIS_EVENING -> goAsyncWithCoroutine {
+                val task = if (taskId > 0L) repository.getTaskById(taskId) else null
+                if ((task == null) || task.isCompleted || task.isArchived) {
+                    cancelTaskNotifications(context, taskId)
+                    alarmScheduler.cancelNotification(taskId)
+                    return@goAsyncWithCoroutine
+                }
+                cancelTaskNotifications(context, taskId)
+                alarmScheduler.cancelNotification(taskId)
+                val updated = rescheduleTaskDate.toThisEvening(taskId)
+                if ((updated != null) && updated.hasNotification && !updated.isArchived) {
+                    alarmScheduler.scheduleNotification(updated)
+                }
+                TodayTasksWidget.refreshAll(context.applicationContext)
             }
 
             ACTION_COMPLETE -> goAsyncWithCoroutine {
@@ -85,6 +104,23 @@ class NotificationReceiver : BroadcastReceiver() {
                     alarmScheduler.cancelNotification(taskId)
                     TodayTasksWidget.refreshAll(context.applicationContext)
                 }
+            }
+
+            ACTION_TOMORROW -> goAsyncWithCoroutine {
+                val task = if (taskId > 0L) repository.getTaskById(taskId) else null
+                if ((task == null) || task.isCompleted || task.isArchived) {
+                    cancelTaskNotifications(context, taskId)
+                    alarmScheduler.cancelNotification(taskId)
+                    return@goAsyncWithCoroutine
+                }
+                cancelTaskNotifications(context, taskId)
+                alarmScheduler.cancelNotification(taskId)
+                val tomorrow = LocalDate.now().plusDays(1)
+                val updated = rescheduleTaskDate(taskId, tomorrow)
+                if ((updated != null) && updated.hasNotification && !updated.isArchived) {
+                    alarmScheduler.scheduleNotification(updated)
+                }
+                TodayTasksWidget.refreshAll(context.applicationContext)
             }
 
             ACTION_DAILY_DIGEST -> goAsyncWithCoroutine {
@@ -124,7 +160,6 @@ class NotificationReceiver : BroadcastReceiver() {
                     description = task.description,
                     taskId = taskId,
                     reminderIndex = reminderIndex,
-                    snoozeMinutes = preferences.snoozeMinutes,
                 )
             }
         }
@@ -195,7 +230,6 @@ class NotificationReceiver : BroadcastReceiver() {
         description: String,
         taskId: Long,
         reminderIndex: Int,
-        snoozeMinutes: Int,
     ) {
         val contentIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -210,31 +244,42 @@ class NotificationReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val snoozeIntent = Intent(context, NotificationReceiver::class.java).apply {
-            action = ACTION_SNOOZE
-            putExtra(EXTRA_TASK_ID, taskId)
-            putExtra(EXTRA_TASK_ITEM, taskItem)
-            putExtra(EXTRA_TASK_DESCRIPTION, description)
-            putExtra(EXTRA_SNOOZE_MINUTES, snoozeMinutes)
+        fun actionPending(
+            action: String,
+            salt: Int,
+            extraMinutes: Int? = null,
+        ): PendingIntent {
+            val actionIntent = Intent(context, NotificationReceiver::class.java).apply {
+                this.action = action
+                putExtra(EXTRA_TASK_ID, taskId)
+                putExtra(EXTRA_TASK_ITEM, taskItem)
+                putExtra(EXTRA_TASK_DESCRIPTION, description)
+                extraMinutes?.let { minutes -> putExtra(EXTRA_SNOOZE_MINUTES, minutes) }
+            }
+            return PendingIntent.getBroadcast(
+                context,
+                actionRequestCode(taskId, salt),
+                actionIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
         }
-        val snoozePendingIntent = PendingIntent.getBroadcast(
-            context,
-            actionRequestCode(taskId, SNOOZE_REQUEST_SALT),
-            snoozeIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
 
-        val completeIntent = Intent(context, NotificationReceiver::class.java).apply {
-            action = ACTION_COMPLETE
-            putExtra(EXTRA_TASK_ID, taskId)
-            putExtra(EXTRA_TASK_ITEM, taskItem)
-            putExtra(EXTRA_TASK_DESCRIPTION, description)
-        }
-        val completePendingIntent = PendingIntent.getBroadcast(
-            context,
-            actionRequestCode(taskId, COMPLETE_REQUEST_SALT),
-            completeIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        val oneHourPending = actionPending(
+            action = ACTION_SNOOZE,
+            salt = SNOOZE_REQUEST_SALT,
+            extraMinutes = SNOOZE_ONE_HOUR_MINUTES,
+        )
+        val thisEveningPending = actionPending(
+            action = ACTION_THIS_EVENING,
+            salt = THIS_EVENING_REQUEST_SALT,
+        )
+        val tomorrowPending = actionPending(
+            action = ACTION_TOMORROW,
+            salt = TOMORROW_REQUEST_SALT,
+        )
+        val completePending = actionPending(
+            action = ACTION_COMPLETE,
+            salt = COMPLETE_REQUEST_SALT,
         )
 
         val body = if (description.isBlank()) {
@@ -253,15 +298,21 @@ class NotificationReceiver : BroadcastReceiver() {
             .setContentIntent(contentPendingIntent)
             .setAutoCancel(true)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .addAction(0, context.getString(R.string.notification_snooze_one_hour), oneHourPending)
             .addAction(
                 0,
-                context.getString(R.string.notification_snooze, snoozeMinutes),
-                snoozePendingIntent,
+                context.getString(R.string.notification_this_evening),
+                thisEveningPending,
+            )
+            .addAction(
+                0,
+                context.getString(R.string.notification_tomorrow),
+                tomorrowPending,
             )
             .addAction(
                 0,
                 context.getString(R.string.notification_complete),
-                completePendingIntent,
+                completePending,
             )
             .build()
 
@@ -285,16 +336,21 @@ class NotificationReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_SHOW = "com.example.lifeos.action.SHOW_NOTIFICATION"
         const val ACTION_SNOOZE = "com.example.lifeos.action.SNOOZE_NOTIFICATION"
+        const val ACTION_THIS_EVENING = "com.example.lifeos.action.THIS_EVENING_TASK"
         const val ACTION_COMPLETE = "com.example.lifeos.action.COMPLETE_TASK"
+        const val ACTION_TOMORROW = "com.example.lifeos.action.TOMORROW_TASK"
         const val ACTION_DAILY_DIGEST = "com.example.lifeos.action.DAILY_DIGEST"
         const val EXTRA_TASK_ITEM = "TASK_ITEM"
         const val EXTRA_TASK_DESCRIPTION = "TASK_DESCRIPTION"
         const val EXTRA_TASK_ID = "TASK_ID"
         const val EXTRA_SNOOZE_MINUTES = "SNOOZE_MINUTES"
         const val EXTRA_REMINDER_INDEX = "REMINDER_INDEX"
+        const val SNOOZE_ONE_HOUR_MINUTES = 60
         /** XOR salt — toplama Int taşması üretmez. */
         private const val SNOOZE_REQUEST_SALT = 0x5A00_0E01
+        private const val THIS_EVENING_REQUEST_SALT = 0x7E0E_E116
         private const val COMPLETE_REQUEST_SALT = 0x00C0_FFEE
+        private const val TOMORROW_REQUEST_SALT = 0x70A0_EE01
 
         private fun actionRequestCode(taskId: Long, salt: Int): Int =
             (TaskAlarmScheduler.requestCodeFor(taskId) xor salt) and 0x7FFFFFFF

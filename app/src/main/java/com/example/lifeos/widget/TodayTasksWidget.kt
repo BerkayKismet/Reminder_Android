@@ -393,32 +393,32 @@ class ToggleWidgetItemAction : ActionCallback {
                     }
                 }
             }
-            else -> {
-                val repository = entryPoint.taskRepository()
+            TodayWidgetItemKind.TASK.name,
+            TodayWidgetItemKind.EVENT.name,
+            -> {
                 val alarmScheduler = entryPoint.alarmScheduler()
-                val task = repository.getTaskById(itemId) ?: return
-                if (task.kind == LifeItemKind.HABIT ||
-                    task.kind == LifeItemKind.NOTE ||
-                    task.kind == LifeItemKind.REMINDER
+                val existing = entryPoint.taskRepository().getTaskById(itemId) ?: return
+                if (existing.kind == LifeItemKind.HABIT ||
+                    existing.kind == LifeItemKind.NOTE ||
+                    existing.kind == LifeItemKind.REMINDER
                 ) {
                     return
                 }
-                val completed = !task.isCompleted
-                val updated = if (task.subtasks.isEmpty()) {
-                    task.copy(isCompleted = completed)
-                } else {
-                    task.copy(
-                        isCompleted = completed,
-                        subtasks = task.subtasks.map { it.copy(isCompleted = completed) }
-                    )
-                }
-                repository.updateTask(updated)
-                if (completed) {
+                val completed = !existing.isCompleted
+                // Widget diyalog gösteremez; engelli görevde force ile tamamla.
+                val result = entryPoint.toggleTaskCompletionUseCase()(
+                    taskId = itemId,
+                    isCompleted = completed,
+                    forceBlocked = true,
+                )
+                val updated = result.task ?: return
+                if (result.isCompleted) {
                     alarmScheduler.cancelNotification(itemId)
                 } else if (updated.hasNotification) {
                     alarmScheduler.scheduleNotification(updated)
                 }
             }
+            else -> return
         }
         TodayTasksWidget().update(context, glanceId)
     }

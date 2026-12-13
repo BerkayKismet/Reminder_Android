@@ -87,6 +87,8 @@ data class TaskEntity(
     val estimatedMinutes: Int? = null,
     val rescheduleCount: Int = 0,
     val habitTargetPerDay: Int = 1,
+    val habitTargetPerWeek: Int = 0,
+    val isSkipped: Boolean = false,
     val isMedication: Boolean = false,
     val doseLabel: String? = null,
     val doseWindowMinutes: Int? = null,

@@ -22,4 +22,29 @@ class TodayHabitStatusTest {
             TodayHabitStatus(habit = habit, completionCount = 2, targetPerDay = 2).isDoneForToday,
         )
     }
+
+    @Test
+    fun weeklyTarget_reportsProgressWithoutJudgment() {
+        val habit = Task(
+            title = "Yürü",
+            date = LocalDate.now(),
+            categoryId = 1L,
+            kind = LifeItemKind.HABIT,
+            habitTargetPerWeek = 5,
+        )
+        val status = TodayHabitStatus(
+            habit = habit,
+            completionCount = 0,
+            targetPerDay = 1,
+            weekDaysDone = 3,
+            targetPerWeek = 5,
+        )
+        assertTrue(status.hasWeeklyTarget)
+        assertFalse(status.isWeekGoalMet)
+        assertFalse(status.isDoneForToday)
+
+        assertTrue(
+            status.copy(weekDaysDone = 5).isWeekGoalMet,
+        )
+    }
 }

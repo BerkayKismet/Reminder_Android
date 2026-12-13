@@ -10,6 +10,20 @@ class DeleteTaskUseCase @Inject constructor(
     private val taskRepository: TaskRepository,
     private val goalRepository: GoalRepository,
 ) {
+    /**
+     * Bu seferi atla: tekrarlayan occurrence için tombstone ([Task.isSkipped]),
+     * tek seferlik için satırı siler. Ensure yeniden yaratmaz.
+     */
+    suspend fun skipOccurrence(task: Task): List<Long> {
+        val inSeries = task.seriesId != null || task.isRepeating
+        if (!inSeries) {
+            return deleteOccurrence(task)
+        }
+        if (task.isSkipped) return listOf(task.id)
+        taskRepository.updateTask(task.copy(isSkipped = true))
+        return listOf(task.id)
+    }
+
     /** Deletes a single occurrence and returns cancelled notification ids. */
     suspend fun deleteOccurrence(task: Task): List<Long> {
         clearGoalHabitLinkIfNeeded(task)

@@ -62,6 +62,7 @@ fun FinanceBoardScreen(
     onDismissReceipt: () -> Unit,
     onUpdateReceiptDraft: (ReceiptOcrDraft) -> Unit,
     modifier: Modifier = Modifier,
+    advancedLifeToolsEnabled: Boolean = false,
 ) {
     var showAddBill by remember { mutableStateOf(value = false) }
     var showAddExpense by remember { mutableStateOf(value = false) }
@@ -91,17 +92,19 @@ fun FinanceBoardScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { pickImage.launch("image/*") }) {
-                        Icon(
-                            imageVector = Icons.Outlined.DocumentScanner,
-                            contentDescription = stringResource(R.string.finance_scan_receipt_cd),
-                        )
-                    }
-                    IconButton(onClick = { showAddExpense = true }) {
-                        Icon(
-                            imageVector = Icons.Outlined.Add,
-                            contentDescription = stringResource(R.string.finance_add_expense_cd),
-                        )
+                    if (advancedLifeToolsEnabled) {
+                        IconButton(onClick = { pickImage.launch("image/*") }) {
+                            Icon(
+                                imageVector = Icons.Outlined.DocumentScanner,
+                                contentDescription = stringResource(R.string.finance_scan_receipt_cd),
+                            )
+                        }
+                        IconButton(onClick = { showAddExpense = true }) {
+                            Icon(
+                                imageVector = Icons.Outlined.Add,
+                                contentDescription = stringResource(R.string.finance_add_expense_cd),
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -125,24 +128,26 @@ fun FinanceBoardScreen(
                     modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
                 )
             }
-            item {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                    ),
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = stringResource(R.string.finance_month_total_label),
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                        Text(
-                            text = formatMinorAmount(
-                                board.monthExpenseTotalMinor,
-                                board.recentExpenses.firstOrNull()?.currencyCode ?: "TRY",
-                            ),
-                            style = MaterialTheme.typography.headlineSmall,
-                        )
+            if (advancedLifeToolsEnabled) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        ),
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                text = stringResource(R.string.finance_month_total_label),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                            Text(
+                                text = formatMinorAmount(
+                                    board.monthExpenseTotalMinor,
+                                    board.recentExpenses.firstOrNull()?.currencyCode ?: "TRY",
+                                ),
+                                style = MaterialTheme.typography.headlineSmall,
+                            )
+                        }
                     }
                 }
             }
@@ -160,9 +165,14 @@ fun FinanceBoardScreen(
                         style = MaterialTheme.typography.titleMedium,
                     )
                     TextButton(onClick = { showAddBill = true }) {
-                        Text(stringResource(R.string.asset_create_bill))
+                        Text(stringResource(R.string.finance_add_bill))
                     }
                 }
+                Text(
+                    text = stringResource(R.string.finance_bills_section_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             if (board.billReminders.isEmpty()) {
                 item {
@@ -177,24 +187,26 @@ fun FinanceBoardScreen(
                     BillRow(task = task) { onOpenTask(task) }
                 }
             }
-            item {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.finance_expenses_title),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            }
-            if (board.recentExpenses.isEmpty()) {
+            if (advancedLifeToolsEnabled) {
                 item {
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = stringResource(R.string.finance_expenses_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = stringResource(R.string.finance_expenses_title),
+                        style = MaterialTheme.typography.titleMedium,
                     )
                 }
-            } else {
-                items(board.recentExpenses, key = { it.id }) { log ->
-                    ExpenseRow(log = log)
+                if (board.recentExpenses.isEmpty()) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.finance_expenses_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    items(board.recentExpenses, key = { it.id }) { log ->
+                        ExpenseRow(log = log)
+                    }
                 }
             }
             item { Spacer(modifier = Modifier.height(24.dp)) }
@@ -204,7 +216,7 @@ fun FinanceBoardScreen(
     if (showAddBill) {
         AlertDialog(
             onDismissRequest = { showAddBill = false },
-            title = { Text(stringResource(R.string.asset_create_bill)) },
+            title = { Text(stringResource(R.string.finance_add_bill)) },
             text = {
                 OutlinedTextField(
                     value = billTitle,
@@ -235,7 +247,7 @@ fun FinanceBoardScreen(
         )
     }
 
-    if (showAddExpense) {
+    if (advancedLifeToolsEnabled && showAddExpense) {
         AlertDialog(
             onDismissRequest = { showAddExpense = false },
             title = { Text(stringResource(R.string.finance_add_expense_title)) },
@@ -289,13 +301,15 @@ fun FinanceBoardScreen(
         )
     }
 
-    pendingReceiptDraft?.let { draft ->
-        ReceiptConfirmDialog(
-            draft = draft,
-            onDismiss = onDismissReceipt,
-            onConfirm = { onConfirmReceipt(it) },
-            onChange = onUpdateReceiptDraft,
-        )
+    if (advancedLifeToolsEnabled) {
+        pendingReceiptDraft?.let { draft ->
+            ReceiptConfirmDialog(
+                draft = draft,
+                onDismiss = onDismissReceipt,
+                onConfirm = { onConfirmReceipt(it) },
+                onChange = onUpdateReceiptDraft,
+            )
+        }
     }
 }
 
@@ -310,11 +324,16 @@ private fun BillRow(task: Task, onClick: () -> Unit) {
         ),
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
+            Text(
+                text = stringResource(R.string.finance_bill_badge),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
             Text(text = task.title, style = MaterialTheme.typography.bodyLarge)
             Text(
                 text = stringResource(
                     R.string.finance_bill_meta,
-                    task.repeatType.name.lowercase(Locale.ROOT),
+                    stringResource(R.string.monthly),
                     task.date.toString(),
                 ),
                 style = MaterialTheme.typography.bodySmall,

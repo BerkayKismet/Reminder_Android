@@ -20,12 +20,15 @@ import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.model.TaskTemplate
 import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.ui.AddTaskForm
+import java.time.LocalDate
 import java.time.LocalTime
 import java.util.UUID
 
 internal class AddTaskEditorState {
     var itemKind by mutableStateOf(LifeItemKind.TASK)
+    var taskDate by mutableStateOf(LocalDate.now())
     var habitTargetPerDay by mutableIntStateOf(1)
+    var habitTargetPerWeek by mutableIntStateOf(0)
     var isMedication by mutableStateOf(value = false)
     var doseLabel by mutableStateOf("")
     var doseWindowMinutesText by mutableStateOf(
@@ -127,6 +130,7 @@ internal class AddTaskEditorState {
         return AddTaskForm(
             title = taskItem.trim(),
             description = description.trim(),
+            date = taskDate,
             isRepeating = isRepeating && timedKind,
             repeatInterval = interval,
             repeatType = if (isRepeating && timedKind) repeatType else RepeatType.NONE,
@@ -144,6 +148,11 @@ internal class AddTaskEditorState {
             isStarred = isStarred,
             kind = itemKind,
             habitTargetPerDay = habitTargetPerDay,
+            habitTargetPerWeek = if (itemKind == LifeItemKind.HABIT) {
+                habitTargetPerWeek.coerceIn(0, 7)
+            } else {
+                0
+            },
             isMedication = itemKind == LifeItemKind.HABIT && isMedication,
             doseLabel = doseLabel.takeIf {
                 itemKind == LifeItemKind.HABIT && isMedication && it.isNotBlank()
@@ -267,10 +276,13 @@ internal fun createAddTaskEditorState(
     defaultRemindBeforeMinutes: Int,
     defaultCategoryId: Long?,
     categories: List<Category>,
+    initialDate: LocalDate = LocalDate.now(),
 ): AddTaskEditorState {
     val state = AddTaskEditorState()
     state.itemKind = editingTask?.kind ?: preferredKind
+    state.taskDate = editingTask?.date ?: initialDate
     state.habitTargetPerDay = (editingTask?.habitTargetPerDay ?: 1).coerceAtLeast(1)
+    state.habitTargetPerWeek = (editingTask?.habitTargetPerWeek ?: 0).coerceIn(0, 7)
     state.isMedication = editingTask?.isMedication == true
     state.doseLabel = editingTask?.doseLabel.orEmpty()
     state.doseWindowMinutesText = (

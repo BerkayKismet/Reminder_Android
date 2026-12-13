@@ -14,6 +14,7 @@ import java.time.LocalTime
 data class AddTaskForm(
     val title: String,
     val description: String = "",
+    val date: LocalDate = LocalDate.now(),
     val isRepeating: Boolean,
     val repeatInterval: Int,
     val repeatType: RepeatType,
@@ -25,6 +26,7 @@ data class AddTaskForm(
     val kind: LifeItemKind = LifeItemKind.TASK,
     val estimatedMinutes: Int? = null,
     val habitTargetPerDay: Int = 1,
+    val habitTargetPerWeek: Int = 0,
     val isMedication: Boolean = false,
     val doseLabel: String? = null,
     val doseWindowMinutes: Int? = null,
@@ -46,10 +48,10 @@ data class AddTaskForm(
     val subtasks: List<SubTask> = emptyList(),
 )
 
-fun AddTaskForm.toAddTaskParams(date: LocalDate): AddTaskParams = AddTaskParams(
+fun AddTaskForm.toAddTaskParams(dateOverride: LocalDate? = null): AddTaskParams = AddTaskParams(
     title = title,
     description = description,
-    date = date,
+    date = dateOverride ?: date,
     isRepeating = isRepeating,
     repeatInterval = repeatInterval,
     repeatType = repeatType,
@@ -61,6 +63,7 @@ fun AddTaskForm.toAddTaskParams(date: LocalDate): AddTaskParams = AddTaskParams(
     kind = kind,
     estimatedMinutes = estimatedMinutes,
     habitTargetPerDay = habitTargetPerDay,
+    habitTargetPerWeek = habitTargetPerWeek,
     isMedication = isMedication,
     doseLabel = doseLabel,
     doseWindowMinutes = doseWindowMinutes,
@@ -86,6 +89,7 @@ fun AddTaskForm.toUpdateTaskParams(existing: Task): UpdateTaskParams = UpdateTas
     existing = existing,
     title = title,
     description = description,
+    date = date,
     isRepeating = isRepeating,
     repeatInterval = repeatInterval,
     repeatType = repeatType,
@@ -97,6 +101,7 @@ fun AddTaskForm.toUpdateTaskParams(existing: Task): UpdateTaskParams = UpdateTas
     kind = kind,
     estimatedMinutes = estimatedMinutes,
     habitTargetPerDay = habitTargetPerDay,
+    habitTargetPerWeek = habitTargetPerWeek,
     isMedication = isMedication,
     doseLabel = doseLabel,
     doseWindowMinutes = doseWindowMinutes,

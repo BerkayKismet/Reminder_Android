@@ -44,7 +44,7 @@ import com.example.lifeos.data.local.entity.TaskEntity
         ExpenseLogEntity::class,
     ],
     // Şema değişince version artır; migration geçmişi tutulmaz (destructive recreate).
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)

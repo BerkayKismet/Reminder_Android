@@ -10,6 +10,7 @@ import com.example.lifeos.domain.model.RepeatType
 import com.example.lifeos.domain.model.SubTask
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.repository.TaskRepository
+import java.time.LocalDate
 import java.time.LocalTime
 import javax.inject.Inject
 
@@ -17,6 +18,7 @@ data class UpdateTaskParams(
     val existing: Task,
     val title: String,
     val description: String,
+    val date: LocalDate = existing.date,
     val isRepeating: Boolean,
     val repeatInterval: Int,
     val repeatType: RepeatType,
@@ -28,6 +30,7 @@ data class UpdateTaskParams(
     val kind: LifeItemKind = LifeItemKind.TASK,
     val estimatedMinutes: Int? = null,
     val habitTargetPerDay: Int = 1,
+    val habitTargetPerWeek: Int = 0,
     val isMedication: Boolean = false,
     val doseLabel: String? = null,
     val doseWindowMinutes: Int? = null,
@@ -80,6 +83,7 @@ class UpdateTaskUseCase @Inject constructor(
         var updated = params.existing.copy(
             title = params.title,
             description = params.description,
+            date = params.date,
             isRepeating = repeating,
             repeatInterval = if (repeating) params.repeatInterval else 0,
             repeatType = if (repeating) params.repeatType else RepeatType.NONE,
@@ -94,6 +98,11 @@ class UpdateTaskUseCase @Inject constructor(
             kind = params.kind,
             estimatedMinutes = if (isNote) null else params.estimatedMinutes,
             habitTargetPerDay = params.habitTargetPerDay.coerceAtLeast(1),
+            habitTargetPerWeek = if (isHabit) {
+                params.habitTargetPerWeek.coerceIn(0, 7)
+            } else {
+                0
+            },
             isMedication = isHabit && params.isMedication,
             doseLabel = if (isHabit && params.isMedication) {
                 params.doseLabel?.trim()?.takeIf { it.isNotEmpty() }

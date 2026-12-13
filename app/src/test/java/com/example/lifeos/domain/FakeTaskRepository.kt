@@ -13,7 +13,7 @@ open class FakeTaskRepository : TaskRepository {
 
     override fun getTasksByDate(date: LocalDate): Flow<List<Task>> = emptyFlow()
     override suspend fun getTasksByDateSync(date: LocalDate): List<Task> =
-        tasks.filter { it.date == date }
+        tasks.filter { (it.date == date) && !it.isSkipped }
 
     override fun getUpcomingTasks(from: LocalDate, to: LocalDate): Flow<List<Task>> = emptyFlow()
     override fun getOverdueTasks(before: LocalDate): Flow<List<Task>> = emptyFlow()
@@ -32,25 +32,26 @@ open class FakeTaskRepository : TaskRepository {
 
     override suspend fun getSchedulableContextReminders(): List<Task> =
         tasks.filter {
-            it.kind == com.example.lifeos.domain.model.LifeItemKind.REMINDER &&
+            it.hasContextTrigger &&
+                (it.kind == com.example.lifeos.domain.model.LifeItemKind.REMINDER) &&
                 !it.isCompleted &&
                 !it.isArchived &&
                 (
                     (
                         it.hasLocationContextTrigger &&
-                            it.latitude != null &&
-                            it.longitude != null
+                            (it.latitude != null) &&
+                            (it.longitude != null)
                     ) ||
                         (
-                            it.contextTrigger ==
-                                com.example.lifeos.domain.model.ContextTriggerType.WIFI &&
+                            (it.contextTrigger ==
+                                com.example.lifeos.domain.model.ContextTriggerType.WIFI) &&
                                 !it.wifiSsid.isNullOrBlank()
                         )
                 )
         }
 
     override suspend fun getInboxNotes(): List<Task> =
-        tasks.filter { it.kind == com.example.lifeos.domain.model.LifeItemKind.NOTE && !it.isArchived }
+        tasks.filter { (it.kind == com.example.lifeos.domain.model.LifeItemKind.NOTE) && !it.isArchived }
 
     override suspend fun insertTask(task: Task): Task {
         val saved = task.copy(id = if (task.id == 0L) nextId++ else task.id)
@@ -72,7 +73,10 @@ open class FakeTaskRepository : TaskRepository {
 
     override suspend fun deleteTaskCompletely(task: Task): List<Long> {
         val seriesId = task.seriesId ?: task.id
-        val ids = tasks.filter { (it.seriesId ?: it.id) == seriesId }.map { it.id }
+        val ids = tasks.asSequence()
+            .filter { (it.seriesId ?: it.id) == seriesId }
+            .map { it.id }
+            .toList()
         tasks.removeAll { (it.seriesId ?: it.id) == seriesId }
         return ids
     }
@@ -96,7 +100,7 @@ open class FakeTaskRepository : TaskRepository {
     }
 
     override suspend fun nextManualOrder(date: LocalDate): Int =
-        (tasks.filter { it.date == date }.maxOfOrNull { it.manualOrder } ?: -1) + 1
+        (tasks.asSequence().filter { it.date == date }.maxOfOrNull { it.manualOrder } ?: -1) + 1
 
     override suspend fun replaceAllTasks(tasks: List<Task>) {
         this.tasks.clear()
@@ -114,10 +118,10 @@ open class FakeTaskRepository : TaskRepository {
     ): Set<LocalDate> = emptySet()
 
     override suspend fun getRepeatingSeriesAnchors(): List<Task> =
-        tasks.filter { it.isRepeating && it.seriesId == it.id }
+        tasks.filter { it.isRepeating && (it.seriesId == it.id) }
 
     override suspend fun hasOccurrence(seriesId: Long, date: LocalDate): Boolean =
-        tasks.any { it.seriesId == seriesId && it.date == date }
+        tasks.any { (it.seriesId == seriesId) && (it.date == date) }
 
     override suspend fun assignSeriesId(taskId: Long, seriesId: Long) {
         val index = tasks.indexOfFirst { it.id == taskId }
@@ -127,14 +131,15 @@ open class FakeTaskRepository : TaskRepository {
     }
 
     override suspend fun countTasksOn(date: LocalDate): Int =
-        tasks.count { it.date == date && !it.isArchived }
+        tasks.count { it.date == date && !it.isArchived && !it.isSkipped }
 
     override suspend fun countCompletedOn(date: LocalDate): Int =
-        tasks.count { it.date == date && !it.isArchived && it.isCompleted }
+        tasks.count { it.date == date && !it.isArchived && !it.isSkipped && it.isCompleted }
 
     override suspend fun countTasksBetween(from: LocalDate, to: LocalDate): Int =
         tasks.count {
             !it.isArchived &&
+                !it.isSkipped &&
                 !it.date.isBefore(from) &&
                 !it.date.isAfter(to)
         }
@@ -143,16 +148,19 @@ open class FakeTaskRepository : TaskRepository {
         tasks.count {
             it.isCompleted &&
                 !it.isArchived &&
+                !it.isSkipped &&
                 !it.date.isBefore(from) &&
                 !it.date.isAfter(to)
         }
 
     override suspend fun getCompletedDates(until: LocalDate): List<LocalDate> =
         tasks
+            .asSequence()
             .filter { it.isCompleted && !it.isArchived && !it.date.isAfter(until) }
             .map { it.date }
             .distinct()
             .sorted()
+            .toList()
 
     override suspend fun getTasksByPersonId(personId: Long): List<Task> =
         tasks.filter { it.personId == personId }

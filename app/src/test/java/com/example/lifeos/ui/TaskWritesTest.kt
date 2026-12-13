@@ -27,6 +27,7 @@ import com.example.lifeos.domain.usecase.ApplyRoutineTemplateUseCase
 import com.example.lifeos.domain.usecase.DeleteTaskUseCase
 import com.example.lifeos.domain.usecase.EnsureRepeatingTasksUseCase
 import com.example.lifeos.domain.usecase.PromoteNoteToTaskUseCase
+import com.example.lifeos.domain.usecase.RescheduleTaskDateUseCase
 import com.example.lifeos.domain.usecase.ToggleHabitCompletionUseCase
 import com.example.lifeos.domain.usecase.ToggleSubTaskUseCase
 import com.example.lifeos.domain.usecase.ToggleTaskCompletionUseCase
@@ -50,9 +51,9 @@ class TaskWritesTest {
 
     @Test
     fun quickAdd_blankTitleReturnsEmptyOutcome() = runBlocking {
-        val env = harness()
+        val (tasks, writes, schedule) = harness()
 
-        val outcome = env.writes.quickAdd(
+        val outcome = writes.quickAdd(
             title = "   ",
             date = date,
             notificationTime = null,
@@ -60,13 +61,61 @@ class TaskWritesTest {
         )
 
         assertEquals(TaskWriteOutcome(), outcome)
-        assertTrue(env.schedule.cancelled.isEmpty())
+        assertTrue(tasks.tasks.isEmpty())
+        assertTrue(schedule.cancelled.isEmpty())
+    }
+
+    @Test
+    fun reschedule_movesDateIncrementsCountAndReschedulesAlarm() = runBlocking {
+        val (tasks, writes, schedule) = harness()
+        val task = tasks.insertTask(
+            Task(
+                title = "Kaydır",
+                date = date.minusDays(1),
+                categoryId = 1L,
+                hasNotification = true,
+            ),
+        )
+
+        val outcome = writes.reschedule(task.id, date.plusDays(1))
+
+        assertTrue(outcome.message is TaskUserMessage.TaskRescheduled)
+        assertEquals(date.plusDays(1), tasks.getTaskById(task.id)?.date)
+        assertEquals(1, tasks.getTaskById(task.id)?.rescheduleCount)
+        assertEquals(listOf(task.id), schedule.cancelled)
+        assertTrue(schedule.scheduled.any { it.id == task.id })
+    }
+
+    @Test
+    fun completeThenUndo_restoresOpenTask() = runBlocking {
+        val (tasks, writes, schedule) = harness()
+        check(schedule.cancelled.isEmpty())
+        val task = tasks.insertTask(
+            Task(
+                title = "Yanlış tik",
+                date = date,
+                categoryId = 1L,
+                hasNotification = true,
+            ),
+        )
+
+        val completed = writes.updateCompletion(
+            taskId = task.id,
+            isCompleted = true,
+            forceBlocked = false,
+        )
+        assertEquals(TaskUserMessage.TaskCompleted, completed.message)
+        assertTrue(tasks.getTaskById(task.id)!!.isCompleted)
+
+        val restored = writes.undo()
+        assertEquals(TaskUserMessage.TaskRestored, restored.message)
+        assertTrue(!tasks.getTaskById(task.id)!!.isCompleted)
     }
 
     @Test
     fun deleteThenUndo_restoresTaskAndReschedules() = runBlocking {
-        val env = harness()
-        val task = env.tasks.insertTask(
+        val (tasks, writes, schedule) = harness()
+        val task = tasks.insertTask(
             Task(
                 title = "Call",
                 date = date,
@@ -76,64 +125,65 @@ class TaskWritesTest {
             ),
         )
 
-        val deleted = env.writes.delete(task)
+        val deleted = writes.delete(task)
         assertTrue(deleted.message is TaskUserMessage.TaskDeleted)
         assertTrue(deleted.reloadDates)
-        assertNull(env.tasks.getTaskById(task.id))
-        assertEquals(listOf(task.id), env.schedule.cancelled)
+        assertNull(tasks.getTaskById(task.id))
+        assertEquals(listOf(task.id), schedule.cancelled)
 
-        val restored = env.writes.undo()
+        val restored = writes.undo()
         assertEquals(TaskUserMessage.TaskRestored, restored.message)
-        assertEquals(task.title, env.tasks.getTaskById(task.id)?.title)
-        assertEquals(listOf(task.id), env.schedule.rescheduled.map { it.id })
+        assertEquals(task.title, tasks.getTaskById(task.id)?.title)
+        assertEquals(listOf(task.id), schedule.rescheduled.map { it.id })
     }
 
     @Test
     fun discardUndo_clearsPendingRestore() = runBlocking {
-        val env = harness()
-        val task = env.tasks.insertTask(
+        val (tasks, writes, schedule) = harness()
+        val task = tasks.insertTask(
             Task(title = "Temp", date = date, categoryId = 1L),
         )
 
-        env.writes.delete(task)
-        env.writes.discardUndo()
+        writes.delete(task)
+        assertTrue(schedule.cancelled.contains(task.id))
+        writes.discardUndo()
 
-        val outcome = env.writes.undo()
+        val outcome = writes.undo()
         assertEquals(TaskWriteOutcome(), outcome)
-        assertNull(env.tasks.getTaskById(task.id))
+        assertNull(tasks.getTaskById(task.id))
     }
 
     @Test
     fun toggleStarred_flipsFlagAndRefreshesWidget() = runBlocking {
-        val env = harness()
-        val task = env.tasks.insertTask(
+        val (tasks, writes) = harness()
+        val task = tasks.insertTask(
             Task(title = "Star me", date = date, categoryId = 1L, isStarred = false),
         )
 
-        val outcome = env.writes.toggleStarred(task.id)
+        val outcome = writes.toggleStarred(task.id)
 
         assertTrue(outcome.refreshWidget)
-        assertTrue(env.tasks.getTaskById(task.id)!!.isStarred)
+        assertTrue(tasks.getTaskById(task.id)!!.isStarred)
     }
 
     @Test
     fun reorder_setsManualSortFlag() = runBlocking {
-        val env = harness()
-        val first = env.tasks.insertTask(Task(title = "A", date = date, categoryId = 1L))
-        val second = env.tasks.insertTask(Task(title = "B", date = date, categoryId = 1L))
+        val (tasks, writes) = harness()
+        val first = tasks.insertTask(Task(title = "A", date = date, categoryId = 1L))
+        val second = tasks.insertTask(Task(title = "B", date = date, categoryId = 1L))
 
-        val outcome = env.writes.reorder(listOf(second.id, first.id))
+        val outcome = writes.reorder(listOf(second.id, first.id))
 
         assertTrue(outcome.forceManualSort)
         assertTrue(outcome.refreshWidget)
-        assertEquals(0, env.tasks.getTaskById(second.id)!!.manualOrder)
-        assertEquals(1, env.tasks.getTaskById(first.id)!!.manualOrder)
+        assertEquals(0, tasks.getTaskById(second.id)!!.manualOrder)
+        assertEquals(1, tasks.getTaskById(first.id)!!.manualOrder)
     }
 
     @Test
     fun setSelectedArchived_cancelsAlarmsAndExitsSelection() = runBlocking {
-        val env = harness()
-        val task = env.tasks.insertTask(
+        val (tasks, writes, schedule) = harness()
+        val task = tasks.insertTask(
             Task(
                 title = "Archive",
                 date = date,
@@ -142,29 +192,29 @@ class TaskWritesTest {
             ),
         )
 
-        val outcome = env.writes.setSelectedArchived(setOf(task.id), archived = true)
+        val outcome = writes.setSelectedArchived(setOf(task.id), archived = true)
 
         assertEquals(TaskUserMessage.TasksArchived, outcome.message)
         assertTrue(outcome.exitSelection)
-        assertTrue(env.tasks.getTaskById(task.id)!!.isArchived)
-        assertEquals(listOf(task.id), env.schedule.cancelled)
+        assertTrue(tasks.getTaskById(task.id)!!.isArchived)
+        assertEquals(listOf(task.id), schedule.cancelled)
     }
 
     @Test
     fun deleteSelected_supportsUndoAndExitSelection() = runBlocking {
-        val env = harness()
-        val task = env.tasks.insertTask(
+        val (tasks, writes, schedule) = harness()
+        val task = tasks.insertTask(
             Task(title = "Bulk", date = date, categoryId = 1L),
         )
 
-        val outcome = env.writes.deleteSelected(setOf(task.id), knownTasks = listOf(task))
+        val outcome = writes.deleteSelected(setOf(task.id), knownTasks = listOf(task))
 
         assertTrue(outcome.exitSelection)
         assertTrue(outcome.message is TaskUserMessage.TaskDeleted)
-        assertEquals(listOf(task.id), env.schedule.cancelled)
+        assertEquals(listOf(task.id), schedule.cancelled)
 
-        env.writes.undo()
-        assertEquals("Bulk", env.tasks.getTaskById(task.id)?.title)
+        writes.undo()
+        assertEquals("Bulk", tasks.getTaskById(task.id)?.title)
     }
 
     @Test
@@ -226,6 +276,7 @@ class TaskWritesTest {
                 habitRepository = habits,
                 categoryRepository = categories,
             ),
+            rescheduleTaskDateUseCase = RescheduleTaskDateUseCase(tasks),
             addAttachmentUseCase = AddAttachmentUseCase(emptyAttachments),
             attachmentRepository = emptyAttachments,
             userPreferencesRepository = preferences,
@@ -289,7 +340,7 @@ class TaskWritesTest {
 
         override fun observeActiveHabits(): Flow<List<Task>> = emptyFlow()
         override suspend fun getActiveHabits(): List<Task> =
-            tasks.tasks.filter { it.kind == LifeItemKind.HABIT && !it.isArchived }
+            tasks.tasks.filter { (it.kind == LifeItemKind.HABIT) && !it.isArchived }
 
         override fun observeCompletionsForDate(date: LocalDate): Flow<List<HabitCompletion>> =
             emptyFlow()
@@ -298,15 +349,15 @@ class TaskWritesTest {
             completions.filter { it.date == date }
 
         override suspend fun getCompletion(habitId: Long, date: LocalDate): HabitCompletion? =
-            completions.find { it.habitId == habitId && it.date == date }
+            completions.find { (it.habitId == habitId) && (it.date == date) }
 
         override suspend fun upsertCompletion(completion: HabitCompletion) {
-            completions.removeAll { it.habitId == completion.habitId && it.date == completion.date }
+            completions.removeAll { (it.habitId == completion.habitId) && (it.date == completion.date) }
             completions += completion
         }
 
         override suspend fun deleteCompletion(habitId: Long, date: LocalDate) {
-            completions.removeAll { it.habitId == habitId && it.date == date }
+            completions.removeAll { (it.habitId == habitId) && (it.date == date) }
         }
 
         override suspend fun getAllCompletions(): List<HabitCompletion> = completions.toList()
@@ -356,11 +407,13 @@ class TaskWritesTest {
         override suspend fun setDailyDigestEnabled(enabled: Boolean) = Unit
         override suspend fun setDailyDigestTime(time: LocalTime) = Unit
         override suspend fun setLocationRemindersEnabled(enabled: Boolean) = Unit
+        override suspend fun setAwayModeEnabled(enabled: Boolean) = Unit
         override suspend fun setSyncOptInEnabled(enabled: Boolean) = Unit
         override suspend fun setSyncCarrier(carrier: com.example.lifeos.domain.model.SyncCarrier) = Unit
         override suspend fun setSyncFolderUri(uri: String?) = Unit
         override suspend fun setWebDavUrl(url: String?) = Unit
         override suspend fun setWebDavUsername(username: String?) = Unit
+        override suspend fun setLastG1SyncAtEpochMillis(epochMillis: Long?) = Unit
         override suspend fun setAutoSyncInterval(
             interval: com.example.lifeos.domain.model.AutoSyncInterval,
         ) = Unit
@@ -375,6 +428,13 @@ class TaskWritesTest {
         override suspend fun setCalendarId(calendarId: Long?) = Unit
         override suspend fun setCalendarLastSyncAt(epochMillis: Long?) = Unit
         override suspend fun setHealthConnectEnabled(enabled: Boolean) = Unit
+        override suspend fun setOnboardingCompleted(completed: Boolean) = Unit
+        override suspend fun setSimpleMode(enabled: Boolean) = Unit
+        override suspend fun setTodayUrgentOnly(enabled: Boolean) = Unit
+        override suspend fun setLastBackupAtEpochMillis(epochMillis: Long?) = Unit
+        override suspend fun setBackupReminderMutedUntilEpochMillis(epochMillis: Long?) = Unit
+        override suspend fun setEveningWindDownDismissedEpochDay(epochDay: Long?) = Unit
+        override suspend fun setAdvancedLifeToolsEnabled(enabled: Boolean) = Unit
     }
 
     private class FakeTaskTemplateRepository : TaskTemplateRepository {

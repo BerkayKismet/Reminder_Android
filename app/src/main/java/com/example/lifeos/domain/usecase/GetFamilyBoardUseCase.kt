@@ -1,14 +1,14 @@
 package com.example.lifeos.domain.usecase
 
+import com.example.lifeos.domain.SharedListActivityComposer
 import com.example.lifeos.domain.model.FamilyBoard
-import com.example.lifeos.domain.model.FamilyBoardItem
 import com.example.lifeos.domain.repository.SharedListRepository
 import com.example.lifeos.domain.repository.TaskRepository
 import javax.inject.Inject
 
 /**
- * Aktif paylaşılan listelerdeki tamamlanmamış / arşivlenmemiş açık işler.
- * Sosyal feed değildir.
+ * Aktif paylaşılan listelerdeki açık işler + son tamamlananlar + liste özeti.
+ * Sosyal feed / push değildir; sync sonrası yerel truth.
  */
 class GetFamilyBoardUseCase @Inject constructor(
     private val sharedListRepository: SharedListRepository,
@@ -17,22 +17,12 @@ class GetFamilyBoardUseCase @Inject constructor(
     suspend operator fun invoke(): FamilyBoard {
         val lists = sharedListRepository.getAllSharedLists().filter { !it.isArchived }
         if (lists.isEmpty()) return FamilyBoard()
-        val byId = lists.associateBy { it.id }
-        val items = lists.flatMap { list ->
-            taskRepository.getTasksBySharedListId(list.id)
-                .filter { !it.isCompleted && !it.isArchived }
-                .map { task ->
-                    FamilyBoardItem(
-                        task = task,
-                        sharedList = byId.getValue(list.id),
-                    )
-                }
-        }.sortedWith(
-            compareBy(
-                { it.task.date },
-                { it.task.title.lowercase() },
-            ),
+        val tasksByListId = lists.associateBy({ it.id }) {
+            taskRepository.getTasksBySharedListId(it.id)
+        }
+        return SharedListActivityComposer.compose(
+            lists = lists,
+            tasksByListId = tasksByListId,
         )
-        return FamilyBoard(openItems = items)
     }
 }

@@ -16,6 +16,7 @@ interface TaskDao {
         """
         SELECT * FROM tasks
         WHERE date = :date
+          AND isSkipped = 0
           AND kind != 'NOTE'
           AND kind != 'REMINDER'
           AND kind != 'HABIT'
@@ -28,6 +29,7 @@ interface TaskDao {
         """
         SELECT * FROM tasks
         WHERE date = :date
+          AND isSkipped = 0
           AND kind != 'NOTE'
           AND kind != 'REMINDER'
           AND kind != 'HABIT'
@@ -39,7 +41,7 @@ interface TaskDao {
     @Query("SELECT * FROM tasks ORDER BY date ASC, createdAt ASC")
     suspend fun getAllTasks(): List<TaskEntity>
 
-    @Query("SELECT * FROM tasks WHERE isArchived = 0 ORDER BY date ASC, createdAt ASC")
+    @Query("SELECT * FROM tasks WHERE isArchived = 0 AND isSkipped = 0 ORDER BY date ASC, createdAt ASC")
     fun observeActiveTasks(): Flow<List<TaskEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -54,6 +56,7 @@ interface TaskDao {
         WHERE date BETWEEN :from AND :to
           AND isCompleted = 0
           AND isArchived = 0
+          AND isSkipped = 0
           AND kind != 'NOTE'
           AND kind != 'HABIT'
           AND kind != 'REMINDER'
@@ -68,6 +71,7 @@ interface TaskDao {
         WHERE date < :before
           AND isCompleted = 0
           AND isArchived = 0
+          AND isSkipped = 0
           AND kind != 'NOTE'
           AND kind != 'HABIT'
           AND kind != 'REMINDER'
@@ -88,6 +92,7 @@ interface TaskDao {
         WHERE hasNotification = 1
           AND isCompleted = 0
           AND isArchived = 0
+          AND isSkipped = 0
           AND date >= :from
           AND kind != 'NOTE'
         """,
@@ -138,6 +143,7 @@ interface TaskDao {
         SELECT DISTINCT date FROM tasks
         WHERE date BETWEEN :startDate AND :endDate
           AND isArchived = 0
+          AND isSkipped = 0
           AND kind = 'TASK'
         """,
     )
@@ -148,6 +154,7 @@ interface TaskDao {
         SELECT DISTINCT date FROM tasks
         WHERE date BETWEEN :startDate AND :endDate
           AND isArchived = 0
+          AND isSkipped = 0
           AND kind = 'EVENT'
         """,
     )
@@ -159,7 +166,7 @@ interface TaskDao {
     @Query(
         """
         SELECT COUNT(*) FROM tasks
-        WHERE date = :date AND isArchived = 0 AND kind != 'NOTE' AND kind != 'HABIT'
+        WHERE date = :date AND isArchived = 0 AND isSkipped = 0 AND kind != 'NOTE' AND kind != 'HABIT'
         """,
     )
     suspend fun countTasksOn(date: LocalDate): Int
@@ -170,6 +177,7 @@ interface TaskDao {
         WHERE date = :date
           AND isCompleted = 1
           AND isArchived = 0
+          AND isSkipped = 0
           AND kind != 'NOTE'
           AND kind != 'HABIT'
         """,
@@ -181,6 +189,7 @@ interface TaskDao {
         SELECT COUNT(*) FROM tasks
         WHERE date BETWEEN :from AND :to
           AND isArchived = 0
+          AND isSkipped = 0
           AND kind != 'NOTE'
           AND kind != 'HABIT'
         """,
@@ -193,6 +202,7 @@ interface TaskDao {
         WHERE date BETWEEN :from AND :to
           AND isCompleted = 1
           AND isArchived = 0
+          AND isSkipped = 0
           AND kind != 'NOTE'
           AND kind != 'HABIT'
         """,
@@ -231,6 +241,7 @@ interface TaskDao {
         SELECT * FROM tasks
         WHERE date = :date
           AND isArchived = 0
+          AND isSkipped = 0
           AND kind != 'HABIT'
           AND kind != 'NOTE'
         ORDER BY notificationTime ASC, manualOrder ASC, createdAt ASC
@@ -261,6 +272,7 @@ interface TaskDao {
         SELECT * FROM tasks
         WHERE kind = 'REMINDER'
           AND isArchived = 0
+          AND isSkipped = 0
           AND isCompleted = 0
           AND contextTrigger IN ('ARRIVE', 'EXIT', 'WIFI', 'BLUETOOTH')
         ORDER BY createdAt DESC
@@ -273,6 +285,7 @@ interface TaskDao {
         SELECT * FROM tasks
         WHERE kind = 'REMINDER'
           AND isArchived = 0
+          AND isSkipped = 0
           AND isCompleted = 0
           AND (
             (

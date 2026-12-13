@@ -37,7 +37,8 @@ object WeeklyInsightCalculator {
             it.kind != LifeItemKind.NOTE &&
                 it.kind != LifeItemKind.REMINDER &&
                 it.kind != LifeItemKind.HABIT &&
-                !it.isArchived
+                !it.isArchived &&
+                !it.isSkipped
         }
         val completed = timed.count { it.isCompleted && it.date <= today }
         val open = timed.count { !it.isCompleted }

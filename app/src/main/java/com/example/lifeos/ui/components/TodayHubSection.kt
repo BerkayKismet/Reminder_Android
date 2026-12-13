@@ -23,6 +23,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -33,7 +37,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.lifeos.R
+import com.example.lifeos.domain.BackupFreshness
+import com.example.lifeos.domain.BackupFreshnessStatus
 import com.example.lifeos.domain.MedicationDoseCalculator
+import com.example.lifeos.domain.NowSuggestion
+import com.example.lifeos.domain.NowSuggestionRules
+import com.example.lifeos.domain.TodayFocusRules
 import com.example.lifeos.domain.model.Asset
 import com.example.lifeos.domain.model.Category
 import com.example.lifeos.domain.model.ContextTriggerType
@@ -57,6 +66,10 @@ fun TodayHubSection(
     onApplyRoutine: (RoutineSlot) -> Unit,
     onAddKind: (LifeItemKind) -> Unit,
     modifier: Modifier = Modifier,
+    onPostponeTomorrow: (Task) -> Unit = {},
+    onPostponeThisEvening: (Task) -> Unit = {},
+    onRescheduleOverdueToToday: () -> Unit = {},
+    onRescheduleOverdueToTomorrow: () -> Unit = {},
     onMarkPersonContacted: (Long) -> Unit = {},
     onOpenPeople: () -> Unit = {},
     onOpenAssets: () -> Unit = {},
@@ -66,7 +79,39 @@ fun TodayHubSection(
     weeklyInsightBody: String? = null,
     rescheduleLines: List<String> = emptyList(),
     healthHabitContext: HealthHabitContext = HealthHabitContext(),
+    /** Basit mod veya kullanıcı tercihi: ikincil şeritleri gizle. */
+    urgentOnly: Boolean = false,
+    onUrgentOnlyChange: (Boolean) -> Unit = {},
+    /** İlk hafta: dialog yerine yaparak 3 adım. */
+    showLearnByDoing: Boolean = false,
+    learnAddDone: Boolean = false,
+    learnCompleteDone: Boolean = false,
+    learnBackupDone: Boolean = false,
+    onLearnSkip: () -> Unit = {},
+    /** Hiç aktif öğe yokken ilk 3 adım kartı. */
+    showStarterGuide: Boolean = false,
+    onOpenBackup: () -> Unit = {},
+    /** Veri varken yedek yok/eskiyse nazik hatırlatma. */
+    showBackupReminder: Boolean = false,
+    lastBackupAtEpochMillis: Long? = null,
+    onPostponeBackupReminder: () -> Unit = {},
+    onMuteBackupReminder: () -> Unit = {},
+    showEveningWindDownCard: Boolean = false,
+    onOpenEveningWindDown: () -> Unit = {},
+    /** OCR / Health / doz gibi derinlik; kapalıyken Bugün sade. */
+    advancedLifeToolsEnabled: Boolean = false,
+    onApplyStarterSetup: () -> Unit = {},
 ) {
+    val showSecondary = !urgentOnly
+    var showMoreChips by rememberSaveable { mutableStateOf(value = false) }
+    var showLoadDetails by rememberSaveable { mutableStateOf(value = false) }
+    var showLaterTasks by rememberSaveable { mutableStateOf(value = false) }
+    val hasOpenWork = hub.overdueTasks.isNotEmpty() ||
+        hub.todayTasks.any { !it.isCompleted } ||
+        hub.todayEvents.any { !it.isCompleted } ||
+        hub.habits.any { !it.isDoneForToday }
+    val showTodayDone =
+        !showLearnByDoing && !showStarterGuide && !showBackupReminder && !hasOpenWork
     val kindActions = listOf(
         LifeItemKind.TASK to R.string.kind_task,
         LifeItemKind.HABIT to R.string.kind_habit,
@@ -83,32 +128,118 @@ fun TodayHubSection(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = stringResource(R.string.today_quick_add_label),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item {
+                TodayActionChip(
+                    label = stringResource(
+                        if (urgentOnly) {
+                            R.string.today_show_all_chip
+                        } else {
+                            R.string.today_urgent_only_chip
+                        },
+                    ),
+                    onClick = { onUrgentOnlyChange(!urgentOnly) },
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    labelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+        }
+
+        TodayNowSuggestionCard(
+            suggestion = NowSuggestionRules.suggest(hub),
+            onOpenTask = onTaskClick,
+            onToggleHabit = onToggleHabit,
+        ) { onAddKind(LifeItemKind.TASK) }
+
+        if (showLearnByDoing) {
+            TodayLearnByDoingCard(
+                addDone = learnAddDone,
+                completeDone = learnCompleteDone,
+                backupDone = learnBackupDone,
+                onAdd = { onAddKind(LifeItemKind.TASK) },
+                onOpenBackup = onOpenBackup,
+                onSkip = onLearnSkip,
             )
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(top = 10.dp),
-            ) {
-                items(kindActions, key = { [kind, _] -> kind.name }) { [kind, labelRes] ->
-                    TodayActionChip(
-                        label = stringResource(labelRes),
-                        onClick = { onAddKind(kind) },
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        } else if (showStarterGuide) {
+            TodayStarterGuideCard(
+                onApplyStarter = onApplyStarterSetup,
+                onAddTask = { onAddKind(LifeItemKind.TASK) },
+                onAddHabit = { onAddKind(LifeItemKind.HABIT) },
+                onOpenBackup = onOpenBackup,
+            )
+        } else if (showBackupReminder) {
+            TodayBackupReminderCard(
+                lastBackupAtEpochMillis = lastBackupAtEpochMillis,
+                onOpenBackup = onOpenBackup,
+                onPostpone = onPostponeBackupReminder,
+                onMute = onMuteBackupReminder,
+            )
+        }
+
+        if (showSecondary) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                TextButton(
+                    onClick = { showMoreChips = !showMoreChips },
+                    modifier = Modifier.padding(top = 2.dp),
+                ) {
+                    Text(
+                        stringResource(
+                            if (showMoreChips) {
+                                R.string.add_task_fewer_options
+                            } else {
+                                R.string.today_more_chips
+                            },
+                        ),
                     )
                 }
-                items(routineActions, key = { [slot, _] -> slot.name }) { [slot, labelRes] ->
-                    TodayActionChip(
-                        label = stringResource(labelRes),
-                        onClick = { onApplyRoutine(slot) },
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                        labelColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                if (showMoreChips) {
+                    Text(
+                        text = stringResource(R.string.today_quick_add_label),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(top = 10.dp),
+                    ) {
+                        items(kindActions, key = { [kind, _] -> kind.name }) { [kind, labelRes] ->
+                            TodayActionChip(
+                                label = stringResource(labelRes),
+                                onClick = { onAddKind(kind) },
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                        }
+                        items(routineActions, key = { [slot, _] -> slot.name }) { [slot, labelRes] ->
+                            TodayActionChip(
+                                label = stringResource(labelRes),
+                                onClick = { onApplyRoutine(slot) },
+                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                labelColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showTodayDone) {
+            TodayHubCard(title = stringResource(R.string.today_done_title)) {
+                TodayBodyText(stringResource(R.string.today_done_body))
+                TextButton(onClick = onOpenJournal) {
+                    Text(stringResource(R.string.today_done_journal))
+                }
+            }
+        }
+
+        if (showEveningWindDownCard) {
+            TodayHubCard(title = stringResource(R.string.evening_wind_down_card_title)) {
+                TodayBodyText(stringResource(R.string.evening_wind_down_card_body))
+                TextButton(onClick = onOpenEveningWindDown) {
+                    Text(stringResource(R.string.evening_wind_down_card_action))
                 }
             }
         }
@@ -126,67 +257,84 @@ fun TodayHubSection(
                 TodayBodyText(stringResource(R.string.today_load_empty))
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-            TodayGroupTitle(stringResource(R.string.today_journal_title))
-            Spacer(modifier = Modifier.height(6.dp))
-            val journal = hub.todayJournal
-            if ((journal == null) || journal.body.isBlank()) {
-                TodayBodyText(stringResource(R.string.today_journal_empty))
-                TextButton(
-                    onClick = onOpenJournal,
-                    modifier = Modifier.padding(top = 2.dp),
-                ) {
-                    Text(stringResource(R.string.today_journal_write))
-                }
-            } else {
+            TextButton(
+                onClick = { showLoadDetails = !showLoadDetails },
+                modifier = Modifier.padding(top = 4.dp),
+            ) {
                 Text(
-                    text = journal.body,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 4,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = onOpenJournal),
+                    stringResource(
+                        if (showLoadDetails) {
+                            R.string.add_task_fewer_options
+                        } else {
+                            R.string.today_load_details
+                        },
+                    ),
                 )
-                TextButton(
-                    onClick = onOpenJournal,
-                    modifier = Modifier.padding(top = 2.dp),
-                ) {
-                    Text(stringResource(R.string.today_journal_edit))
-                }
             }
 
-            if (weeklyInsightBody != null) {
+            if (showSecondary && showLoadDetails) {
                 Spacer(modifier = Modifier.height(12.dp))
-                TodayGroupTitle(
-                    weeklyInsightTitle ?: stringResource(R.string.weekly_insight_title),
-                )
+                TodayGroupTitle(stringResource(R.string.today_journal_title))
                 Spacer(modifier = Modifier.height(6.dp))
-                TodayBodyText(weeklyInsightBody)
-                if (rescheduleLines.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.reschedule_insight_empty),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
+                val journal = hub.todayJournal
+                if ((journal == null) || journal.body.isBlank()) {
+                    TodayBodyText(stringResource(R.string.today_journal_empty))
+                    TextButton(
+                        onClick = onOpenJournal,
+                        modifier = Modifier.padding(top = 2.dp),
+                    ) {
+                        Text(stringResource(R.string.today_journal_write))
+                    }
                 } else {
                     Text(
-                        text = stringResource(R.string.reschedule_insight_title),
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(top = 6.dp),
+                        text = journal.body,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 4,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onOpenJournal),
                     )
-                    rescheduleLines.forEach { line ->
+                    TextButton(
+                        onClick = onOpenJournal,
+                        modifier = Modifier.padding(top = 2.dp),
+                    ) {
+                        Text(stringResource(R.string.today_journal_edit))
+                    }
+                }
+
+                if (weeklyInsightBody != null) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    TodayGroupTitle(
+                        weeklyInsightTitle ?: stringResource(R.string.weekly_insight_title),
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    TodayBodyText(weeklyInsightBody)
+                    if (rescheduleLines.isEmpty()) {
                         Text(
-                            text = line,
+                            text = stringResource(R.string.reschedule_insight_empty),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
                         )
+                    } else {
+                        Text(
+                            text = stringResource(R.string.reschedule_insight_title),
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                        rescheduleLines.forEach { line ->
+                            Text(
+                                text = line,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
 
-            if (healthHabitContext.enabled) {
+            if (advancedLifeToolsEnabled && healthHabitContext.enabled) {
                 val healthLine = when {
                     healthHabitContext.permissionNeeded ->
                         stringResource(R.string.today_health_permission)
@@ -212,18 +360,30 @@ fun TodayHubSection(
                 title = stringResource(R.string.agenda_overdue, hub.overdueTasks.size),
                 titleColor = MaterialTheme.colorScheme.error,
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TextButton(onClick = onRescheduleOverdueToToday) {
+                        Text(stringResource(R.string.reschedule_all_today))
+                    }
+                    TextButton(onClick = onRescheduleOverdueToTomorrow) {
+                        Text(stringResource(R.string.reschedule_all_tomorrow))
+                    }
+                }
                 hub.overdueTasks.forEach { task ->
                     TodayTaskRow(
                         task = task,
-                        category = categories.find { it.id == task.categoryId },
+                        category = categories.find { (id) -> id == task.categoryId },
                         onCompleted = { onTaskCompleted(task.id, !task.isCompleted) },
                         onClick = { onTaskClick(task) },
-                    )
+                        onPostponeTomorrow = { onPostponeTomorrow(task) },
+                    ) { onPostponeThisEvening(task) }
                 }
             }
         }
 
-        if (hub.contactDuePeople.isNotEmpty()) {
+        if (showSecondary && hub.contactDuePeople.isNotEmpty()) {
             TodayHubBlock(
                 title = stringResource(
                     R.string.today_contact_due_title,
@@ -245,7 +405,7 @@ fun TodayHubSection(
             }
         }
 
-        if (hub.maintenanceDueAssets.isNotEmpty()) {
+        if (showSecondary && hub.maintenanceDueAssets.isNotEmpty()) {
             TodayHubBlock(
                 title = stringResource(
                     R.string.today_maintenance_due_title,
@@ -275,60 +435,113 @@ fun TodayHubSection(
                 hub.habits.forEach { status ->
                     HabitRow(
                         status = status,
-                        category = categories.find { it.id == status.habit.categoryId },
+                        category = categories.find { (id) -> id == status.habit.categoryId },
+                        showMedicationDetails = advancedLifeToolsEnabled,
                         onToggle = { onToggleHabit(status.habit.id) },
                     ) { onTaskClick(status.habit) }
                 }
             }
         }
 
-        TodayHubBlock(
-            title = stringResource(R.string.today_tasks_title, hub.todayTasks.size),
-        ) {
-            if (hub.todayTasks.isEmpty()) {
-                TodayBodyText(stringResource(R.string.today_tasks_empty))
-            } else {
-                hub.todayTasks.forEach { task ->
-                    TodayTaskRow(
-                        task = task,
-                        category = categories.find { it.id == task.categoryId },
-                        onCompleted = { onTaskCompleted(task.id, !task.isCompleted) },
-                        onClick = { onTaskClick(task) },
-                    )
+        run {
+            val openToday = hub.todayTasks.filter { !it.isCompleted }
+            val doneToday = hub.todayTasks.filter { it.isCompleted }
+            val focusSplit = TodayFocusRules.split(openToday)
+            TodayHubBlock(
+                title = stringResource(
+                    R.string.today_focus_title,
+                    focusSplit.focus.size,
+                ),
+            ) {
+                if (hub.todayTasks.isEmpty()) {
+                    TodayBodyText(stringResource(R.string.today_tasks_empty))
+                } else {
+                    focusSplit.focus.forEach { task ->
+                        TodayTaskRow(
+                            task = task,
+                            category = categories.find { (id) -> id == task.categoryId },
+                            onCompleted = { onTaskCompleted(task.id, !task.isCompleted) },
+                            onClick = { onTaskClick(task) },
+                            onPostponeTomorrow = { onPostponeTomorrow(task) },
+                        ) { onPostponeThisEvening(task) }
+                    }
+                    if (focusSplit.later.isNotEmpty()) {
+                        TextButton(
+                            onClick = { showLaterTasks = !showLaterTasks },
+                            modifier = Modifier.padding(top = 4.dp),
+                        ) {
+                            Text(
+                                stringResource(
+                                    if (showLaterTasks) {
+                                        R.string.today_later_hide
+                                    } else {
+                                        R.string.today_later_show
+                                    },
+                                ),
+                            )
+                        }
+                        if (showLaterTasks) {
+                            TodayGroupTitle(
+                                stringResource(
+                                    R.string.today_later_title,
+                                    focusSplit.later.size,
+                                ),
+                            )
+                            focusSplit.later.forEach { task ->
+                                TodayTaskRow(
+                                    task = task,
+                                    category = categories.find { (id) -> id == task.categoryId },
+                                    onCompleted = {
+                                        onTaskCompleted(task.id, !task.isCompleted)
+                                    },
+                                    onClick = { onTaskClick(task) },
+                                    onPostponeTomorrow = { onPostponeTomorrow(task) },
+                                ) { onPostponeThisEvening(task) }
+                            }
+                        }
+                    }
+                    doneToday.forEach { task ->
+                        TodayTaskRow(
+                            task = task,
+                            category = categories.find { (id) -> id == task.categoryId },
+                            onCompleted = { onTaskCompleted(task.id, !task.isCompleted) },
+                            onClick = { onTaskClick(task) },
+                        )
+                    }
                 }
-            }
-            if (hub.todayEvents.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(10.dp))
-                TodayGroupTitle(
-                    stringResource(R.string.today_events_title, hub.todayEvents.size),
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                hub.todayEvents.forEach { task ->
-                    TodayTaskRow(
-                        task = task,
-                        category = categories.find { it.id == task.categoryId },
-                        onCompleted = { onTaskCompleted(task.id, !task.isCompleted) },
-                        onClick = { onTaskClick(task) },
+                if (hub.todayEvents.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    TodayGroupTitle(
+                        stringResource(R.string.today_events_title, hub.todayEvents.size),
                     )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    hub.todayEvents.forEach { task ->
+                        TodayTaskRow(
+                            task = task,
+                            category = categories.find { (id) -> id == task.categoryId },
+                            onCompleted = { onTaskCompleted(task.id, !task.isCompleted) },
+                            onClick = { onTaskClick(task) },
+                        )
+                    }
                 }
             }
         }
 
-        if (hub.inboxNotes.isNotEmpty()) {
+        if (showSecondary && hub.inboxNotes.isNotEmpty()) {
             TodayHubBlock(
                 title = stringResource(R.string.today_notes_title, hub.inboxNotes.size),
             ) {
                 hub.inboxNotes.forEach { note ->
                     NoteRow(
                         note = note,
-                        category = categories.find { it.id == note.categoryId },
+                        category = categories.find { (id) -> id == note.categoryId },
                         onPromote = { onPromoteNote(note.id) },
                     ) { onTaskClick(note) }
                 }
             }
         }
 
-        if (hub.contextReminders.isNotEmpty()) {
+        if (showSecondary && hub.contextReminders.isNotEmpty()) {
             TodayHubBlock(
                 title = stringResource(
                     R.string.today_context_title,
@@ -346,12 +559,161 @@ fun TodayHubSection(
                     }
                     TodayTaskRow(
                         task = reminder,
-                        category = categories.find { it.id == reminder.categoryId },
+                        category = categories.find { (id) -> id == reminder.categoryId },
                         subtitleOverride = contextSubtitle,
                         onCompleted = { onTaskCompleted(reminder.id, !reminder.isCompleted) },
                         onClick = { onTaskClick(reminder) },
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TodayNowSuggestionCard(
+    suggestion: NowSuggestion,
+    onOpenTask: (Task) -> Unit,
+    onToggleHabit: (Long) -> Unit,
+    onAdd: () -> Unit,
+) {
+    val [body, actionLabel, action] = when (suggestion) {
+        is NowSuggestion.OpenTask -> Triple(
+            stringResource(
+                if (suggestion.overdue) {
+                    R.string.today_now_overdue
+                } else {
+                    R.string.today_now_task
+                },
+                suggestion.task.title,
+            ),
+            stringResource(R.string.today_now_open),
+        ) { onOpenTask(suggestion.task) }
+        is NowSuggestion.ToggleHabit -> Triple(
+            stringResource(R.string.today_now_habit, suggestion.habit.title),
+            stringResource(R.string.today_now_complete),
+        ) { onToggleHabit(suggestion.habit.id) }
+        NowSuggestion.AddSomething -> Triple(
+            stringResource(R.string.today_now_empty),
+            stringResource(R.string.today_now_add),
+            onAdd,
+        )
+    }
+    TodayHubCard(title = stringResource(R.string.today_now_title)) {
+        TodayBodyText(body)
+        TextButton(onClick = action) {
+            Text(actionLabel)
+        }
+    }
+}
+
+@Composable
+private fun TodayLearnByDoingCard(
+    addDone: Boolean,
+    completeDone: Boolean,
+    backupDone: Boolean,
+    onAdd: () -> Unit,
+    onOpenBackup: () -> Unit,
+    onSkip: () -> Unit,
+) {
+    TodayHubCard(title = stringResource(R.string.today_learn_title)) {
+        TodayBodyText(stringResource(R.string.today_learn_body))
+        Spacer(modifier = Modifier.height(8.dp))
+        LearnStepRow(
+            label = stringResource(R.string.today_learn_step_add),
+            done = addDone,
+            onClick = onAdd,
+        )
+        LearnStepRow(
+            label = stringResource(R.string.today_learn_step_complete),
+            done = completeDone,
+        ) {}
+        LearnStepRow(
+            label = stringResource(R.string.today_learn_step_backup),
+            done = backupDone,
+            onClick = onOpenBackup,
+        )
+        TextButton(onClick = onSkip) {
+            Text(stringResource(R.string.today_learn_skip))
+        }
+    }
+}
+
+@Composable
+private fun LearnStepRow(
+    label: String,
+    done: Boolean,
+    onClick: () -> Unit,
+) {
+    val text = if (done) {
+        "$label · ${stringResource(R.string.today_learn_step_done)}"
+    } else {
+        label
+    }
+    TextButton(
+        onClick = onClick,
+        enabled = !done,
+    ) {
+        Text(text)
+    }
+}
+
+@Composable
+private fun TodayStarterGuideCard(
+    onApplyStarter: () -> Unit,
+    onAddTask: () -> Unit,
+    onAddHabit: () -> Unit,
+    onOpenBackup: () -> Unit,
+) {
+    TodayHubCard(title = stringResource(R.string.today_starter_title)) {
+        TodayBodyText(stringResource(R.string.today_starter_body))
+        Spacer(modifier = Modifier.height(8.dp))
+        TextButton(onClick = onApplyStarter) {
+            Text(stringResource(R.string.today_starter_apply))
+        }
+        TextButton(onClick = onAddTask) {
+            Text(stringResource(R.string.today_starter_step_task))
+        }
+        TextButton(onClick = onAddHabit) {
+            Text(stringResource(R.string.today_starter_step_habit))
+        }
+        TextButton(onClick = onOpenBackup) {
+            Text(stringResource(R.string.today_starter_step_backup))
+        }
+    }
+}
+
+@Composable
+private fun TodayBackupReminderCard(
+    lastBackupAtEpochMillis: Long?,
+    onOpenBackup: () -> Unit,
+    onPostpone: () -> Unit,
+    onMute: () -> Unit,
+) {
+    val body = when (BackupFreshness.status(lastBackupAtEpochMillis)) {
+        BackupFreshnessStatus.NEVER ->
+            stringResource(R.string.today_backup_remind_never)
+        BackupFreshnessStatus.STALE ->
+            stringResource(
+                R.string.today_backup_remind_stale,
+                BackupStatusLabels.formatBackupDate(checkNotNull(lastBackupAtEpochMillis)),
+            )
+        BackupFreshnessStatus.FRESH -> return
+    }
+    TodayHubCard(title = stringResource(R.string.today_backup_remind_title)) {
+        TodayBodyText(body)
+        TextButton(onClick = onOpenBackup) {
+            Text(stringResource(R.string.today_backup_remind_action))
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            TextButton(onClick = onPostpone) {
+                Text(stringResource(R.string.today_backup_remind_postpone))
+            }
+            TextButton(onClick = onMute) {
+                Text(stringResource(R.string.today_backup_remind_mute))
             }
         }
     }
@@ -439,6 +801,7 @@ private fun TodayBodyText(text: String) {
 private fun HabitRow(
     status: TodayHabitStatus,
     category: Category?,
+    showMedicationDetails: Boolean,
     onToggle: () -> Unit,
     onClick: () -> Unit,
 ) {
@@ -476,7 +839,11 @@ private fun HabitRow(
                     TextDecoration.None
                 },
             )
-            val medicationStatusLabel = if (status.habit.isMedication && !status.isDoneForToday) {
+            val medicationStatusLabel = if (
+        showMedicationDetails &&
+        status.habit.isMedication &&
+        !status.isDoneForToday
+    ) {
                 when (MedicationDoseCalculator.status(status)) {
                     MedicationDoseStatus.UPCOMING ->
                         stringResource(R.string.medication_status_upcoming)
@@ -493,9 +860,30 @@ private fun HabitRow(
             }
             val subtitle = buildString {
                 category?.let { append(it.icon); append(' '); append(it.name) }
-                if (isNotEmpty()) append(" · ")
-                append("${status.completionCount}/${status.targetPerDay}")
-                status.habit.doseLabel?.takeIf { status.habit.isMedication }?.let { dose ->
+                if (status.hasWeeklyTarget) {
+                    if (isNotEmpty()) append(" · ")
+                    append(
+                        stringResource(
+                            R.string.habit_week_progress,
+                            status.weekDaysDone,
+                            status.targetPerWeek,
+                        ),
+                    )
+                    if (status.isWeekGoalMet) {
+                        append(" · ")
+                        append(stringResource(R.string.habit_week_goal_met))
+                    }
+                } else {
+                    if (isNotEmpty()) append(" · ")
+                    append("${status.completionCount}/${status.targetPerDay}")
+                }
+                if (status.streakDays > 0) {
+                    if (isNotEmpty()) append(" · ")
+                    append(stringResource(R.string.habit_streak_days, status.streakDays))
+                }
+                status.habit.doseLabel?.takeIf {
+            showMedicationDetails && status.habit.isMedication
+        }?.let { dose ->
                     if (isNotEmpty()) append(" · ")
                     append(dose)
                 }
@@ -633,6 +1021,8 @@ private fun TodayTaskRow(
     onCompleted: () -> Unit,
     onClick: () -> Unit,
     subtitleOverride: String? = null,
+    onPostponeTomorrow: (() -> Unit)? = null,
+    onPostponeThisEvening: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
@@ -681,6 +1071,22 @@ private fun TodayTaskRow(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        if (!task.isCompleted &&
+            ((onPostponeThisEvening != null) || (onPostponeTomorrow != null))
+        ) {
+            Column(horizontalAlignment = Alignment.End) {
+                onPostponeThisEvening?.let { postponeEvening ->
+                    TextButton(onClick = postponeEvening) {
+                        Text(stringResource(R.string.reschedule_this_evening))
+                    }
+                }
+                onPostponeTomorrow?.let { postponeTomorrow ->
+                    TextButton(onClick = postponeTomorrow) {
+                        Text(stringResource(R.string.reschedule_tomorrow))
+                    }
+                }
+            }
         }
     }
 }

@@ -165,6 +165,7 @@ fun ReminderNavHost(
                 catalog = catalog,
                 homeTab = HomeTab.TODAY,
                 onAction = onAction,
+                onSettingsAction = onSettingsAction,
                 onCatalogAction = onCatalogAction,
                 onJournalAction = onJournalAction,
                 showJournalEditor = showJournalEditor,
@@ -178,6 +179,7 @@ fun ReminderNavHost(
                 catalog = catalog,
                 homeTab = HomeTab.CALENDAR,
                 onAction = onAction,
+                onSettingsAction = onSettingsAction,
                 onCatalogAction = onCatalogAction,
                 onJournalAction = onJournalAction,
                 showJournalEditor = showJournalEditor,
@@ -191,6 +193,7 @@ fun ReminderNavHost(
                 catalog = catalog,
                 homeTab = HomeTab.AREAS,
                 onAction = onAction,
+                onSettingsAction = onSettingsAction,
                 onCatalogAction = onCatalogAction,
                 onJournalAction = onJournalAction,
                 showJournalEditor = showJournalEditor,
@@ -199,7 +202,10 @@ fun ReminderNavHost(
             )
         }
         entry<MoreRoute> {
-            MoreScreen(navigation = moreNavigation)
+            MoreScreen(
+                navigation = moreNavigation,
+                lastBackupAtEpochMillis = uiState.preferences.lastBackupAtEpochMillis,
+            )
         }
         entry<SettingsRoute> {
             SettingsScreen(
@@ -225,6 +231,7 @@ fun ReminderNavHost(
                     onBackupAction(BackupUserAction.ImportBackup(uri, passphrase))
                 },
                 pendingEncryptedImportUri = pendingEncryptedImportUri,
+                lastBackupAtEpochMillis = uiState.preferences.lastBackupAtEpochMillis,
             ) {
                 onBackupAction(BackupUserAction.CancelEncryptedImport)
             }
@@ -293,6 +300,7 @@ fun ReminderNavHost(
                 onUpdateReceiptDraft = { draft ->
                     onFinanceAction(FinanceUserAction.UpdateReceiptDraft(draft))
                 },
+                advancedLifeToolsEnabled = uiState.preferences.advancedLifeToolsEnabled,
             )
         }
         entry<AssetsRoute> {
@@ -316,6 +324,8 @@ fun ReminderNavHost(
                 sharedLists = catalog.sharedLists,
                 linkedTasksBySharedListId = taskLinks.bySharedListId,
                 familyBoard = catalog.familyBoard,
+                syncOptInEnabled = uiState.preferences.syncOptInEnabled,
+                lastG1SyncAtEpochMillis = uiState.preferences.lastG1SyncAtEpochMillis,
                 onBack = dropUnlessResumed { navigator.goBack() },
                 onCreateList = { name, template ->
                     onCatalogAction(CatalogUserAction.CreateSharedList(name, template))
@@ -386,6 +396,7 @@ fun ReminderNavHost(
                 onManageCategories = dropUnlessResumed { navigator.navigate(CategoriesRoute) },
                 preferredKind = editorState.editorPreferredKind,
                 preferences = uiState.preferences,
+                initialDate = uiState.selectedDate,
                 defaultNotificationTime = uiState.preferences.defaultNotificationTime,
                 defaultRemindBeforeMinutes = uiState.preferences.defaultRemindBeforeMinutes,
                 defaultCategoryId = uiState.preferences.defaultCategoryId,

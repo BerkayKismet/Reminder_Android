@@ -1,7 +1,9 @@
 package com.example.lifeos.domain.usecase
 
 import com.example.lifeos.domain.ContactDueCalculator
+import com.example.lifeos.domain.HabitWeekProgress
 import com.example.lifeos.domain.MaintenanceDueCalculator
+import com.example.lifeos.domain.TaskStatsCalculator
 import com.example.lifeos.domain.TodayLoadCalculator
 import com.example.lifeos.domain.model.Asset
 import com.example.lifeos.domain.model.HabitCompletion
@@ -33,7 +35,7 @@ class GetTodayHubUseCase @Inject constructor(
             taskRepository.getTasksByDate(today),
             taskRepository.getOverdueTasks(before = today),
             habitRepository.observeActiveHabits(),
-            habitRepository.observeCompletionsForDate(today),
+            habitRepository.observeAllCompletions(),
             taskRepository.observeInboxNotes(),
         ) { todayItems, overdue, habits, completions, notes ->
             TodayHubInputs(
@@ -55,9 +57,13 @@ class GetTodayHubUseCase @Inject constructor(
             timedAndNotes,
             taskRepository.observeContextReminders(),
             peopleAssetsJournal,
-        ) { inputs, contextReminders, links ->
-            val completionByHabit = inputs.completions.associateBy { it.habitId }
-            val timedItems = inputs.todayItems.filter { item ->
+        ) { (todayItems, overdue, habits, completions, notes), contextReminders, (people, assets, journal) ->
+            val todayCompletionByHabit = completions
+                .asSequence()
+                .filter { completion -> completion.date == today }
+                .associateBy { it.habitId }
+            val completionsByHabit = completions.groupBy { it.habitId }
+            val timedItems = todayItems.filter { item ->
                 (item.kind != LifeItemKind.HABIT) &&
                     (item.kind != LifeItemKind.NOTE) &&
                     (item.kind != LifeItemKind.REMINDER) &&
@@ -67,26 +73,37 @@ class GetTodayHubUseCase @Inject constructor(
                 timedItems.filter { !it.isCompleted },
             )
             TodayHub(
-                overdueTasks = inputs.overdue.filter {
+                overdueTasks = overdue.filter {
                     (it.kind != LifeItemKind.HABIT) &&
                         (it.kind != LifeItemKind.NOTE) &&
                         (it.kind != LifeItemKind.REMINDER)
                 },
                 todayTasks = timedItems.filter { it.kind == LifeItemKind.TASK },
                 todayEvents = timedItems.filter { it.kind == LifeItemKind.EVENT },
-                inboxNotes = inputs.notes.filter { !it.isArchived },
-                habits = inputs.habits.map { habit ->
-                    val count = completionByHabit[habit.id]?.count ?: 0
+                inboxNotes = notes.filter { !it.isArchived },
+                habits = habits.map { habit ->
+                    val target = habit.habitTargetPerDay.coerceAtLeast(1)
+                    val weekTarget = HabitWeekProgress.normalizeTargetPerWeek(habit.habitTargetPerWeek)
+                    val count = todayCompletionByHabit[habit.id]?.count ?: 0
+                    val doneDates = completionsByHabit[habit.id]
+                        .orEmpty()
+                        .asSequence()
+                        .filter { it.count >= target }
+                        .map { it.date }
+                        .toSet()
                     TodayHabitStatus(
                         habit = habit,
                         completionCount = count,
-                        targetPerDay = habit.habitTargetPerDay.coerceAtLeast(1),
+                        targetPerDay = target,
+                        streakDays = TaskStatsCalculator.streakDays(doneDates, today),
+                        weekDaysDone = HabitWeekProgress.daysMetThisWeek(doneDates, today),
+                        targetPerWeek = weekTarget,
                     )
                 },
                 contextReminders = contextReminders.filter { !it.isArchived && !it.isCompleted },
-                contactDuePeople = ContactDueCalculator.filterDue(links.people, today),
-                maintenanceDueAssets = MaintenanceDueCalculator.filterDue(links.assets, today),
-                todayJournal = links.journal,
+                contactDuePeople = ContactDueCalculator.filterDue(people, today),
+                maintenanceDueAssets = MaintenanceDueCalculator.filterDue(assets, today),
+                todayJournal = journal,
                 estimatedLoadMinutes = todayLoad.estimatedMinutes,
                 estimatedLoadTaskCount = todayLoad.tasksWithEstimate,
             )

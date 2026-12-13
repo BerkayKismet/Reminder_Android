@@ -30,8 +30,24 @@
     <string name="kind_label">Tür</string>
     <string name="today_habits_title">Alışkanlıklar (%1$d)</string>
     <string name="today_habits_empty">Henüz alışkanlık yok — bir tane ekle</string>
-    <string name="today_tasks_title">Bugünkü görevler (%1$d)</string>
     <string name="today_tasks_empty">Bugün için görev yok</string>
+    <string name="today_starter_title">Haydi başlayalım</string>
+    <string name="today_starter_body">Üç küçük adım yeter; gerisini LifeOS hatırlar.</string>
+    <string name="today_starter_apply">Hazır başlangıç uygula</string>
+    <string name="today_starter_step_task">1 · Bir görev ekle</string>
+    <string name="today_starter_step_habit">2 · Bir alışkanlık kur</string>
+    <string name="today_starter_step_backup">3 · Yedeğini al</string>
+    <string name="today_now_title">Şimdi ne?</string>
+    <string name="today_now_overdue">Önce bunu bitir: %1$s</string>
+    <string name="today_now_task">Sıradaki: %1$s</string>
+    <string name="today_now_habit">Alışkanlık: %1$s</string>
+    <string name="today_now_empty">Küçük bir şey ekleyerek başla</string>
+    <string name="today_now_open">Aç</string>
+    <string name="today_now_complete">Tamamla</string>
+    <string name="today_now_add">Ekle</string>
+    <string name="starter_applied">Hazır başlangıç eklendi</string>
+    <string name="starter_apply_failed">Hazır başlangıç uygulanamadı</string>
+    <string name="create_other_types">Diğer…</string>
     <string name="today_events_title">Etkinlikler (%1$d)</string>
     <string name="today_notes_title">Notlar (%1$d)</string>
     <string name="note_promote_to_task">Göreve çevir</string>
@@ -44,6 +60,10 @@
     <string name="routine_apply_failed">Rutin uygulanamadı</string>
     <string name="habit_toggle_cd">Alışkanlığı tamamla</string>
     <string name="habit_target_label">Günlük hedef</string>
+    <string name="habit_week_target_label">Haftalık hedef (isteğe bağlı)</string>
+    <string name="habit_week_target_none">Yok</string>
+    <string name="habit_week_progress" tools:ignore="PluralsCandidate">%1$d/%2$d gün</string>
+    <string name="habit_week_goal_met">Bu haftanın hedefi tamam</string>
     <string name="medication_toggle">İlaç hatırlatması</string>
     <string name="medication_dose_label">Doz (ör. 1 tablet)</string>
     <string name="medication_disclaimer">Bu bir tıbbi cihaz veya tedavi önerisi değildir; yalnızca hatırlatma yardımcısıdır. Doz ve kullanım için sağlık uzmanınıza danışın.</string>
@@ -62,9 +82,6 @@
     <string name="context_wifi_ssid_hint">Örn. EvWifi</string>
     <string name="context_bluetooth_name_label">Bluetooth cihaz adı</string>
     <string name="context_bluetooth_name_hint">Örn. Arabam</string>
-    <string name="context_reminder_body">%1$s yakınında</string>
-    <string name="context_reminder_body_wifi">%1$s ağına bağlanınca</string>
-    <string name="context_reminder_body_bluetooth">%1$s bağlanınca</string>
     <string name="context_reminder_body_generic">Bağlam hatırlatması</string>
     <string name="today_context_title">Bağlamlı hatırlatmalar (%1$d)</string>
     <string name="settings_location_reminders">Bağlam hatırlatmaları</string>
@@ -98,9 +115,11 @@
     <string name="task_update_failed">Görev güncellenemedi</string>
     <string name="delete_task_title">Görevi Sil</string>
     <string name="delete_task_message">Bu görevi silmek istediğinize emin misiniz?</string>
-    <string name="delete_repeating_task_message">Bu tekrarlayan bir görevdir. Nasıl silmek istersiniz?</string>
-    <string name="delete_this_occurrence">Sadece Bu Tarihi Sil</string>
-    <string name="delete_all_occurrences">Tüm Tekrarları Sil</string>
+    <string name="skip_or_delete_repeating_title">Tekrarlayan görev</string>
+    <string name="skip_or_delete_repeating_message">Bu seferi atlamak seriyi korur. Tümünü silmek seriyi tamamen kaldırır.</string>
+    <string name="skip_this_occurrence">Bu seferi atla</string>
+    <string name="occurrence_skipped">Bu sefer atlandı</string>
+    <string name="delete_all_occurrences">Tüm tekrarları sil</string>
     <string name="completed_progress">Tamamlanan: %1$d/%2$d</string>
     <string name="all_tasks_done">Tebrikler!</string>
     <string name="tasks_header">Görevler (%1$d)</string>
@@ -112,12 +131,22 @@
     <string name="digest_title_detail" tools:ignore="PluralsCandidate">%1$d görev · %2$d alışkanlık · %3$d not</string>
     <string name="digest_body_more" tools:ignore="PluralsCandidate">%1$s\n… ve %2$d tane daha</string>
     <string name="notification_title">Görev Hatırlatması</string>
-    <string name="notification_snooze">%1$d dk ertele</string>
+    <string name="notification_snooze_one_hour">1 saat</string>
+    <string name="notification_this_evening">Bu akşam</string>
+    <string name="reschedule_this_evening">Bu akşam</string>
+    <string name="selection_move_evening">Bu akşam</string>
+    <string name="settings_away_mode">Away / tatil</string>
+    <string name="settings_away_mode_hint">Konum, Wi‑Fi ve Bluetooth hatırlatmalarını susturur; saatli alarmlar devam eder.</string>
+    <string name="context_why_arrive_home">Eve vardın</string>
+    <string name="context_why_arrive">%1$s — vardın</string>
+    <string name="context_why_exit">%1$s — ayrıldın</string>
+    <string name="context_why_wifi">Wi‑Fi: %1$s</string>
+    <string name="context_why_bluetooth">BT: %1$s</string>
     <string name="notification_complete">Tamamla</string>
     <string name="notification_past_time">Görev kaydedildi; bildirim saati geçmiş olduğu için planlanmadı</string>
     <string name="notification_permission_denied">Bildirim izni yok; hatırlatmalar planlanamadı</string>
     <string name="menu">Menü</string>
-    <string name="add_task_cd">Oluştur</string>
+    <string name="add_task_cd">Ekle</string>
     <string name="new_task_title">Yeni Görev Ekle</string>
     <string name="edit_task_title">Görevi Düzenle</string>
     <string name="task_item_label">Görev Maddesi</string>
@@ -137,10 +166,7 @@
     <string name="search_tasks">Görev ara</string>
     <string name="tab_calendar">Plan</string>
     <string name="tab_more">Daha fazla</string>
-    <string name="more_hub_subtitle">İlişkiler, plan ve sistem araçları</string>
-    <string name="more_section_life">İlişkiler ve yerler</string>
-    <string name="more_section_plan">Plan</string>
-    <string name="more_section_system">Sistem</string>
+    <string name="more_hub_subtitle">Sık kullandığın yerler, plan araçları ve ayarlar</string>
     <string name="today_quick_add_label">Hızlı ekle</string>
     <string name="places_empty_hint">Ev, iş veya sık gittiğin yerleri kaydet</string>
     <string name="plan_pane_calendar">Takvim</string>
@@ -158,6 +184,29 @@
         <item quantity="one">%d görev silindi</item>
         <item quantity="other">%d görev silindi</item>
     </plurals>
+    <string name="task_completed">Görev tamamlandı</string>
+    <string name="task_rescheduled">Tarih güncellendi</string>
+    <plurals name="tasks_rescheduled">
+        <item quantity="one">%d görevin tarihi güncellendi</item>
+        <item quantity="other">%d görevin tarihi güncellendi</item>
+    </plurals>
+    <string name="reschedule_tomorrow">Yarına bırak</string>
+    <string name="reschedule_all_today">Hepsini bugüne</string>
+    <string name="reschedule_all_tomorrow">Hepsini yarına</string>
+    <string name="selection_move_today">Bugüne taşı</string>
+    <string name="selection_move_tomorrow">Yarına taşı</string>
+    <string name="notification_tomorrow">Yarın</string>
+    <string name="date_chip_today">Bugün</string>
+    <string name="date_chip_tomorrow">Yarın</string>
+    <string name="date_chip_weekend">Hafta sonu</string>
+    <string name="date_chip_other">Başka tarih…</string>
+    <string name="task_date_label">Tarih</string>
+    <string name="today_done_title">Bugün bitti</string>
+    <string name="today_done_body">Güzel — açık taahhüt kalmadı. İstersen güne bir cümle bırak.</string>
+    <string name="today_done_journal">Günlüğe yaz</string>
+    <string name="habit_streak_days" tools:ignore="PluralsCandidate">%1$d gün üst üste</string>
+    <string name="today_more_chips">Daha fazla</string>
+    <string name="today_load_details">Günlük ve içgörü</string>
     <string name="undo">Geri al</string>
     <string name="task_restored">Görev geri yüklendi</string>
     <string name="templates_label">Şablonlar</string>
@@ -170,8 +219,9 @@
     <string name="agenda_today">Bugün</string>
     <string name="agenda_tomorrow">Yarın</string>
     <string name="backup_title">Yedekleme</string>
-    <string name="backup_message">Verilerinizi JSON olarak dışa aktarın veya geri yükleyin. İçe aktarma mevcut verilerin üzerine yazar. İsteğe bağlı şifreli yedek parola ile korunur.</string>
-    <string name="backup_export">Dışa Aktar</string>
+    <string name="backup_message">Tek dokunuşla yedeğini al. İçe aktarma mevcut verilerin üzerine yazar. İsteğe bağlı şifreli yedek parola ile korunur.</string>
+    <string name="backup_quick_export">Hızlı yedek al</string>
+    <string name="backup_update_warning">Uygulama güncellemeden önce yedek al. Şema değişince yerel veritabanı yeniden oluşabilir; süreklilik yedek veya senkron ile sağlanır.</string>
     <string name="backup_export_encrypted">Şifreli yedek dışa aktar</string>
     <string name="backup_export_ics">Takvim dosyası (.ics) dışa aktar</string>
     <string name="backup_import_ics">Takvim dosyası (.ics) içe aktar</string>
@@ -195,10 +245,10 @@
     <string name="backup_passphrase_mismatch">Parolalar eşleşmiyor</string>
     <string name="backup_import_passphrase_title">Şifreli yedek</string>
     <string name="backup_import_passphrase_message">Bu dosya parolalı. İçe aktarmak için parolayı girin.</string>
-    <string name="widget_description">Bugünkü görev ve alışkanlıklarını ana ekranda görün</string>
+    <string name="widget_description">Bugünkü görev ve alışkanlıklarını gör; kutudan tamamla</string>
     <string name="widget_loading">Yükleniyor…</string>
     <string name="widget_title">Bugün</string>
-    <string name="widget_empty">Bugün için öğe yok</string>
+    <string name="widget_empty">Bugün için öğe yok — kutuyu işaretleyerek görev ve alışkanlık tamamlayabilirsin</string>
     <string name="widget_summary" tools:ignore="PluralsCandidate">%1$d açık · %2$d alışkanlık</string>
     <string name="widget_open_today">Bugün</string>
     <string name="widget_open_focus">Odak</string>
@@ -300,6 +350,10 @@
     <string name="add_subtask">Ekle</string>
     <string name="subtask_progress_compact" tools:ignore="PluralsCandidate">%1$d/%2$d alt</string>
     <string name="quick_add_hint_nl">örn. yarın 15:00 doktor · not: fikir · eve gelince süt · @anne ara</string>
+    <string name="quick_add_examples_label">Dene</string>
+    <string name="quick_add_example_doctor">yarın 15:00 doktor</string>
+    <string name="quick_add_example_habit">alışkanlık su</string>
+    <string name="quick_add_example_context">eve gelince süt</string>
     <string name="shortcut_quick_add_short">Ekle</string>
     <string name="shortcut_quick_add_long">Hızlı ekle</string>
     <string name="shortcut_today_brief_short">Bugün</string>
@@ -430,6 +484,18 @@
     <string name="family_board_title">Aile panosu</string>
     <string name="family_board_empty">Ortak açık iş yok</string>
     <string name="family_board_item">%1$s · %2$s</string>
+    <string name="family_board_open_section">Açık</string>
+    <string name="family_board_recent_section">Son tamamlananlar</string>
+    <string name="family_board_recent_empty">Henüz tamamlanan ortak iş yok</string>
+    <string name="family_board_hint">Push / anlık bildirim yok. Bu yerel bir kopya; paylaşım klasör veya WebDAV sync ile olur.</string>
+    <string name="family_board_sync_tip">Üye görmüyorsa Ayarlar’da senkronu (SAF klasör veya WebDAV) bir kez çalıştır.</string>
+    <string name="family_board_last_sync">Son sync: %1$s</string>
+    <string name="family_board_last_sync_never">Son sync: henüz yok (yerel kopya)</string>
+    <string name="family_board_sync_off">Senkron kapalı — yalnızca bu cihaz</string>
+    <string name="shared_lists_refresh_hint">Liste boşsa daveti yenile veya senkronu bir kez çalıştır.</string>
+    <string name="shared_list_activity_progress" tools:ignore="PluralsCandidate">%1$d açık · %2$d tamam</string>
+    <string name="shared_list_activity_latest">Son: %1$s</string>
+    <string name="shared_list_activity_empty">Henüz öğe yok</string>
     <string name="today_journal_title">Bugünün günlüğü</string>
     <string name="today_journal_empty">Henüz yazılmadı — kısa bir yansıma ekle</string>
     <string name="today_journal_write">Günlük yaz</string>
@@ -535,13 +601,13 @@
     <string name="goal_saved">Hedef kaydedildi</string>
     <string name="goal_save_failed">Hedef kaydedilemedi</string>
 
-    <string name="gtd_filter_all">GTD: tümü</string>
-    <string name="gtd_inbox">Gelen</string>
-    <string name="gtd_next">Sıradaki</string>
-    <string name="gtd_waiting">Bekleyen</string>
-    <string name="gtd_someday">Belki</string>
-    <string name="gtd_scheduled_hint">Sıradaki / Bekleyen = zamanlı (scheduled)</string>
-    <string name="gtd_picker_label">GTD durumu</string>
+    <string name="gtd_filter_all">Durum: tümü</string>
+    <string name="gtd_inbox">Gelen kutusu</string>
+    <string name="gtd_next">Sırada</string>
+    <string name="gtd_waiting">Birini bekliyor</string>
+    <string name="gtd_someday">Belki sonra</string>
+    <string name="gtd_scheduled_hint">Sırada / Bekliyor = zamanlı işler</string>
+    <string name="gtd_picker_label">İş durumu</string>
     <string name="blocked_by_picker_label">Engelleyen görev (isteğe bağlı)</string>
     <string name="blocked_completion_title">Bağımlı görev açık</string>
     <string name="blocked_completion_body">"%1$s" tamamlanmadan önce "%2$s" bitmeli. Yine de tamamla?</string>
@@ -594,7 +660,7 @@
     <!-- Faz L — Finans & Health Connect -->
     <string name="finance_board_menu">Finans</string>
     <string name="finance_board_title">Finans panosu</string>
-    <string name="finance_board_subtitle">Fatura/abonelikler ve ince harcama kayıtları. Tam muhasebe değil.</string>
+    <string name="finance_board_subtitle">Faturalar ve abonelikler (aylık hatırlatma). Harcama ve fiş OCR isteğe bağlı gelişmiş araçlardır.</string>
     <string name="finance_month_total_label">Bu ay harcamalar</string>
     <string name="finance_bills_title">Faturalar / abonelikler (%1$d)</string>
     <string name="finance_bills_empty">Tekrarlayan Finans görevleri burada listelenir</string>
@@ -617,7 +683,7 @@
     <string name="medication_dose_window_label">Doz penceresi (dk)</string>
     <string name="medication_status_upcoming">Yaklaşıyor</string>
     <string name="medication_status_due">Doz zamanı</string>
-    <string name="medication_status_missed">Pencere geçti</string>
+    <string name="medication_status_missed">Pencere doldu</string>
     <string name="medication_status_taken">Alındı</string>
     <string name="settings_health_connect">Health Connect</string>
     <string name="settings_health_connect_hint">Kapalıyken adım okunmaz. Açıkken Bugün alışkanlık bağlamında günlük adım gösterilir (teşhis yok).</string>
@@ -626,4 +692,62 @@
         <item quantity="other">Bugün %d adım</item>
     </plurals>
     <string name="today_health_permission">Health Connect izni gerekli</string>
+
+    <!-- UX sadeleştirme -->
+    <string name="settings_advanced_life_tools">Gelişmiş yaşam araçları</string>
+    <string name="settings_advanced_life_tools_hint">Fiş OCR, gider kaydı, Health Connect adımı ve ilaç doz şeridini gösterir. Kapalıyken Bugün ve Finans sade kalır.</string>
+    <string name="backup_guide_title">3 adımda güvende tut</string>
+    <string name="backup_guide_step1">1 · Hızlı yedek ile dosyayı kaydet (veya şifreli yedek)</string>
+    <string name="backup_guide_step2">2 · İsteğe bağlı: Ayarlar’dan SAF klasörü veya WebDAV senkronu</string>
+    <string name="backup_guide_step3">3 · Güncellemeden veya cihaz değişmeden önce yedeği yenile</string>
+    <string name="finance_bill_badge">Fatura</string>
+    <string name="finance_add_bill">Fatura ekle</string>
+    <string name="finance_bills_section_hint">Tekrarlayan görev olarak Finans alanında tutulur; ayrı tür yok.</string>
+    <string name="today_learn_title">İlk üç adım</string>
+    <string name="today_learn_body">Yaparak öğren — dialog yok. İstediğin zaman atla.</string>
+    <string name="today_learn_step_add">1 · Bir şey ekle</string>
+    <string name="today_learn_step_complete">2 · Birini tamamla</string>
+    <string name="today_learn_step_backup">3 · Yedek al</string>
+    <string name="today_learn_step_done">Tamam</string>
+    <string name="today_learn_skip">Atla</string>
+    <string name="quick_add_understood">Anlaşıldı: %1$s</string>
+    <string name="quick_add_understood_title_only">Anlaşıldı: yalnızca başlık (tarih/saat yok)</string>
+    <string name="settings_calm_today_section">Sakin Bugün</string>
+    <string name="settings_calm_today_section_hint">Bu üç ayar birlikte çalışır. Basit mod açılınca Bugün otomatik önceliklere iner.</string>
+    <string name="settings_simple_mode">Basit mod</string>
+    <string name="settings_simple_mode_hint">Durum/proje filtrelerini gizler; formlar kısa başlar. Açılınca Bugün de sakinleşir.</string>
+    <string name="settings_today_urgent_only">Bugün: sakin görünüm</string>
+    <string name="settings_today_urgent_only_hint">Hub’daki “Sakin Bugün” ile aynı. Günlük, içgörü ve rutin şeritlerini gizler.</string>
+    <string name="settings_replay_onboarding">Karşılama rehberini göster</string>
+    <string name="today_urgent_only_chip">Sakin Bugün</string>
+    <string name="today_show_all_chip">Daha fazla göster</string>
+    <string name="add_task_more_options">Daha fazla seçenek</string>
+    <string name="add_task_fewer_options">Daha az göster</string>
+    <string name="search_cd">Ara</string>
+    <string name="more_backup_status_never">Henüz yedek yok — şimdi al</string>
+    <string name="more_backup_status_fresh">Son yedek: %1$s</string>
+    <string name="more_backup_status_stale">Yedek eski (%1$s) — yenile</string>
+    <string name="backup_status_never">Henüz tam yedek alınmadı</string>
+    <string name="backup_status_fresh">Son yedek: %1$s</string>
+    <string name="backup_status_stale" tools:ignore="PluralsCandidate">Son yedek eski: %1$s (önerilen: %2$d günde bir)</string>
+    <string name="today_backup_remind_title">Yedeğini güncelle</string>
+    <string name="today_backup_remind_never">Verilerin var; henüz yedek yok. Bir dokunuş yeter.</string>
+    <string name="today_backup_remind_stale">Son yedek %1$s tarihinde. Güncellemeden veya kayıptan önce yenile.</string>
+    <string name="today_backup_remind_action">Yedeklemeye git</string>
+    <string name="today_backup_remind_postpone">3 gün ertele</string>
+    <string name="today_backup_remind_mute">30 gün sorma</string>
+    <string name="more_section_frequent">Sık kullanılan</string>
+    <string name="more_section_other">Diğer</string>
+    <string name="today_focus_title" tools:ignore="PluralsCandidate">Bugün odak · %1$d</string>
+    <string name="today_later_title" tools:ignore="PluralsCandidate">Sonra · %1$d</string>
+    <string name="today_later_show">Sonrakileri göster</string>
+    <string name="today_later_hide">Sonrakileri gizle</string>
+    <string name="evening_wind_down_card_title">Günü kapat</string>
+    <string name="evening_wind_down_card_body">Açık işleri yarına bırak veya bırak; 30 saniye yeter.</string>
+    <string name="evening_wind_down_card_action">Kapanışı aç</string>
+    <string name="evening_wind_down_title">Akşam kapanışı</string>
+    <string name="evening_wind_down_body">Bugün kalanlar. İstersen yarına bırak; yargı yok.</string>
+    <string name="evening_wind_down_all_tomorrow">Hepsini yarına bırak</string>
+    <string name="evening_wind_down_journal">Bir cümle günlük</string>
+    <string name="evening_wind_down_dismiss">Yarın devam</string>
 </resources>

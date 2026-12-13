@@ -44,6 +44,9 @@ fun SelectionActionBar(
     onDeleteSelected: () -> Unit,
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
+    onMoveSelectedToToday: () -> Unit = {},
+    onMoveSelectedToTomorrow: () -> Unit = {},
+    onMoveSelectedToThisEvening: () -> Unit = {},
 ) {
     var showDeleteConfirm by remember { mutableStateOf(value = false) }
 
@@ -63,63 +66,81 @@ fun SelectionActionBar(
                     IconButton(onClick = onExit) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = stringResource(R.string.cancel)
+                            contentDescription = stringResource(R.string.cancel),
                         )
                     }
                     Text(
                         text = pluralStringResource(
                             R.plurals.selection_count,
                             selectedCount,
-                            selectedCount
+                            selectedCount,
                         ),
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
                 Row {
                     IconButton(onClick = onSelectAll) {
                         Icon(
                             imageVector = Icons.Default.SelectAll,
-                            contentDescription = stringResource(R.string.selection_select_all)
+                            contentDescription = stringResource(R.string.selection_select_all),
                         )
                     }
                     if (!showArchivedOnly) {
                         IconButton(
                             onClick = onCompleteSelected,
-                            enabled = selectedCount > 0
+                            enabled = selectedCount > 0,
                         ) {
                             Icon(
                                 imageVector = Icons.Default.DoneAll,
-                                contentDescription = stringResource(R.string.selection_complete)
+                                contentDescription = stringResource(R.string.selection_complete),
                             )
+                        }
+                        TextButton(
+                            onClick = onMoveSelectedToToday,
+                            enabled = selectedCount > 0,
+                        ) {
+                            Text(stringResource(R.string.selection_move_today))
+                        }
+                        TextButton(
+                            onClick = onMoveSelectedToTomorrow,
+                            enabled = selectedCount > 0,
+                        ) {
+                            Text(stringResource(R.string.selection_move_tomorrow))
+                        }
+                        TextButton(
+                            onClick = onMoveSelectedToThisEvening,
+                            enabled = selectedCount > 0,
+                        ) {
+                            Text(stringResource(R.string.selection_move_evening))
                         }
                         IconButton(
                             onClick = onArchiveSelected,
-                            enabled = selectedCount > 0
+                            enabled = selectedCount > 0,
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Archive,
-                                contentDescription = stringResource(R.string.selection_archive)
+                                contentDescription = stringResource(R.string.selection_archive),
                             )
                         }
                     } else {
                         IconButton(
                             onClick = onUnarchiveSelected,
-                            enabled = selectedCount > 0
+                            enabled = selectedCount > 0,
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Unarchive,
-                                contentDescription = stringResource(R.string.selection_unarchive)
+                                contentDescription = stringResource(R.string.selection_unarchive),
                             )
                         }
                     }
                     IconButton(
                         onClick = { showDeleteConfirm = true },
-                        enabled = selectedCount > 0
+                        enabled = selectedCount > 0,
                     ) {
                         Icon(
                             imageVector = Icons.Default.Delete,
-                            contentDescription = stringResource(R.string.selection_delete)
+                            contentDescription = stringResource(R.string.selection_delete),
                         )
                     }
                 }
@@ -141,8 +162,8 @@ fun SelectionActionBar(
                     pluralStringResource(
                         R.plurals.delete_selected_message,
                         selectedCount,
-                        selectedCount
-                    )
+                        selectedCount,
+                    ),
                 )
             },
             confirmButton = {
@@ -150,7 +171,7 @@ fun SelectionActionBar(
                     onClick = {
                         showDeleteConfirm = false
                         onDeleteSelected()
-                    }
+                    },
                 ) {
                     Text(stringResource(R.string.delete))
                 }
@@ -159,7 +180,7 @@ fun SelectionActionBar(
                 TextButton(onClick = { showDeleteConfirm = false }) {
                     Text(stringResource(R.string.cancel))
                 }
-            }
+            },
         )
     }
 }

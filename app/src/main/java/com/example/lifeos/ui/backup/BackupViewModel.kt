@@ -51,6 +51,7 @@ class BackupViewModel @Inject constructor(
             runCatching {
                 backupRepository.exportToUri(uri.toString())
             }.onSuccess {
+                markBackupSucceeded()
                 show(TaskUserMessage.BackupExportSuccess)
             }.onFailure {
                 show(TaskUserMessage.BackupFailed)
@@ -66,6 +67,7 @@ class BackupViewModel @Inject constructor(
                     passphrase = passphrase.toCharArray(),
                 )
             }.onSuccess {
+                markBackupSucceeded()
                 show(TaskUserMessage.BackupExportSuccess)
             }.onFailure {
                 show(TaskUserMessage.BackupFailed)
@@ -126,6 +128,10 @@ class BackupViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private suspend fun markBackupSucceeded() {
+        userPreferencesRepository.setLastBackupAtEpochMillis(System.currentTimeMillis())
     }
 
     private fun show(message: TaskUserMessage) {

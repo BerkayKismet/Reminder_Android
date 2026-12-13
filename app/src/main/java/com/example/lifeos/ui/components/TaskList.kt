@@ -1,16 +1,13 @@
 package com.example.lifeos.ui.components
 
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DragHandle
@@ -19,7 +16,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -55,12 +51,14 @@ fun TaskList(
     onTaskDeleted: (Task) -> Unit,
     onTaskDeletedCompletely: (Task) -> Unit,
     modifier: Modifier = Modifier,
+    onTaskSkipped: (Task) -> Unit = onTaskDeleted,
     selectedCategoryFilter: Long? = null,
     categories: List<Category> = emptyList(),
     onTaskClick: (Task) -> Unit = {},
     onTaskLongClick: (Task) -> Unit = {},
     onTaskStarred: (Long) -> Unit = {},
     onTaskFocus: (Task) -> Unit = {},
+    onTaskPostponeThisEvening: (Task) -> Unit = {},
     onSubTaskCompleted: (Long, String, Boolean) -> Unit = { _, _, _ -> },
     selectionMode: Boolean = false,
     selectedTaskIds: Set<Long> = emptySet(),
@@ -252,6 +250,10 @@ fun TaskList(
                                         onShareClick = {
                                             TaskShareHelper.share(shareContext, task)
                                         },
+                                        onPostponeThisEvening = {
+                                            onTaskPostponeThisEvening(task)
+                                        },
+                                        onSkipOccurrence = { onTaskSkipped(task) },
                                         onSubTaskCheckedChange = { subTaskId, isChecked ->
                                             onSubTaskCompleted(
                                                 task.id,
@@ -296,11 +298,21 @@ fun TaskList(
                 showDeleteDialog = false
                 taskToDelete = null
             },
-            title = { Text(stringResource(R.string.delete_task_title)) },
+            title = {
+                Text(
+                    stringResource(
+                        if (deletingTask.isRepeating) {
+                            R.string.skip_or_delete_repeating_title
+                        } else {
+                            R.string.delete_task_title
+                        },
+                    ),
+                )
+            },
             text = {
                 Text(
                     text = if (deletingTask.isRepeating) {
-                        stringResource(R.string.delete_repeating_task_message)
+                        stringResource(R.string.skip_or_delete_repeating_message)
                     } else {
                         stringResource(R.string.delete_task_message)
                     },
@@ -311,12 +323,12 @@ fun TaskList(
                     Column {
                         TextButton(
                             onClick = {
-                                onTaskDeleted(deletingTask)
+                                onTaskSkipped(deletingTask)
                                 showDeleteDialog = false
                                 taskToDelete = null
                             },
                         ) {
-                            Text(stringResource(R.string.delete_this_occurrence))
+                            Text(stringResource(R.string.skip_this_occurrence))
                         }
                         TextButton(
                             onClick = {

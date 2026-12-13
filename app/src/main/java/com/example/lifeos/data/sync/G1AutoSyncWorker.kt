@@ -79,9 +79,11 @@ class G1AutoSyncWorker @AssistedInject constructor(
                     ),
                 )
             ) {
-                SyncResult.Success,
-                SyncResult.Skipped,
-                -> Result.success()
+                SyncResult.Success -> {
+                    preferencesRepository.setLastG1SyncAtEpochMillis(System.currentTimeMillis())
+                    Result.success()
+                }
+                SyncResult.Skipped -> Result.success()
                 is SyncResult.Failed -> Result.retry()
             }
         } catch (_: Exception) {

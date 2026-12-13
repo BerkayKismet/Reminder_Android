@@ -70,6 +70,13 @@ class QuickAddTextParserTest {
     }
 
     @Test
+    fun parsesEventCueRandevu() {
+        val result = QuickAddTextParser.parse("randevu dişçi", today)
+        assertEquals(LifeItemKind.EVENT, result.kind)
+        assertEquals("dişçi", result.title)
+    }
+
+    @Test
     fun parsesHomeArriveContext() {
         val result = QuickAddTextParser.parse("eve gelince süt al", today)
         assertEquals(LifeItemKind.REMINDER, result.kind)

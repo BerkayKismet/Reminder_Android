@@ -19,7 +19,7 @@ sealed interface TaskUserAction {
 
     data class NotificationCapabilityChanged(
         val notificationsGranted: Boolean,
-        val exactAlarmsAllowed: Boolean
+        val exactAlarmsAllowed: Boolean,
     ) : TaskUserAction
 
     data class OpenTaskFromNotification(val taskId: Long) : TaskUserAction
@@ -50,6 +50,7 @@ sealed interface TaskUserAction {
     data class ToggleHabitCompletion(val habitId: Long) : TaskUserAction
     data class PromoteNoteToTask(val noteId: Long) : TaskUserAction
     data class ApplyRoutine(val slot: RoutineSlot) : TaskUserAction
+    data object ApplyStarterSetup : TaskUserAction
     data object HideTaskEditor : TaskUserAction
     data class AddTask(val form: AddTaskForm) : TaskUserAction
     data class UpdateTask(val form: AddTaskForm) : TaskUserAction
@@ -57,7 +58,7 @@ sealed interface TaskUserAction {
     data class QuickAddTask(
         val title: String,
         val date: LocalDate,
-        val notificationTime: LocalTime?
+        val notificationTime: LocalTime?,
     ) : TaskUserAction
     data class ApplyAssistantTemplate(val templateId: String) : TaskUserAction
     data object RequestTodayBrief : TaskUserAction
@@ -82,9 +83,22 @@ sealed interface TaskUserAction {
         val isCompleted: Boolean
     ) : TaskUserAction
     data class DeleteTask(val task: Task) : TaskUserAction
+    data class SkipOccurrence(val task: Task) : TaskUserAction
     data class DeleteTaskCompletely(val task: Task) : TaskUserAction
     data object UndoDelete : TaskUserAction
     data object DiscardUndoDelete : TaskUserAction
+
+    /** Tek jest: görevi yarına / bugüne / +N güne kaydır (form açılmaz). */
+    data class RescheduleTask(
+        val taskId: Long,
+        val targetDate: LocalDate,
+    ) : TaskUserAction
+    data class RescheduleTaskThisEvening(val taskId: Long) : TaskUserAction
+    data object RescheduleOverdueToToday : TaskUserAction
+    data object RescheduleOverdueToTomorrow : TaskUserAction
+    data object RescheduleSelectedToToday : TaskUserAction
+    data object RescheduleSelectedToTomorrow : TaskUserAction
+    data object RescheduleSelectedToThisEvening : TaskUserAction
 
     data class EnterSelectionMode(val taskId: Long? = null) : TaskUserAction
     data object ExitSelectionMode : TaskUserAction

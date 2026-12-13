@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.lifeos.R
 import com.example.lifeos.domain.AssistantSuggestion
+import com.example.lifeos.domain.QuickAddParseSummary
 import com.example.lifeos.domain.model.RoutineSlot
 import java.time.LocalDate
 import java.time.LocalTime
@@ -54,6 +55,7 @@ fun QuickAddBar(
     selectedDate: LocalDate,
     modifier: Modifier = Modifier,
     suggestions: List<AssistantSuggestion> = emptyList(),
+    showExamples: Boolean = true,
     onApplyRoutine: (RoutineSlot) -> Unit = {},
     onApplyTemplate: (String) -> Unit = {},
 ) {
@@ -171,6 +173,31 @@ fun QuickAddBar(
             }
         }
 
+        val parsePreview = remember(title) {
+            QuickAddParseSummary.preview(title)
+        }
+        if (title.isNotBlank() && parsePreview.hasCues) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(start = 2.dp),
+            ) {
+                items(parsePreview.chipLabels(), key = { it }) { label ->
+                    SuggestionChip(
+                        onClick = {},
+                        label = { Text(label) },
+                        enabled = false,
+                    )
+                }
+            }
+        } else if (title.isNotBlank() && parsePreview.usedDateFallback) {
+            Text(
+                text = stringResource(R.string.quick_add_understood_title_only),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 2.dp),
+            )
+        }
+
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(start = 2.dp),
@@ -191,6 +218,34 @@ fun QuickAddBar(
                         )
                     },
                 )
+            }
+        }
+
+        if (showExamples && title.isBlank()) {
+            val examples = listOf(
+                R.string.quick_add_example_doctor,
+                R.string.quick_add_example_habit,
+                R.string.quick_add_example_context,
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = stringResource(R.string.quick_add_examples_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 2.dp),
+                )
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(start = 2.dp),
+                ) {
+                    items(examples, key = { it }) { exampleRes ->
+                        val example = stringResource(exampleRes)
+                        SuggestionChip(
+                            onClick = { title = example },
+                            label = { Text(example) },
+                        )
+                    }
+                }
             }
         }
 

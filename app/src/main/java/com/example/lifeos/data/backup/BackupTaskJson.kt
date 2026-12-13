@@ -56,6 +56,8 @@ internal object BackupTaskJson {
                         },
                         rescheduleCount = obj.optInt("rescheduleCount", 0).coerceAtLeast(0),
                         habitTargetPerDay = obj.optInt("habitTargetPerDay", 1).coerceAtLeast(1),
+                        habitTargetPerWeek = obj.optInt("habitTargetPerWeek", 0).coerceIn(0, 7),
+                        isSkipped = obj.optBoolean("isSkipped", false),
                         isMedication = obj.optBoolean("isMedication", false),
                         doseLabel = obj.optString("doseLabel").trim()
                             .takeIf { it.isNotEmpty() },
@@ -136,6 +138,8 @@ internal object BackupTaskJson {
             .put("estimatedMinutes", task.estimatedMinutes)
             .put("rescheduleCount", task.rescheduleCount)
             .put("habitTargetPerDay", task.habitTargetPerDay)
+            .put("habitTargetPerWeek", task.habitTargetPerWeek)
+            .put("isSkipped", task.isSkipped)
             .put("isMedication", task.isMedication)
             .put("doseLabel", task.doseLabel)
             .put("doseWindowMinutes", task.doseWindowMinutes)

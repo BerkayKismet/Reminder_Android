@@ -12,7 +12,6 @@ import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.repository.HabitRepository
 import com.example.lifeos.domain.repository.JournalRepository
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -169,6 +168,34 @@ class GetTodayHubUseCaseTest {
         assertTrue(hub.habits.single().isDoneForToday.not())
     }
 
+    @Test
+    fun observe_habitWeeklyTargetShowsWeekProgress() = runBlocking {
+        val habit = task(1, "Yürü", LifeItemKind.HABIT, habitTarget = 1, habitWeekTarget = 5)
+        val monday = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+        val useCase = GetTodayHubUseCase(
+            taskRepository = HubTaskRepository(),
+            habitRepository = FakeHabitRepository(
+                habits = listOf(habit),
+                completions = listOf(
+                    HabitCompletion(habitId = 1L, date = monday, count = 1),
+                    HabitCompletion(habitId = 1L, date = monday.plusDays(1), count = 1),
+                    HabitCompletion(habitId = 1L, date = monday.plusDays(2), count = 1),
+                ),
+            ),
+            personRepository = FakePersonRepository(),
+            assetRepository = FakeAssetRepository(),
+            journalRepository = FakeJournalRepository(null),
+        )
+
+        val hub = useCase.observe(monday.plusDays(2)).first()
+        val status = hub.habits.single()
+
+        assertEquals(5, status.targetPerWeek)
+        assertEquals(3, status.weekDaysDone)
+        assertTrue(status.hasWeeklyTarget)
+        assertFalse(status.isWeekGoalMet)
+    }
+
     private fun task(
         id: Long,
         title: String,
@@ -178,6 +205,7 @@ class GetTodayHubUseCaseTest {
         archived: Boolean = false,
         estimatedMinutes: Int? = null,
         habitTarget: Int = 1,
+        habitWeekTarget: Int = 0,
     ): Task = Task(
         id = id,
         title = title,
@@ -188,6 +216,7 @@ class GetTodayHubUseCaseTest {
         isArchived = archived,
         estimatedMinutes = estimatedMinutes,
         habitTargetPerDay = habitTarget,
+        habitTargetPerWeek = habitWeekTarget,
         hasNotification = kind != LifeItemKind.NOTE,
     )
 
@@ -216,12 +245,12 @@ class GetTodayHubUseCaseTest {
             completions.filter { it.date == date }
 
         override suspend fun getCompletion(habitId: Long, date: LocalDate): HabitCompletion? =
-            completions.find { it.habitId == habitId && it.date == date }
+            completions.find { (it.habitId == habitId) && (it.date == date) }
 
         override suspend fun upsertCompletion(completion: HabitCompletion) = Unit
         override suspend fun deleteCompletion(habitId: Long, date: LocalDate) = Unit
         override suspend fun getAllCompletions(): List<HabitCompletion> = completions
-        override fun observeAllCompletions(): Flow<List<HabitCompletion>> = emptyFlow()
+        override fun observeAllCompletions(): Flow<List<HabitCompletion>> = flowOf(completions)
         override suspend fun replaceAllCompletions(completions: List<HabitCompletion>) = Unit
     }
 

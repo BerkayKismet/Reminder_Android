@@ -7,8 +7,8 @@ package com.example.lifeos.domain.backup
  * Şifreli zarf (G0): [ENCRYPTED_FORMAT] + [ENCRYPTED_FORMAT_VERSION]; iç gövde yine [VERSION].
  */
 object BackupFormats {
-    /** v16: contactsLookupKey/importBatchId + shared list membership/invite expiry (Faz N) */
-    const val VERSION = 16
+    /** v17: habitTargetPerWeek + isSkipped (Faz Q4) */
+    const val VERSION = 17
 
     const val MIME_TYPE = "application/json"
     const val DEFAULT_FILE_NAME = "yasam-isletim-sistemi-backup.json"

@@ -296,6 +296,12 @@ class TaskViewModel @Inject constructor(
             is TaskUserAction.PromoteNoteToTask -> launchWrite {
                 taskWrites.promoteNote(action.noteId, agendaAnchorDate.value)
             }
+            is TaskUserAction.ApplyStarterSetup -> launchWrite {
+                taskWrites.applyStarterSetup(
+                    date = agendaAnchorDate.value,
+                    fallbackCategoryId = uiState.value.preferences.defaultCategoryId,
+                )
+            }
             is TaskUserAction.ApplyRoutine -> launchWrite {
                 taskWrites.applyRoutine(
                     slot = action.slot,
@@ -304,7 +310,7 @@ class TaskViewModel @Inject constructor(
                 )
             }
             is TaskUserAction.AddTask -> launchWrite {
-                taskWrites.add(action.form, controls.value.selectedDate)
+                taskWrites.add(action.form, action.form.date)
             }
             is TaskUserAction.UpdateTask -> {
                 val existing = editor.value.editingTask ?: return
@@ -373,11 +379,49 @@ class TaskViewModel @Inject constructor(
                 )
             }
             is TaskUserAction.DeleteTask -> launchWrite { taskWrites.delete(action.task) }
+            is TaskUserAction.SkipOccurrence -> launchWrite {
+                taskWrites.skipOccurrence(action.task)
+            }
             is TaskUserAction.DeleteTaskCompletely -> launchWrite {
                 taskWrites.deleteCompletely(action.task)
             }
             TaskUserAction.UndoDelete -> launchWrite { taskWrites.undo() }
             TaskUserAction.DiscardUndoDelete -> taskWrites.discardUndo()
+            is TaskUserAction.RescheduleTask -> launchWrite {
+                taskWrites.reschedule(action.taskId, action.targetDate)
+            }
+            is TaskUserAction.RescheduleTaskThisEvening -> launchWrite {
+                taskWrites.rescheduleThisEvening(action.taskId)
+            }
+            TaskUserAction.RescheduleOverdueToToday -> launchWrite {
+                val today = agendaAnchorDate.value
+                taskWrites.rescheduleMany(
+                    ids = uiState.value.todayHub.overdueTasks.map { (id) -> id },
+                    targetDate = today,
+                )
+            }
+            TaskUserAction.RescheduleOverdueToTomorrow -> launchWrite {
+                val tomorrow = agendaAnchorDate.value.plusDays(1)
+                taskWrites.rescheduleMany(
+                    ids = uiState.value.todayHub.overdueTasks.map { (id) -> id },
+                    targetDate = tomorrow,
+                )
+            }
+            TaskUserAction.RescheduleSelectedToToday -> launchWrite {
+                taskWrites.rescheduleMany(
+                    ids = controls.value.selectedTaskIds,
+                    targetDate = agendaAnchorDate.value,
+                )
+            }
+            TaskUserAction.RescheduleSelectedToTomorrow -> launchWrite {
+                taskWrites.rescheduleMany(
+                    ids = controls.value.selectedTaskIds,
+                    targetDate = agendaAnchorDate.value.plusDays(1),
+                )
+            }
+            TaskUserAction.RescheduleSelectedToThisEvening -> launchWrite {
+                taskWrites.rescheduleManyThisEvening(controls.value.selectedTaskIds)
+            }
             is TaskUserAction.EnterSelectionMode -> enterSelectionMode(action.taskId)
             TaskUserAction.ExitSelectionMode -> exitSelectionMode()
             is TaskUserAction.ToggleTaskSelection -> toggleTaskSelection(action.taskId)

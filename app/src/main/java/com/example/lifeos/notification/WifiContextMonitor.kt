@@ -14,6 +14,7 @@ import com.example.lifeos.MainActivity
 import com.example.lifeos.R
 import com.example.lifeos.domain.QuietHoursCalculator
 import com.example.lifeos.domain.model.ContextTriggerType
+import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.repository.TaskRepository
 import com.example.lifeos.domain.repository.UserPreferencesRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -84,14 +85,6 @@ class WifiContextMonitor @Inject constructor(
         }
     }
 
-    fun stop() {
-        prefsJob?.cancel()
-        prefsJob = null
-        unregisterCallback()
-        lastFiredAt.clear()
-        lastSeenSsid = null
-    }
-
     private fun registerCallback() {
         if (registered || (connectivityManager == null)) return
         val request = NetworkRequest.Builder()
@@ -127,6 +120,7 @@ class WifiContextMonitor @Inject constructor(
     private suspend fun onSsidConnected(ssid: String) {
         val preferences = userPreferencesRepository.preferencesFlow.first()
         if (!preferences.locationRemindersEnabled) return
+        if (preferences.awayModeEnabled) return
 
         val now = System.currentTimeMillis()
         val deferredMillis = QuietHoursCalculator.deferIfNeeded(
@@ -139,7 +133,8 @@ class WifiContextMonitor @Inject constructor(
 
         val matches = taskRepository.getSchedulableContextReminders()
             .filter { task ->
-                (task.contextTrigger == ContextTriggerType.WIFI) &&
+                task.hasContextTrigger &&
+                    (task.contextTrigger == ContextTriggerType.WIFI) &&
                     !task.wifiSsid.isNullOrBlank() &&
                     task.wifiSsid.equals(ssid, ignoreCase = true)
             }
@@ -154,18 +149,23 @@ class WifiContextMonitor @Inject constructor(
                 alarmScheduler.scheduleAtMillis(
                     taskId = task.id,
                     taskItem = task.title,
-                    description = context.getString(R.string.context_reminder_body_wifi, ssid),
+                    description = ContextReminderBodies.whyLine(
+                        context = context,
+                        task = task,
+                        wifiSsid = ssid,
+                    ),
                     triggerMillis = deferredMillis,
                     reminderIndex = TaskAlarmScheduler.CONTEXT_DEFER_REMINDER_INDEX,
                 )
             } else {
-                showWifiNotification(task.title, ssid, task.id)
+                showWifiNotification(task, ssid)
             }
         }
     }
 
-    private fun showWifiNotification(title: String, ssid: String, taskId: Long) {
+    private fun showWifiNotification(task: Task, ssid: String) {
         NotificationChannels.ensureTaskRemindersChannel(context)
+        val taskId = task.id
         val contentIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(NotificationReceiver.EXTRA_TASK_ID, taskId)
@@ -176,10 +176,14 @@ class WifiContextMonitor @Inject constructor(
             contentIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val body = context.getString(R.string.context_reminder_body_wifi, ssid)
+        val body = ContextReminderBodies.whyLine(
+            context = context,
+            task = task,
+            wifiSsid = ssid,
+        )
         val notification = NotificationCompat.Builder(context, NotificationChannels.TASK_REMINDERS_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(title)
+            .setContentTitle(task.title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)

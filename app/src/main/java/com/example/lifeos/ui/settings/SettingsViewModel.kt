@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.lifeos.data.sync.G1AutoSyncScheduler
 import com.example.lifeos.data.sync.SyncSecretsStore
 import com.example.lifeos.data.sync.UserOwnedStorageSyncTransport
+import com.example.lifeos.domain.BackupFreshness
 import com.example.lifeos.domain.backup.BackupEnvelope
 import com.example.lifeos.domain.backup.BackupFormats
 import com.example.lifeos.domain.backup.BackupWrongPassphraseException
@@ -109,6 +110,8 @@ class SettingsViewModel @Inject constructor(
             is SettingsUserAction.SetDailyDigestTime -> setDailyDigestTime(action.time)
             is SettingsUserAction.SetLocationRemindersEnabled ->
                 setLocationRemindersEnabled(action.enabled)
+            is SettingsUserAction.SetAwayModeEnabled ->
+                launch { userPreferencesRepository.setAwayModeEnabled(action.enabled) }
             is SettingsUserAction.SaveHomeLocation ->
                 savePlace(SavedPlaceKeys.HOME, action.latitude, action.longitude)
             is SettingsUserAction.SaveWorkLocation ->
@@ -124,6 +127,26 @@ class SettingsViewModel @Inject constructor(
             SettingsUserAction.SyncDeviceCalendarNow -> syncDeviceCalendarNow()
             is SettingsUserAction.SetHealthConnectEnabled ->
                 setHealthConnectEnabled(action.enabled)
+            is SettingsUserAction.SetOnboardingCompleted ->
+                launch { userPreferencesRepository.setOnboardingCompleted(action.completed) }
+            is SettingsUserAction.SetSimpleMode ->
+                launch { userPreferencesRepository.setSimpleMode(action.enabled) }
+            is SettingsUserAction.SetTodayUrgentOnly ->
+                launch { userPreferencesRepository.setTodayUrgentOnly(action.enabled) }
+            is SettingsUserAction.SetAdvancedLifeToolsEnabled ->
+                launch { userPreferencesRepository.setAdvancedLifeToolsEnabled(action.enabled) }
+            is SettingsUserAction.MuteBackupReminder ->
+                launch {
+                    userPreferencesRepository.setBackupReminderMutedUntilEpochMillis(
+                        BackupFreshness.muteUntil(action.days),
+                    )
+                }
+            is SettingsUserAction.DismissEveningWindDown ->
+                launch {
+                    userPreferencesRepository.setEveningWindDownDismissedEpochDay(
+                        action.epochDay,
+                    )
+                }
         }
     }
 
@@ -241,7 +264,12 @@ class SettingsViewModel @Inject constructor(
                     ),
                 )
                 when (result) {
-                    SyncResult.Success -> showUserMessage(TaskUserMessage.SyncPushSuccess)
+                    SyncResult.Success -> {
+                        userPreferencesRepository.setLastG1SyncAtEpochMillis(
+                            System.currentTimeMillis(),
+                        )
+                        showUserMessage(TaskUserMessage.SyncPushSuccess)
+                    }
                     SyncResult.Skipped -> showUserMessage(TaskUserMessage.SyncSkipped)
                     is SyncResult.Failed -> showUserMessage(TaskUserMessage.SyncFailed)
                 }
@@ -301,6 +329,7 @@ class SettingsViewModel @Inject constructor(
             }
             runCatching {
                 val count = backupRepository.restoreSnapshotJson(plain)
+                userPreferencesRepository.setLastG1SyncAtEpochMillis(System.currentTimeMillis())
                 sessionRefresh.request(SessionRefreshKind.TASKS)
                 showUserMessage(TaskUserMessage.BackupImportSuccess(count))
             }.onFailure { error ->

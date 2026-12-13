@@ -48,6 +48,65 @@ import java.time.format.DateTimeFormatter
 private val remindBeforeOptions = ReminderOffsets.OPTIONS
 
 @Composable
+internal fun AddTaskDateSection(
+    state: AddTaskEditorState,
+    onPickOtherDate: () -> Unit,
+) {
+    val today = java.time.LocalDate.now()
+    val tomorrow = today.plusDays(1)
+    val weekend = com.example.lifeos.domain.usecase.RescheduleTaskDateUseCase.nextWeekend(today)
+    Text(
+        text = stringResource(R.string.task_date_label),
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier.padding(bottom = 8.dp),
+    )
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(bottom = 16.dp),
+    ) {
+        item {
+            FilterChip(
+                selected = state.taskDate == today,
+                onClick = { state.taskDate = today },
+                label = { Text(stringResource(R.string.date_chip_today)) },
+            )
+        }
+        item {
+            FilterChip(
+                selected = state.taskDate == tomorrow,
+                onClick = { state.taskDate = tomorrow },
+                label = { Text(stringResource(R.string.date_chip_tomorrow)) },
+            )
+        }
+        item {
+            FilterChip(
+                selected = state.taskDate == weekend &&
+                    state.taskDate != today &&
+                    state.taskDate != tomorrow,
+                onClick = { state.taskDate = weekend },
+                label = { Text(stringResource(R.string.date_chip_weekend)) },
+            )
+        }
+        item {
+            FilterChip(
+                selected = state.taskDate != today &&
+                    state.taskDate != tomorrow &&
+                    state.taskDate != weekend,
+                onClick = onPickOtherDate,
+                label = { Text(stringResource(R.string.date_chip_other)) },
+            )
+        }
+    }
+    Text(
+        text = state.taskDate.format(DateTimeFormatter.ofPattern("d MMM yyyy")),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(bottom = 12.dp),
+    )
+}
+
+@Composable
 internal fun AddTaskNotificationSection(
     state: AddTaskEditorState,
     onPickTime: () -> Unit,

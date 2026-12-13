@@ -9,12 +9,96 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
 class DeleteTaskUseCaseTest {
+
+    @Test
+    fun skipOccurrence_marksRepeatingRowSkippedWithoutDeleting() = runBlocking {
+        val tasks = FakeTaskRepository()
+        val goals = FakeGoalRepository()
+        val occurrence = tasks.insertTask(
+            Task(
+                title = "Seri",
+                date = LocalDate.of(2026, 3, 17),
+                categoryId = 1L,
+                kind = LifeItemKind.TASK,
+                isRepeating = true,
+                seriesId = 10L,
+            ),
+        )
+        val useCase = DeleteTaskUseCase(tasks, goals)
+
+        val cancelled = useCase.skipOccurrence(occurrence)
+
+        assertEquals(listOf(occurrence.id), cancelled)
+        val stored = tasks.getTaskById(occurrence.id)!!
+        assertTrue(stored.isSkipped)
+        assertTrue(tasks.hasOccurrence(10L, occurrence.date))
+    }
+
+    @Test
+    fun skipOccurrence_thenEnsureDoesNotRematerialize() = runBlocking {
+        val tasks = FakeTaskRepository()
+        val goals = FakeGoalRepository()
+        val anchor = tasks.insertTask(
+            Task(
+                title = "Seri",
+                date = LocalDate.of(2026, 3, 10),
+                categoryId = 1L,
+                kind = LifeItemKind.TASK,
+                isRepeating = true,
+                repeatType = com.example.lifeos.domain.model.RepeatType.WEEKLY,
+                repeatInterval = 1,
+            ),
+        )
+        tasks.assignSeriesId(anchor.id, anchor.id)
+        val occurrenceDate = LocalDate.of(2026, 3, 17)
+        val occurrence = tasks.insertTask(
+            Task(
+                title = "Seri",
+                date = occurrenceDate,
+                categoryId = 1L,
+                kind = LifeItemKind.TASK,
+                isRepeating = true,
+                repeatType = com.example.lifeos.domain.model.RepeatType.WEEKLY,
+                repeatInterval = 1,
+                seriesId = anchor.id,
+            ),
+        )
+        val delete = DeleteTaskUseCase(tasks, goals)
+        delete.skipOccurrence(occurrence)
+
+        val created = EnsureRepeatingTasksUseCase(tasks)(occurrenceDate)
+
+        assertTrue(created.isEmpty())
+        assertTrue(tasks.getTaskById(occurrence.id)!!.isSkipped)
+        assertTrue(tasks.getTasksByDateSync(occurrenceDate).isEmpty())
+    }
+
+    @Test
+    fun skipOccurrence_oneOffDeletesRow() = runBlocking {
+        val tasks = FakeTaskRepository()
+        val goals = FakeGoalRepository()
+        val task = tasks.insertTask(
+            Task(
+                title = "Tek",
+                date = LocalDate.of(2026, 3, 10),
+                categoryId = 1L,
+                kind = LifeItemKind.TASK,
+            ),
+        )
+        val useCase = DeleteTaskUseCase(tasks, goals)
+
+        useCase.skipOccurrence(task)
+
+        assertNull(tasks.getTaskById(task.id))
+        assertFalse(tasks.tasks.any { it.id == task.id })
+    }
 
     @Test
     fun deleteOccurrence_removesTaskAndReturnsId() = runBlocking {

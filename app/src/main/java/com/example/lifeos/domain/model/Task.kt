@@ -41,6 +41,13 @@ data class Task(
     val rescheduleCount: Int = 0,
     /** Alışkanlık günlük hedef sayısı. */
     val habitTargetPerDay: Int = 1,
+    /**
+     * Alışkanlık haftalık gün hedefi (1–7).
+     * `0` = yalnızca günlük hedef; suçluluk için kullanılmaz.
+     */
+    val habitTargetPerWeek: Int = 0,
+    /** Tekrarlayan seride bu tarihi atla (tombstone; Ensure yeniden yaratmaz). */
+    val isSkipped: Boolean = false,
     /** Alışkanlık dikeyi: ilaç hatırlatması (tıbbi cihaz iddiası yok). */
     val isMedication: Boolean = false,
     /** Örn. "1 tablet", "5 ml". */
@@ -69,20 +76,17 @@ data class Task(
     val sharedListId: Long? = null,
     /** Opsiyonel proje bağı (Faz H). */
     val projectId: Long? = null,
-    /** GTD durumu; scheduled ayrı enum değil ([isGtdScheduled]). */
+    /** GTD durumu; scheduled ayrı enum değil ([com.example.lifeos.domain.isGtdScheduled]). */
     val gtdStatus: GtdStatus = GtdStatus.INBOX,
     /** Bu görev tamamlanmadan önce bitmesi gereken görev (tek FK). */
     val blockedByTaskId: Long? = null,
-    val subtasks: List<SubTask> = emptyList()
+    val subtasks: List<SubTask> = emptyList(),
 ) {
     val hasContextTrigger: Boolean
-        get() = contextTrigger == ContextTriggerType.ARRIVE ||
-            contextTrigger == ContextTriggerType.EXIT ||
-            contextTrigger == ContextTriggerType.WIFI ||
-            contextTrigger == ContextTriggerType.BLUETOOTH
+        get() = contextTrigger != ContextTriggerType.NONE
     val hasLocationContextTrigger: Boolean
-        get() = contextTrigger == ContextTriggerType.ARRIVE ||
-            contextTrigger == ContextTriggerType.EXIT
+        get() = (contextTrigger == ContextTriggerType.ARRIVE) ||
+            (contextTrigger == ContextTriggerType.EXIT)
     val completedSubtaskCount: Int
         get() = subtasks.count { it.isCompleted }
 

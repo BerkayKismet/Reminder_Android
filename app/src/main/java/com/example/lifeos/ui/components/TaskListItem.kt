@@ -25,10 +25,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -38,11 +38,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -82,18 +80,19 @@ fun SwipeToDeleteTaskItem(
     onStarClick: () -> Unit = {},
     onFocusClick: () -> Unit = {},
     onShareClick: () -> Unit = {},
+    onPostponeThisEvening: () -> Unit = {},
+    onSkipOccurrence: () -> Unit = {},
     onSubTaskCheckedChange: (String, Boolean) -> Unit = { _, _ -> },
 ) {
     val density = LocalDensity.current
     val defaultActionSize = 80.dp
     val actionSizePx = with(density) { defaultActionSize.toPx() }
-    val endActionSizePx = with(density) { (defaultActionSize * 2).toPx() }
 
     val anchors = remember {
         DraggableAnchors {
             DragAnchors.Start at actionSizePx
             DragAnchors.Center at 0f
-            DragAnchors.End at -endActionSizePx
+            DragAnchors.End at -actionSizePx
         }
     }
 
@@ -144,14 +143,14 @@ fun SwipeToDeleteTaskItem(
             }
             Box(
                 modifier = Modifier
-                    .width(defaultActionSize * 2)
+                    .width(defaultActionSize)
                     .fillMaxHeight()
-                    .background(MaterialTheme.colorScheme.error),
+                    .background(MaterialTheme.colorScheme.tertiary),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = stringResource(R.string.delete),
+                    imageVector = Icons.Outlined.Event,
+                    contentDescription = stringResource(R.string.reschedule_this_evening),
                     tint = Color.White,
                 )
             }
@@ -197,6 +196,8 @@ fun SwipeToDeleteTaskItem(
                     onStarClick = onStarClick,
                     onFocusClick = onFocusClick,
                     onShareClick = onShareClick,
+                    onPostponeThisEvening = onPostponeThisEvening,
+                    onSkipOccurrence = onSkipOccurrence,
                     onSubTaskCheckedChange = onSubTaskCheckedChange,
                 )
             }
@@ -211,7 +212,7 @@ fun SwipeToDeleteTaskItem(
                     state.animateTo(DragAnchors.Center)
                 }
                 DragAnchors.End -> {
-                    onDeleteClick()
+                    onPostponeThisEvening()
                     state.animateTo(DragAnchors.Center)
                 }
                 else -> Unit
@@ -263,9 +264,9 @@ internal fun SelectionTaskItem(
                         null
                     },
                 )
-                categories.find { it.id == task.categoryId }?.let { category ->
+                categories.find { (id) -> id == task.categoryId }?.name?.let { name ->
                     Text(
-                        text = category.name,
+                        text = name,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp),
@@ -288,6 +289,8 @@ internal fun TaskItemContent(
     onStarClick: () -> Unit = {},
     onFocusClick: () -> Unit = {},
     onShareClick: () -> Unit = {},
+    onPostponeThisEvening: () -> Unit = {},
+    onSkipOccurrence: () -> Unit = {},
     onSubTaskCheckedChange: (String, Boolean) -> Unit = { _, _ -> },
 ) {
     var showMenu by remember { mutableStateOf(value = false) }
@@ -308,7 +311,7 @@ internal fun TaskItemContent(
         },
         label = "taskMetaColor",
     )
-    val category = categories.find { it.id == task.categoryId }
+    val category = categories.find { (id) -> id == task.categoryId }
     val metaParts = buildList {
         if (task.kind == LifeItemKind.EVENT) {
             add(stringResource(R.string.kind_event))
@@ -400,26 +403,26 @@ internal fun TaskItemContent(
                     verticalArrangement = Arrangement.spacedBy(0.dp),
                     modifier = Modifier.padding(top = 4.dp),
                 ) {
-                    task.subtasks.forEach { subtask ->
+                    task.subtasks.forEach { (id, title, isCompleted) ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Checkbox(
-                                checked = subtask.isCompleted,
+                                checked = isCompleted,
                                 onCheckedChange = { checked ->
-                                    onSubTaskCheckedChange(subtask.id, checked)
+                                    onSubTaskCheckedChange(id, checked)
                                 },
                             )
                             Text(
-                                text = subtask.title,
+                                text = title,
                                 style = MaterialTheme.typography.bodyMedium,
-                                textDecoration = if (subtask.isCompleted) {
+                                textDecoration = if (isCompleted) {
                                     TextDecoration.LineThrough
                                 } else {
                                     null
                                 },
-                                color = if (subtask.isCompleted) {
+                                color = if (isCompleted) {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 } else {
                                     MaterialTheme.colorScheme.onSurface
@@ -485,6 +488,22 @@ internal fun TaskItemContent(
                         onFocusClick()
                     },
                 )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.reschedule_this_evening)) },
+                    onClick = {
+                        showMenu = false
+                        onPostponeThisEvening()
+                    },
+                )
+                if (task.isRepeating || (task.seriesId != null)) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.skip_this_occurrence)) },
+                        onClick = {
+                            showMenu = false
+                            onSkipOccurrence()
+                        },
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.delete)) },
                     onClick = {

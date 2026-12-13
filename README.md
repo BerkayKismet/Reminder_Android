@@ -10,22 +10,24 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 | --- | --- |
 | Bu README | Ürün özeti, tamamlanan özellikler, kurulum, izinler |
 | [AGENTS.md](AGENTS.md) | AI agent indeksi ve mimari kurallar |
-| [docs/YASAM_ISLETIM_SISTEMI_PLAN.md](docs/YASAM_ISLETIM_SISTEMI_PLAN.md) | Sıradaki işler (boş; N tamam) |
+| [docs/YASAM_ISLETIM_SISTEMI_PLAN.md](docs/YASAM_ISLETIM_SISTEMI_PLAN.md) | Sıradaki işler (Faz Q tamam) |
 
-Çekirdek + H–N tamam. Room **5** (güncel şema; migration yok, destructive recreate), yedek **v16**.
+Çekirdek + H–P + **Faz Q** (Q1–Q5) tamam. Room **6** (güncel şema; migration yok, destructive recreate), yedek **v17**.
 
 ## Özellikler
 
 ### Yaşam öğeleri
 - **Görev / etkinlik / hatırlatma / not / alışkanlık** (`LifeItemKind`); formda tür seçici
 - Alt görevler, yıldız, arşiv, tahmini süre (`estimatedMinutes`), enerji etiketi (`contextTag`)
-- Tekrarlayan öğeler; birden fazla hatırlatma offset’i
+- **Yarına bırak** (liste ⋮ / swipe / hub); seçimde bugüne/yarına taşı; formda Bugün / Yarın / Hafta sonu tarih chip’leri
+- Tamamlama snackbar **Geri al** (sil undo ile aynı dil)
+- Tekrarlayan öğeler; birden fazla hatırlatma offset’i; **Bu seferi atla** (seriyi silmeden; tombstone `isSkipped`)
 - Hızlı ekleme (doğal dil + sesli: `yarın 15:00 doktor`, `alışkanlık su`, `eve gelince süt`, `@anne ara`)
 - **Günlük** (`journal_entries`); Bugün hub’da “bugünün günlüğü”; FAB’dan da
 - **Ekler** (`attachments`): app files kopyası; görev/kişi/varlık/proje FK; yedekte dosya içeriği
 - Paylaşılan liste **alışveriş / checklist** şablonları
 - Not → göreve çevirme; rutin şablonları (sabah / akşam)
-- Alışkanlık tamamlaması `habit_logs` üzerinden (görev tamamlamadan ayrı)
+- Alışkanlık tamamlaması `habit_logs` üzerinden (görev tamamlamadan ayrı); isteğe bağlı **haftalık gün hedefi** (`habitTargetPerWeek`, hub’da “3/5 gün”); kaçırılan gün yargısız
 - İlaç / doz alanları + doz penceresi / kaçırma durumu (hatırlatma dili; tıbbi cihaz / teşhis iddiası yok)
 - **GTD**: `inbox` / `next` / `waiting` / `someday` (scheduled = NEXT veya WAITING)
 - Görev bağımlılığı: `blockedByTaskId` (engellenen tamamlamada uyarı)
@@ -38,7 +40,7 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 - Haftalık **life review** sihirbazı
 
 ### Bugün, Plan, Alanlar
-- **Bugün** hub: gecikenler, görevler, etkinlikler, alışkanlıklar, not inbox, bağlamlı hatırlatmalar, iletişim / bakım şeritleri, yük özeti
+- **Bugün** hub: gecikenler (toplu bugüne/yarına), görevler, etkinlikler, alışkanlıklar (üst üste gün), not inbox, bağlamlı hatırlatmalar, iletişim / bakım şeritleri, yük özeti, **bugün bitti** boş hali; tür/rutin chip’ler “Daha fazla” altında
 - **Plan** tek sekmede Takvim | Ajanda; geniş ekranda takvim + liste
 - Zaman blokları (`estimatedMinutes` / EVENT) ve haftalık yoğunluk ısı şeridi
 - Takvimde etkinlik ve **doğum günü** işaretleri
@@ -47,6 +49,7 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 - Odak modu (tek taahhüt + zamanlayıcı); haftalık içgörü (yargılamayan dil)
 - İnsanlar ve Varlıklar (bağ + bakım / fatura hatırlatması; **Contacts import** + birleştirme / geri alma)
 - Paylaşılan listeler (sahip/üye, davet süresi/yenileme; ince **aile panosu**; sosyal feed yok)
+  - Aile panosu: açık işler + **son tamamlananlar**; **son sync zamanı** + “push yok, klasör/WebDAV” netliği (yerel kopya)
 
 ### Yerler ve takvim (Faz I)
 - **Yer kartları** (`places`: Ev / İş / özel); eski geofence Ev/İş tercihleri migrate edilir
@@ -62,21 +65,43 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 - İlaç programı cilası: `doseWindowMinutes` + yaklaşıyor / doz zamanı / pencere geçti / alındı
 
 ### Bildirimler ve bağlam
-- Exact alarm; bildirimden ertele / tamamla
+- Exact alarm; bildirimden **1 saat / bu akşam / yarın / tamamla**
+- Liste swipe ve seçim çubuğunda **bu akşam** erteleme (19:00)
+- **Away / tatil** modu: konum·Wi‑Fi·BT susturulur; saatli alarm devam eder
+- Bağlam bildiriminde **neden** satırı (Eve vardın / Wi‑Fi / BT)
 - Konum (geofence), Wi‑Fi SSID ve **Bluetooth / araç** bağlamlı hatırlatmalar; sessiz saatler
 - Günlük digest; widget ile aynı truth
 
 ### Veri, yedek ve süreklilik
 - Room + DataStore; internet gerekmez. Şema değişince yerel DB yeniden oluşur — süreklilik yedek/sync ile
-- JSON yedek **v16** (Contacts lookup/batch + shared list membership/expiry) ve .ics içe/dışa aktarma
+- JSON yedek **v17** (`habitTargetPerWeek` + `isSkipped`; Contacts lookup/batch + shared list membership/expiry) ve .ics içe/dışa aktarma
 - Opt-in şifreli yedek (PBKDF2 + AES-GCM zarf)
 - Opt-in sync: **SAF DocumentTree** veya **WebDAV** (varsayılan kapalı; yerel-only her zaman) + **WorkManager otomatik sync** + pull’da **çakışma önizleme** (onaylı restore)
 - **Android Auto Backup** kuralları (Room + DataStore; sync secrets hariç)
 - Tema, dinamik renk, quiet hours, uygulama kilidi (biyometri)
 
 ### Widget, kısayollar ve platform (Faz M)
-- Glance **Bugün** widget’ı: özet, habit toggle, Bugün / Odak / Günlük deep link
+- Glance **Bugün** widget’ı: özet, görev/alışkanlık tamamla, Bugün / Odak / Günlük deep link
 - Launcher kısayolları + **App Functions** (ekle, özetle, odak, journal)
+
+### UX sadeleştirme
+- İlk açılış **yaparak 3 adım** (ekle → tamamla → yedek; dialog yok; atla kalır; Ayarlar’dan yeniden göster)
+- **Sakin Bugün** ayar grubu: basit mod açılınca Bugün otomatik sakinleşir; hub chip + Ayarlar aynı dil
+- Bugün **Sakin Bugün** (varsayılan): günlük/içgörü/rutin şeritleri gizlenebilir; açık gecikende içgörü/life review yok
+- Bugün **Şimdi ne?** ağırlıklı öneri (geciken → yıldız / kısa süre / enerji → alışkanlık)
+- Bugün **odak · 3**: skorlu dilim; kalanlar “Sonra”; **akşam kapanışı** (18:00+, yarına bırak / günlük)
+- “Bugün bitti”: sıcak metin + günlük kısayolu
+- Yedek nagsi: **3 gün ertele** / **30 gün sorma**; yedek alınca susturma kalkar
+- Daha fazla: **Sık kullanılan** (yedek · paylaşılan · insanlar) + **Diğer**
+- Boş uygulamada **Hazır başlangıç** (örnek alışkanlık + görev) + ilk adım kartı
+- FAB birincil **Ekle** = görev; **Diğer…** ile alışkanlık/etkinlik/kişi/…
+- Formda tür seçici basit modda gizli; QuickAdd NL kind (`randevu` → etkinlik)
+- **Gelişmiş yaşam araçları** (varsayılan kapalı): fiş OCR, gider, Health adım, ilaç doz
+- Finans panosu **fatura** dilinde; OCR/gider gelişmiş flag ile
+- Yedek ekranı 3 adımlık rehber; aile panosu sync/push sınırını açık yazar
+- QuickAdd **örnek chip’leri** + parse **ne anlaşıldı** chip/snackbar (sessiz yanlış tarih yok); üst barda **arama**
+- Daha fazla’da **yedek** öne alındı; Bugün’de 14 günden eski/yok hatırlatması
+- Glance widget: görev **ve** alışkanlık kutudan tamamlanır
 
 ## Mimari
 

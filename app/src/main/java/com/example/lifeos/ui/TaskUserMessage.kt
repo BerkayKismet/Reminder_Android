@@ -6,11 +6,16 @@ package com.example.lifeos.ui
  */
 sealed interface TaskUserMessage {
     data object TaskAdded : TaskUserMessage
+    /** QuickAdd parse özeti — ne anlaşıldığını gösterir. */
+    data class QuickAddUnderstood(val summary: String, val titleOnly: Boolean) : TaskUserMessage
     data object TaskAddFailed : TaskUserMessage
     data object TaskUpdated : TaskUserMessage
     data object TaskUpdateFailed : TaskUserMessage
     data class TaskDeleted(val count: Int = 1) : TaskUserMessage
+    data object OccurrenceSkipped : TaskUserMessage
     data object TaskRestored : TaskUserMessage
+    data object TaskCompleted : TaskUserMessage
+    data class TaskRescheduled(val count: Int = 1) : TaskUserMessage
     data object TemplateSaved : TaskUserMessage
     data object BackupExportSuccess : TaskUserMessage
     data object IcsExportSuccess : TaskUserMessage
@@ -35,6 +40,8 @@ sealed interface TaskUserMessage {
     data object NotePromoteFailed : TaskUserMessage
     data class RoutineApplied(val createdCount: Int) : TaskUserMessage
     data object RoutineApplyFailed : TaskUserMessage
+    data object StarterApplied : TaskUserMessage
+    data object StarterApplyFailed : TaskUserMessage
     data object LocationSaved : TaskUserMessage
     data object LocationPermissionNeeded : TaskUserMessage
     data object MaintenanceReminderCreated : TaskUserMessage

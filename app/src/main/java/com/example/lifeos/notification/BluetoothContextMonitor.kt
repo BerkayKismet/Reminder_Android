@@ -15,6 +15,7 @@ import com.example.lifeos.MainActivity
 import com.example.lifeos.R
 import com.example.lifeos.domain.QuietHoursCalculator
 import com.example.lifeos.domain.model.ContextTriggerType
+import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.repository.TaskRepository
 import com.example.lifeos.domain.repository.UserPreferencesRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -70,13 +71,6 @@ class BluetoothContextMonitor @Inject constructor(
         }
     }
 
-    fun stop() {
-        prefsJob?.cancel()
-        prefsJob = null
-        unregisterReceiver()
-        lastFiredAt.clear()
-    }
-
     private fun registerReceiver() {
         if (registered) return
         if (!hasBluetoothConnectPermission()) return
@@ -101,6 +95,7 @@ class BluetoothContextMonitor @Inject constructor(
     private suspend fun onDeviceConnected(deviceName: String) {
         val preferences = userPreferencesRepository.preferencesFlow.first()
         if (!preferences.locationRemindersEnabled) return
+        if (preferences.awayModeEnabled) return
 
         val now = System.currentTimeMillis()
         val deferredMillis = QuietHoursCalculator.deferIfNeeded(
@@ -113,7 +108,8 @@ class BluetoothContextMonitor @Inject constructor(
 
         val matches = taskRepository.getSchedulableContextReminders()
             .filter { task ->
-                (task.contextTrigger == ContextTriggerType.BLUETOOTH) &&
+                task.hasContextTrigger &&
+                    (task.contextTrigger == ContextTriggerType.BLUETOOTH) &&
                     !task.bluetoothName.isNullOrBlank() &&
                     task.bluetoothName.equals(deviceName, ignoreCase = true)
             }
@@ -127,21 +123,23 @@ class BluetoothContextMonitor @Inject constructor(
                 alarmScheduler.scheduleAtMillis(
                     taskId = task.id,
                     taskItem = task.title,
-                    description = context.getString(
-                        R.string.context_reminder_body_bluetooth,
-                        deviceName,
+                    description = ContextReminderBodies.whyLine(
+                        context = context,
+                        task = task,
+                        bluetoothName = deviceName,
                     ),
                     triggerMillis = deferredMillis,
                     reminderIndex = TaskAlarmScheduler.CONTEXT_DEFER_REMINDER_INDEX,
                 )
             } else {
-                showBluetoothNotification(task.title, deviceName, task.id)
+                showBluetoothNotification(task, deviceName)
             }
         }
     }
 
-    private fun showBluetoothNotification(title: String, deviceName: String, taskId: Long) {
+    private fun showBluetoothNotification(task: Task, deviceName: String) {
         NotificationChannels.ensureTaskRemindersChannel(context)
+        val taskId = task.id
         val contentIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(NotificationReceiver.EXTRA_TASK_ID, taskId)
@@ -152,10 +150,14 @@ class BluetoothContextMonitor @Inject constructor(
             contentIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val body = context.getString(R.string.context_reminder_body_bluetooth, deviceName)
+        val body = ContextReminderBodies.whyLine(
+            context = context,
+            task = task,
+            bluetoothName = deviceName,
+        )
         val notification = NotificationCompat.Builder(context, NotificationChannels.TASK_REMINDERS_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(title)
+            .setContentTitle(task.title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -184,7 +186,7 @@ class BluetoothContextMonitor @Inject constructor(
     private fun safeDeviceName(device: BluetoothDevice): String? {
         if (!hasBluetoothConnectPermission()) return null
         return try {
-            device.name?.trim()?.takeIf { it.isNotEmpty() }
+            normalizeName(device.name)
         } catch (_: SecurityException) {
             null
         }

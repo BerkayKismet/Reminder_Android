@@ -81,6 +81,76 @@ internal fun SettingsForm(
     onRequestCalendarPermission: () -> Unit,
 ) {
             Text(
+                text = stringResource(R.string.settings_calm_today_section),
+                fontWeight = FontWeight.Medium,
+                fontSize = 14.sp,
+            )
+            Text(
+                text = stringResource(R.string.settings_calm_today_section_hint),
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.settings_simple_mode))
+                    Text(
+                        text = stringResource(R.string.settings_simple_mode_hint),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = preferences.simpleMode,
+                    onCheckedChange = { onAction(SettingsUserAction.SetSimpleMode(it)) },
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.settings_today_urgent_only))
+                    Text(
+                        text = stringResource(R.string.settings_today_urgent_only_hint),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = preferences.todayUrgentOnly,
+                    onCheckedChange = { onAction(SettingsUserAction.SetTodayUrgentOnly(it)) },
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.settings_advanced_life_tools))
+                    Text(
+                        text = stringResource(R.string.settings_advanced_life_tools_hint),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = preferences.advancedLifeToolsEnabled,
+                    onCheckedChange = {
+                        onAction(SettingsUserAction.SetAdvancedLifeToolsEnabled(it))
+                    },
+                )
+            }
+            TextButton(onClick = { onAction(SettingsUserAction.SetOnboardingCompleted(completed = false)) }) {
+                Text(stringResource(R.string.settings_replay_onboarding))
+            }
+
+            Text(
                 text = stringResource(R.string.settings_security),
                 fontWeight = FontWeight.Medium,
                 fontSize = 14.sp,
@@ -369,6 +439,26 @@ internal fun SettingsForm(
                     },
                 )
             }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.settings_away_mode))
+                    Text(
+                        text = stringResource(R.string.settings_away_mode_hint),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = preferences.awayModeEnabled,
+                    onCheckedChange = {
+                        onAction(SettingsUserAction.SetAwayModeEnabled(it))
+                    },
+                )
+            }
             Text(
                 text = stringResource(R.string.settings_location_permission_needed),
                 fontSize = 12.sp,
@@ -408,11 +498,11 @@ internal fun SettingsForm(
                     checked = preferences.calendarSyncEnabled,
                     onCheckedChange = { enabled ->
                         if (!enabled) {
-                            onAction(SettingsUserAction.SetCalendarSyncEnabled(false))
+                            onAction(SettingsUserAction.SetCalendarSyncEnabled(enabled = false))
                             return@Switch
                         }
                         if (hasCalendarPermission()) {
-                            onAction(SettingsUserAction.SetCalendarSyncEnabled(true))
+                            onAction(SettingsUserAction.SetCalendarSyncEnabled(enabled = true))
                         } else {
                             onRequestCalendarPermission()
                         }
@@ -549,11 +639,11 @@ internal fun SettingsForm(
                     onClick = { onAction(SettingsUserAction.SetDefaultCategoryId(null)) },
                     label = { Text(stringResource(R.string.default_category_none)) },
                 )
-                categories.forEach { category ->
+                categories.forEach { (id, name) ->
                     FilterChip(
-                        selected = preferences.defaultCategoryId == category.id,
-                        onClick = { onAction(SettingsUserAction.SetDefaultCategoryId(category.id)) },
-                        label = { Text(category.name) },
+                        selected = preferences.defaultCategoryId == id,
+                        onClick = { onAction(SettingsUserAction.SetDefaultCategoryId(id)) },
+                        label = { Text(name) },
                     )
                 }
             }

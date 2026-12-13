@@ -29,6 +29,7 @@ data class AddTaskParams(
     val kind: LifeItemKind = LifeItemKind.TASK,
     val estimatedMinutes: Int? = null,
     val habitTargetPerDay: Int = 1,
+    val habitTargetPerWeek: Int = 0,
     val isMedication: Boolean = false,
     val doseLabel: String? = null,
     val doseWindowMinutes: Int? = null,
@@ -98,6 +99,11 @@ class AddTaskUseCase @Inject constructor(
             kind = params.kind,
             estimatedMinutes = if (isNote) null else params.estimatedMinutes,
             habitTargetPerDay = params.habitTargetPerDay.coerceAtLeast(1),
+            habitTargetPerWeek = if (isHabit) {
+                params.habitTargetPerWeek.coerceIn(0, 7)
+            } else {
+                0
+            },
             isMedication = isHabit && params.isMedication,
             doseLabel = if (isHabit && params.isMedication) {
                 params.doseLabel?.trim()?.takeIf { it.isNotEmpty() }
@@ -140,8 +146,10 @@ class AddTaskUseCase @Inject constructor(
                 emptyList()
             } else {
                 params.subtasks
+                    .asSequence()
                     .map { it.copy(title = it.title.trim()) }
                     .filter { it.title.isNotEmpty() }
+                    .toList()
             },
         )
         var inserted = taskRepository.insertTask(draft)

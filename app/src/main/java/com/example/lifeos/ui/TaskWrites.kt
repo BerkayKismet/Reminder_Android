@@ -1,8 +1,11 @@
 package com.example.lifeos.ui
 
 import com.example.lifeos.domain.BuiltInRoutines
+import com.example.lifeos.domain.QuickAddParseSummary
 import com.example.lifeos.domain.QuickAddTaskCalculator
+import com.example.lifeos.domain.QuickAddTextParser
 import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.domain.model.RepeatType
 import com.example.lifeos.domain.model.RoutineSlot
 import com.example.lifeos.domain.model.SubTask
 import com.example.lifeos.domain.model.Task
@@ -22,6 +25,7 @@ import com.example.lifeos.domain.usecase.AddTaskUseCase
 import com.example.lifeos.domain.usecase.ApplyRoutineTemplateUseCase
 import com.example.lifeos.domain.usecase.DeleteTaskUseCase
 import com.example.lifeos.domain.usecase.PromoteNoteToTaskUseCase
+import com.example.lifeos.domain.usecase.RescheduleTaskDateUseCase
 import com.example.lifeos.domain.usecase.ToggleHabitCompletionUseCase
 import com.example.lifeos.domain.usecase.ToggleSubTaskUseCase
 import com.example.lifeos.domain.usecase.ToggleTaskCompletionUseCase
@@ -67,6 +71,7 @@ class TaskWrites @Inject constructor(
     private val toggleHabitCompletionUseCase: ToggleHabitCompletionUseCase,
     private val promoteNoteToTaskUseCase: PromoteNoteToTaskUseCase,
     private val applyRoutineTemplateUseCase: ApplyRoutineTemplateUseCase,
+    private val rescheduleTaskDateUseCase: RescheduleTaskDateUseCase,
     private val addAttachmentUseCase: AddAttachmentUseCase,
     private val attachmentRepository: AttachmentRepository,
     private val userPreferencesRepository: UserPreferencesRepository,
@@ -75,6 +80,7 @@ class TaskWrites @Inject constructor(
     private val schedule: TaskScheduleCommands,
 ) {
     private var pendingUndoTasks: List<Task> = emptyList()
+    private var pendingCompletionUndo: Task? = null
 
     suspend fun toggleHabit(habitId: Long, date: LocalDate): TaskWriteOutcome {
         val (habit, isDoneForDate) = toggleHabitCompletionUseCase(habitId, date)
@@ -130,6 +136,62 @@ class TaskWrites @Inject constructor(
         }
     }
 
+    suspend fun applyStarterSetup(
+        date: LocalDate,
+        fallbackCategoryId: Long?,
+    ): TaskWriteOutcome {
+        return runCatching {
+            val categories = categoryRepository.getAllCategoriesSync()
+            val categoryId = fallbackCategoryId
+                ?.takeIf { id -> categories.any { it.id == id } }
+                ?: categories.firstOrNull()?.id
+                ?: return TaskWriteOutcome(message = TaskUserMessage.StarterApplyFailed)
+            val prefs = userPreferencesRepository.preferencesFlow.first()
+            addTaskUseCase(
+                AddTaskParams(
+                    title = "Su iç",
+                    description = "",
+                    date = date,
+                    isRepeating = false,
+                    repeatInterval = 0,
+                    repeatType = RepeatType.NONE,
+                    notificationTime = prefs.defaultNotificationTime,
+                    hasNotification = false,
+                    remindBeforeOffsets = listOf(0),
+                    categoryId = categoryId,
+                    kind = LifeItemKind.HABIT,
+                    habitTargetPerDay = 1,
+                ),
+            )
+            val task = addTaskUseCase(
+                AddTaskParams(
+                    title = "Bugün yapılacak bir şey seç",
+                    description = "",
+                    date = date,
+                    isRepeating = false,
+                    repeatInterval = 0,
+                    repeatType = RepeatType.NONE,
+                    notificationTime = prefs.defaultNotificationTime,
+                    hasNotification = true,
+                    remindBeforeOffsets = listOf(prefs.defaultRemindBeforeMinutes),
+                    categoryId = categoryId,
+                    kind = LifeItemKind.TASK,
+                ),
+            ).primary
+            if (task.hasNotification && !task.isCompleted) {
+                schedule.scheduleAll(listOf(task))
+            }
+            TaskWriteOutcome(
+                message = TaskUserMessage.StarterApplied,
+                reloadDates = true,
+                refreshStats = true,
+                refreshWidget = true,
+            )
+        }.getOrElse {
+            TaskWriteOutcome(message = TaskUserMessage.StarterApplyFailed)
+        }
+    }
+
     suspend fun add(form: AddTaskForm, date: LocalDate): TaskWriteOutcome {
         return runCatching {
             val result = addTaskUseCase(form.toAddTaskParams(date))
@@ -182,6 +244,7 @@ class TaskWrites @Inject constructor(
         isCompleted: Boolean,
         forceBlocked: Boolean,
     ): TaskWriteOutcome {
+        val before = if (isCompleted) taskRepository.getTaskById(taskId) else null
         val result = toggleTaskCompletionUseCase(
             taskId = taskId,
             isCompleted = isCompleted,
@@ -191,7 +254,77 @@ class TaskWrites @Inject constructor(
             return TaskWriteOutcome(blockedCompletion = result.task to result.blockingTask)
         }
         schedule.syncAfterCompletion(result.task, result.isCompleted)
+        if (isCompleted && result.isCompleted && (before != null) && !before.isCompleted) {
+            pendingUndoTasks = emptyList()
+            pendingCompletionUndo = before
+            return TaskWriteOutcome(
+                message = TaskUserMessage.TaskCompleted,
+                refreshStats = true,
+                refreshWidget = true,
+            )
+        }
+        if (!isCompleted) {
+            pendingCompletionUndo = null
+        }
         return TaskWriteOutcome(refreshStats = true, refreshWidget = true)
+    }
+
+    suspend fun reschedule(taskId: Long, targetDate: LocalDate): TaskWriteOutcome {
+        val existing = taskRepository.getTaskById(taskId) ?: return TaskWriteOutcome()
+        if (existing.date == targetDate) return TaskWriteOutcome()
+        val updated = rescheduleTaskDateUseCase(taskId, targetDate) ?: return TaskWriteOutcome()
+        syncAlarmsAfterReschedule(listOf(updated))
+        return TaskWriteOutcome(
+            message = TaskUserMessage.TaskRescheduled(),
+            reloadDates = true,
+            refreshStats = true,
+            refreshWidget = true,
+            syncGeofences = true,
+        )
+    }
+
+    suspend fun rescheduleThisEvening(taskId: Long): TaskWriteOutcome {
+        val updated = rescheduleTaskDateUseCase.toThisEvening(taskId) ?: return TaskWriteOutcome()
+        syncAlarmsAfterReschedule(listOf(updated))
+        return TaskWriteOutcome(
+            message = TaskUserMessage.TaskRescheduled(),
+            reloadDates = true,
+            refreshStats = true,
+            refreshWidget = true,
+            syncGeofences = true,
+        )
+    }
+
+    suspend fun rescheduleManyThisEvening(ids: Collection<Long>): TaskWriteOutcome {
+        if (ids.isEmpty()) return TaskWriteOutcome()
+        val updated = mutableListOf<Task>()
+        ids.forEach { id ->
+            rescheduleTaskDateUseCase.toThisEvening(id)?.let(updated::add)
+        }
+        if (updated.isEmpty()) return TaskWriteOutcome()
+        syncAlarmsAfterReschedule(updated)
+        return TaskWriteOutcome(
+            message = TaskUserMessage.TaskRescheduled(updated.size),
+            exitSelection = true,
+            reloadDates = true,
+            refreshStats = true,
+            refreshWidget = true,
+            syncGeofences = true,
+        )
+    }
+
+    suspend fun rescheduleMany(ids: Collection<Long>, targetDate: LocalDate): TaskWriteOutcome {
+        val updated = rescheduleTaskDateUseCase.rescheduleMany(ids, targetDate)
+        if (updated.isEmpty()) return TaskWriteOutcome()
+        syncAlarmsAfterReschedule(updated)
+        return TaskWriteOutcome(
+            message = TaskUserMessage.TaskRescheduled(updated.size),
+            exitSelection = true,
+            reloadDates = true,
+            refreshStats = true,
+            refreshWidget = true,
+            syncGeofences = true,
+        )
     }
 
     suspend fun toggleStarred(taskId: Long): TaskWriteOutcome {
@@ -227,6 +360,10 @@ class TaskWrites @Inject constructor(
         selectedDate: LocalDate,
     ): TaskWriteOutcome {
         if (title.isBlank()) return TaskWriteOutcome()
+        val now = LocalDateTime.now()
+        val parseSummary = QuickAddParseSummary.fromParsed(
+            QuickAddTextParser.parse(title.trim(), today = now.toLocalDate()),
+        )
         val params = QuickAddTaskCalculator.plan(
             rawTitle = title,
             selectedDate = date,
@@ -235,14 +372,18 @@ class TaskWrites @Inject constructor(
             categories = categoryRepository.getAllCategoriesSync(),
             people = personRepository.getAllPeople().filterNot { it.isArchived },
             places = placeRepository.getAllPlaces().filterNot { it.isArchived },
-            now = LocalDateTime.now(),
+            now = now,
         ) ?: return TaskWriteOutcome()
         return runCatching {
             val result = addTaskUseCase(params)
             schedule.scheduleAll(result.tasksToSchedule)
             val dateChanged = params.date != selectedDate
+            val understood = TaskUserMessage.QuickAddUnderstood(
+                summary = parseSummary.summaryLine().ifBlank { params.title },
+                titleOnly = !parseSummary.hasCues,
+            )
             TaskWriteOutcome(
-                message = TaskUserMessage.TaskAdded,
+                message = understood,
                 reloadDates = !dateChanged,
                 refreshStats = true,
                 refreshWidget = true,
@@ -298,6 +439,7 @@ class TaskWrites @Inject constructor(
     }
 
     suspend fun delete(task: Task): TaskWriteOutcome {
+        pendingCompletionUndo = null
         pendingUndoTasks = listOf(task)
         val ids = deleteTaskUseCase.deleteOccurrence(task)
         schedule.cancelAll(ids)
@@ -305,7 +447,24 @@ class TaskWrites @Inject constructor(
         return deleted(count = 1)
     }
 
+    /** Tekrarlayan occurrence: bu seferi atla (seriyi silmez). */
+    suspend fun skipOccurrence(task: Task): TaskWriteOutcome {
+        pendingCompletionUndo = null
+        pendingUndoTasks = listOf(task.copy(isSkipped = false))
+        val ids = deleteTaskUseCase.skipOccurrence(task)
+        schedule.cancelAll(ids)
+        schedule.cancelGeofences(ids)
+        return TaskWriteOutcome(
+            message = TaskUserMessage.OccurrenceSkipped,
+            reloadDates = true,
+            refreshStats = true,
+            refreshWidget = true,
+            syncGeofences = true,
+        )
+    }
+
     suspend fun deleteCompletely(task: Task): TaskWriteOutcome {
+        pendingCompletionUndo = null
         val seriesId = task.seriesId ?: task.id
         val snapshot = taskRepository.getTasksBySeriesId(seriesId).ifEmpty { listOf(task) }
         pendingUndoTasks = snapshot
@@ -317,9 +476,20 @@ class TaskWrites @Inject constructor(
 
     fun discardUndo() {
         pendingUndoTasks = emptyList()
+        pendingCompletionUndo = null
     }
 
     suspend fun undo(): TaskWriteOutcome {
+        val completion = pendingCompletionUndo
+        if (completion != null) {
+            pendingCompletionUndo = null
+            pendingUndoTasks = emptyList()
+            return updateCompletion(
+                taskId = completion.id,
+                isCompleted = false,
+                forceBlocked = true,
+            ).copy(message = TaskUserMessage.TaskRestored)
+        }
         val snapshot = pendingUndoTasks
         if (snapshot.isEmpty()) return TaskWriteOutcome()
         pendingUndoTasks = emptyList()
@@ -397,6 +567,7 @@ class TaskWrites @Inject constructor(
             snapshot += task
             deletedIds += deleteTaskUseCase.deleteOccurrence(task)
         }
+        pendingCompletionUndo = null
         pendingUndoTasks = snapshot
         schedule.cancelAll(deletedIds)
         schedule.cancelGeofences(deletedIds)
@@ -466,6 +637,15 @@ class TaskWrites @Inject constructor(
             ),
         )
         return TaskWriteOutcome(message = TaskUserMessage.TemplateSaved)
+    }
+
+    private fun syncAlarmsAfterReschedule(tasks: Collection<Task>) {
+        tasks.forEach { task ->
+            schedule.cancel(task.id)
+            if (task.hasNotification && !task.isCompleted && !task.isArchived) {
+                schedule.schedule(task)
+            }
+        }
     }
 
     private fun deleted(count: Int): TaskWriteOutcome = TaskWriteOutcome(

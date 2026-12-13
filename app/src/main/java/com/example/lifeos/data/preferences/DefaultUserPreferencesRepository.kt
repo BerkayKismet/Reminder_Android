@@ -62,6 +62,7 @@ class DefaultUserPreferencesRepository @Inject constructor(
                 fallback = LocalTime.of(8, 0),
             ),
             locationRemindersEnabled = prefs[Keys.LOCATION_REMINDERS_ENABLED] ?: false,
+            awayModeEnabled = prefs[Keys.AWAY_MODE_ENABLED] ?: false,
             homeLatitude = prefs[Keys.HOME_LATITUDE],
             homeLongitude = prefs[Keys.HOME_LONGITUDE],
             workLatitude = prefs[Keys.WORK_LATITUDE],
@@ -72,6 +73,7 @@ class DefaultUserPreferencesRepository @Inject constructor(
             webDavUrl = prefs[Keys.WEBDAV_URL],
             webDavUsername = prefs[Keys.WEBDAV_USERNAME],
             autoSyncInterval = AutoSyncInterval.fromStorage(prefs[Keys.AUTO_SYNC_INTERVAL]),
+            lastG1SyncAtEpochMillis = prefs[Keys.LAST_G1_SYNC_AT]?.takeIf { it > 0L },
             calendarSyncEnabled = prefs[Keys.CALENDAR_SYNC_ENABLED] ?: false,
             calendarConflictPolicy = CalendarConflictPolicy.fromStorage(
                 prefs[Keys.CALENDAR_CONFLICT_POLICY],
@@ -79,6 +81,15 @@ class DefaultUserPreferencesRepository @Inject constructor(
             calendarId = prefs[Keys.CALENDAR_ID]?.takeIf { it > 0L },
             calendarLastSyncAt = prefs[Keys.CALENDAR_LAST_SYNC_AT]?.takeIf { it > 0L },
             healthConnectEnabled = prefs[Keys.HEALTH_CONNECT_ENABLED] ?: false,
+            onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
+            simpleMode = prefs[Keys.SIMPLE_MODE] ?: true,
+            todayUrgentOnly = prefs[Keys.TODAY_URGENT_ONLY] ?: true,
+            lastBackupAtEpochMillis = prefs[Keys.LAST_BACKUP_AT]?.takeIf { it > 0L },
+            backupReminderMutedUntilEpochMillis =
+                prefs[Keys.BACKUP_REMINDER_MUTED_UNTIL]?.takeIf { it > 0L },
+            eveningWindDownDismissedEpochDay =
+                prefs[Keys.EVENING_WIND_DOWN_DISMISSED_DAY],
+            advancedLifeToolsEnabled = prefs[Keys.ADVANCED_LIFE_TOOLS] ?: false,
         )
     }
 
@@ -152,6 +163,10 @@ class DefaultUserPreferencesRepository @Inject constructor(
         context.dataStore.edit { it[Keys.LOCATION_REMINDERS_ENABLED] = enabled }
     }
 
+    override suspend fun setAwayModeEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.AWAY_MODE_ENABLED] = enabled }
+    }
+
     override suspend fun setSyncOptInEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.SYNC_OPT_IN_ENABLED] = enabled }
     }
@@ -192,6 +207,16 @@ class DefaultUserPreferencesRepository @Inject constructor(
 
     override suspend fun setAutoSyncInterval(interval: AutoSyncInterval) {
         context.dataStore.edit { it[Keys.AUTO_SYNC_INTERVAL] = interval.name }
+    }
+
+    override suspend fun setLastG1SyncAtEpochMillis(epochMillis: Long?) {
+        context.dataStore.edit { prefs ->
+            if ((epochMillis == null) || (epochMillis <= 0L)) {
+                prefs.remove(Keys.LAST_G1_SYNC_AT)
+            } else {
+                prefs[Keys.LAST_G1_SYNC_AT] = epochMillis
+            }
+        }
     }
 
     override suspend fun setHomeLocation(latitude: Double, longitude: Double) {
@@ -254,6 +279,59 @@ class DefaultUserPreferencesRepository @Inject constructor(
         context.dataStore.edit { it[Keys.HEALTH_CONNECT_ENABLED] = enabled }
     }
 
+    override suspend fun setOnboardingCompleted(completed: Boolean) {
+        context.dataStore.edit { it[Keys.ONBOARDING_COMPLETED] = completed }
+    }
+
+    override suspend fun setSimpleMode(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.SIMPLE_MODE] = enabled
+            // Basit moda dönünce Bugün de sakin kalsın (çelişen varsayılan yok).
+            if (enabled) {
+                prefs[Keys.TODAY_URGENT_ONLY] = true
+            }
+        }
+    }
+
+    override suspend fun setTodayUrgentOnly(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.TODAY_URGENT_ONLY] = enabled }
+    }
+
+    override suspend fun setLastBackupAtEpochMillis(epochMillis: Long?) {
+        context.dataStore.edit { prefs ->
+            if ((epochMillis == null) || (epochMillis <= 0L)) {
+                prefs.remove(Keys.LAST_BACKUP_AT)
+            } else {
+                prefs[Keys.LAST_BACKUP_AT] = epochMillis
+                prefs.remove(Keys.BACKUP_REMINDER_MUTED_UNTIL)
+            }
+        }
+    }
+
+    override suspend fun setBackupReminderMutedUntilEpochMillis(epochMillis: Long?) {
+        context.dataStore.edit { prefs ->
+            if ((epochMillis == null) || (epochMillis <= 0L)) {
+                prefs.remove(Keys.BACKUP_REMINDER_MUTED_UNTIL)
+            } else {
+                prefs[Keys.BACKUP_REMINDER_MUTED_UNTIL] = epochMillis
+            }
+        }
+    }
+
+    override suspend fun setEveningWindDownDismissedEpochDay(epochDay: Long?) {
+        context.dataStore.edit { prefs ->
+            if (epochDay == null) {
+                prefs.remove(Keys.EVENING_WIND_DOWN_DISMISSED_DAY)
+            } else {
+                prefs[Keys.EVENING_WIND_DOWN_DISMISSED_DAY] = epochDay
+            }
+        }
+    }
+
+    override suspend fun setAdvancedLifeToolsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.ADVANCED_LIFE_TOOLS] = enabled }
+    }
+
     private fun Preferences.readTime(
         hourKey: Preferences.Key<Int>,
         minuteKey: Preferences.Key<Int>,
@@ -280,6 +358,7 @@ class DefaultUserPreferencesRepository @Inject constructor(
         val DAILY_DIGEST_HOUR = intPreferencesKey("daily_digest_hour")
         val DAILY_DIGEST_MINUTE = intPreferencesKey("daily_digest_minute")
         val LOCATION_REMINDERS_ENABLED = booleanPreferencesKey("location_reminders_enabled")
+        val AWAY_MODE_ENABLED = booleanPreferencesKey("away_mode_enabled")
         val HOME_LATITUDE = doublePreferencesKey("home_latitude")
         val HOME_LONGITUDE = doublePreferencesKey("home_longitude")
         val WORK_LATITUDE = doublePreferencesKey("work_latitude")
@@ -290,10 +369,20 @@ class DefaultUserPreferencesRepository @Inject constructor(
         val WEBDAV_URL = stringPreferencesKey("webdav_url")
         val WEBDAV_USERNAME = stringPreferencesKey("webdav_username")
         val AUTO_SYNC_INTERVAL = stringPreferencesKey("auto_sync_interval")
+        val LAST_G1_SYNC_AT = longPreferencesKey("last_g1_sync_at")
         val CALENDAR_SYNC_ENABLED = booleanPreferencesKey("calendar_sync_enabled")
         val CALENDAR_CONFLICT_POLICY = stringPreferencesKey("calendar_conflict_policy")
         val CALENDAR_ID = longPreferencesKey("calendar_id")
         val CALENDAR_LAST_SYNC_AT = longPreferencesKey("calendar_last_sync_at")
         val HEALTH_CONNECT_ENABLED = booleanPreferencesKey("health_connect_enabled")
+        val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        val SIMPLE_MODE = booleanPreferencesKey("simple_mode")
+        val TODAY_URGENT_ONLY = booleanPreferencesKey("today_urgent_only")
+        val LAST_BACKUP_AT = longPreferencesKey("last_backup_at")
+        val BACKUP_REMINDER_MUTED_UNTIL =
+            longPreferencesKey("backup_reminder_muted_until")
+        val EVENING_WIND_DOWN_DISMISSED_DAY =
+            longPreferencesKey("evening_wind_down_dismissed_day")
+        val ADVANCED_LIFE_TOOLS = booleanPreferencesKey("advanced_life_tools")
     }
 }

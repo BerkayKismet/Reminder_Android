@@ -38,17 +38,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.lifeos.R
 import com.example.lifeos.ui.components.AppSurface
+import com.example.lifeos.ui.components.BackupStatusLabels
 import com.example.lifeos.ui.navigation.MoreScreenNavigation
 
 @Composable
 fun MoreScreen(
     navigation: MoreScreenNavigation,
     modifier: Modifier = Modifier,
+    lastBackupAtEpochMillis: Long? = null,
 ) {
+    val resources = LocalResources.current
+    val backupSubtitle = BackupStatusLabels.moreSubtitle(
+        resources = resources,
+        lastBackupAtEpochMillis = lastBackupAtEpochMillis,
+    )
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
@@ -76,25 +84,36 @@ fun MoreScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            MoreHubSection(title = stringResource(R.string.more_section_life)) {
+            MoreHubSection(title = stringResource(R.string.more_section_frequent)) {
+                MoreHubItem(
+                    title = stringResource(R.string.backup_menu),
+                    subtitle = backupSubtitle,
+                    icon = Icons.Outlined.CloudUpload,
+                    onClick = navigation.onOpenBackup,
+                )
+                MoreHubItem(
+                    title = stringResource(R.string.shared_lists_menu),
+                    icon = Icons.Outlined.Groups,
+                    onClick = navigation.onOpenSharedLists,
+                )
                 MoreHubItem(
                     title = stringResource(R.string.people_menu),
                     icon = Icons.Outlined.PeopleOutline,
                     onClick = navigation.onOpenPeople,
+                )
+            }
+
+            MoreHubSection(title = stringResource(R.string.more_section_other)) {
+                MoreHubItem(
+                    title = stringResource(R.string.places_menu),
+                    icon = Icons.Outlined.Place,
+                    onClick = navigation.onOpenPlaces,
                 )
                 MoreHubItem(
                     title = stringResource(R.string.assets_menu),
                     icon = Icons.Outlined.Inventory2,
                     onClick = navigation.onOpenAssets,
                 )
-                MoreHubItem(
-                    title = stringResource(R.string.places_menu),
-                    icon = Icons.Outlined.Place,
-                    onClick = navigation.onOpenPlaces,
-                )
-            }
-
-            MoreHubSection(title = stringResource(R.string.more_section_plan)) {
                 MoreHubItem(
                     title = stringResource(R.string.projects_menu),
                     icon = Icons.Outlined.AccountTree,
@@ -106,27 +125,14 @@ fun MoreScreen(
                     onClick = navigation.onOpenGoals,
                 )
                 MoreHubItem(
-                    title = stringResource(R.string.shared_lists_menu),
-                    icon = Icons.Outlined.Groups,
-                    onClick = navigation.onOpenSharedLists,
-                )
-                MoreHubItem(
                     title = stringResource(R.string.finance_board_menu),
                     icon = Icons.Outlined.AccountBalanceWallet,
                     onClick = navigation.onOpenFinance,
                 )
-            }
-
-            MoreHubSection(title = stringResource(R.string.more_section_system)) {
                 MoreHubItem(
                     title = stringResource(R.string.manage_life_areas),
                     icon = Icons.Outlined.Folder,
                     onClick = navigation.onOpenCategories,
-                )
-                MoreHubItem(
-                    title = stringResource(R.string.backup_menu),
-                    icon = Icons.Outlined.CloudUpload,
-                    onClick = navigation.onOpenBackup,
                 )
                 MoreHubItem(
                     title = stringResource(R.string.settings_menu),
@@ -163,6 +169,7 @@ private fun MoreHubItem(
     title: String,
     icon: ImageVector,
     onClick: () -> Unit,
+    subtitle: String? = null,
 ) {
     Row(
         modifier = Modifier
@@ -187,11 +194,19 @@ private fun MoreHubItem(
                 modifier = Modifier.size(20.dp),
             )
         }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f),
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            subtitle?.let { line ->
+                Text(
+                    text = line,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         Icon(
             imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
             contentDescription = null,

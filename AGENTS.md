@@ -11,7 +11,7 @@ Detaylı kurallar: `.cursor/rules/*.mdc`.
 | [docs/YASAM_ISLETIM_SISTEMI_PLAN.md](docs/YASAM_ISLETIM_SISTEMI_PLAN.md) | Yalnızca sıradaki işler (N) |
 | Bu dosya | Katmanlar, rule haritası, özellik checklist |
 
-**Durum:** Çekirdek + Faz H–N tamam. Sıradaki: plan boş (yeni faz bekleniyor). Paket `com.example.lifeos`. Room **5** (migration yok; destructive), yedek **v16**.
+**Durum:** Çekirdek + Faz H–P + **Faz Q** (Q1–Q5) tamam. Paket `com.example.lifeos`. Room **6** (migration yok; destructive), yedek **v17**.
 
 ## Stack (özet)
 

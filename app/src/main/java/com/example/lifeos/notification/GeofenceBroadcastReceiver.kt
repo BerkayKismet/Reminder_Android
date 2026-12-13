@@ -10,6 +10,7 @@ import com.example.lifeos.MainActivity
 import com.example.lifeos.R
 import com.example.lifeos.domain.QuietHoursCalculator
 import com.example.lifeos.domain.model.ContextTriggerType
+import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.repository.TaskRepository
 import com.example.lifeos.domain.repository.UserPreferencesRepository
 import com.google.android.gms.location.Geofence
@@ -38,6 +39,7 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
         goAsyncWithCoroutine {
             val preferences = userPreferencesRepository.preferencesFlow.first()
             if (!preferences.locationRemindersEnabled) return@goAsyncWithCoroutine
+            if (preferences.awayModeEnabled) return@goAsyncWithCoroutine
 
             val now = System.currentTimeMillis()
             val deferredMillis = QuietHoursCalculator.deferIfNeeded(
@@ -69,25 +71,24 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
                     alarmScheduler.scheduleAtMillis(
                         taskId = taskId,
                         taskItem = task.title,
-                        description = task.placeLabel.orEmpty(),
+                        description = ContextReminderBodies.whyLine(context, task),
                         triggerMillis = deferredMillis,
                         reminderIndex = TaskAlarmScheduler.CONTEXT_DEFER_REMINDER_INDEX,
                     )
                     continue
                 }
 
-                showContextNotification(context, task.title, task.placeLabel, taskId)
+                showContextNotification(context, task)
             }
         }
     }
 
     private fun showContextNotification(
         context: Context,
-        title: String,
-        placeLabel: String?,
-        taskId: Long,
+        task: Task,
     ) {
         NotificationChannels.ensureTaskRemindersChannel(context)
+        val taskId = task.id
         val contentIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(NotificationReceiver.EXTRA_TASK_ID, taskId)
@@ -98,13 +99,11 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
             contentIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val body = placeLabel?.let {
-            context.getString(R.string.context_reminder_body, it)
-        } ?: context.getString(R.string.context_reminder_body_generic)
+        val body = ContextReminderBodies.whyLine(context, task)
 
         val notification = NotificationCompat.Builder(context, NotificationChannels.TASK_REMINDERS_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(title)
+            .setContentTitle(task.title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)

@@ -110,7 +110,7 @@ object QuickAddTextParser {
         var relativeHours: Long? = null
         var kind: LifeItemKind? = null
         var contextTrigger: ContextTriggerType? = null
-        var placeKey: String? = null
+        var resolvedPlaceKey: String? = null
         var personMention: String? = null
 
         personMentionRegex.find(remaining)?.let { match ->
@@ -119,13 +119,13 @@ object QuickAddTextParser {
         }
 
         val lowerForPlace = remaining.lowercase(tr)
-        placeCues.firstOrNull { cue ->
-            cue.phrases.any { phrase -> containsPhrase(lowerForPlace, phrase) }
-        }?.let { cue ->
-            contextTrigger = cue.trigger
-            placeKey = cue.placeKey
+        placeCues.firstOrNull { (phrases) ->
+            phrases.any { phrase -> containsPhrase(lowerForPlace, phrase) }
+        }?.let { (phrases, trigger, placeKey) ->
+            contextTrigger = trigger
+            resolvedPlaceKey = placeKey
             kind = LifeItemKind.REMINDER
-            cue.phrases.forEach { phrase ->
+            phrases.forEach { phrase ->
                 remaining = removePhrase(remaining, phrase)
             }
         }
@@ -136,32 +136,31 @@ object QuickAddTextParser {
         }
 
         val lower = remaining.lowercase(tr)
-        when {
-            (kind == null) && (
-                containsWord(lower, "alışkanlık") || containsWord(lower, "aliskanlik")
-                ) -> {
-                kind = LifeItemKind.HABIT
-                remaining = removeWord(remaining, "alışkanlık", "aliskanlik")
-            }
-            (kind == null) && (
+        when (kind) {
+            null -> when {
+                containsWord(lower, "alışkanlık") || containsWord(lower, "aliskanlik") -> {
+                    kind = LifeItemKind.HABIT
+                    remaining = removeWord(remaining, "alışkanlık", "aliskanlik")
+                }
                 containsWord(lower, "hatırlat") ||
                     containsWord(lower, "hatirlat") ||
                     containsWord(lower, "hatırlatma") ||
-                    containsWord(lower, "hatirlatma")
-                ) -> {
-                kind = LifeItemKind.REMINDER
-                remaining = removeWord(
-                    remaining,
-                    "hatırlat",
-                    "hatirlat",
-                    "hatırlatma",
-                    "hatirlatma",
-                )
+                    containsWord(lower, "hatirlatma") -> {
+                    kind = LifeItemKind.REMINDER
+                    remaining = removeWord(
+                        remaining,
+                        "hatırlat",
+                        "hatirlat",
+                        "hatırlatma",
+                        "hatirlatma",
+                    )
+                }
+                containsWord(lower, "etkinlik") || containsWord(lower, "randevu") -> {
+                    kind = LifeItemKind.EVENT
+                    remaining = removeWord(remaining, "etkinlik", "randevu")
+                }
             }
-            (kind == null) && containsWord(lower, "etkinlik") -> {
-                kind = LifeItemKind.EVENT
-                remaining = removeWord(remaining, "etkinlik")
-            }
+            else -> Unit
         }
 
         val lowerAfterKind = remaining.lowercase(tr)
@@ -235,7 +234,7 @@ object QuickAddTextParser {
             relativeHours = relativeHours,
             kind = kind,
             contextTrigger = contextTrigger,
-            placeKey = placeKey,
+            placeKey = resolvedPlaceKey,
             personMention = personMention,
         )
     }

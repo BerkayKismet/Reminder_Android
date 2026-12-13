@@ -24,6 +24,8 @@ internal fun UserMessageEffect(
     val taskUpdatedMessage = stringResource(R.string.task_updated_success)
     val taskUpdateFailedMessage = stringResource(R.string.task_update_failed)
     val taskDeletedMessage = stringResource(R.string.task_deleted)
+    val occurrenceSkippedMessage = stringResource(R.string.occurrence_skipped)
+    val taskCompletedMessage = stringResource(R.string.task_completed)
     val taskRestoredMessage = stringResource(R.string.task_restored)
     val templateSavedMessage = stringResource(R.string.template_saved)
     val undoLabel = stringResource(R.string.undo)
@@ -51,6 +53,8 @@ internal fun UserMessageEffect(
     val notePromoteFailedMessage = stringResource(R.string.note_promote_failed)
     val routineAppliedNoneMessage = stringResource(R.string.routine_applied_none)
     val routineApplyFailedMessage = stringResource(R.string.routine_apply_failed)
+    val starterAppliedMessage = stringResource(R.string.starter_applied)
+    val starterApplyFailedMessage = stringResource(R.string.starter_apply_failed)
     val locationSavedMessage = stringResource(R.string.settings_location_saved)
     val locationPermissionNeededMessage =
         stringResource(R.string.settings_location_permission_needed)
@@ -112,13 +116,58 @@ internal fun UserMessageEffect(
                         onDiscardUndoDelete()
                     }
                 }
+                TaskUserMessage.TaskCompleted -> {
+                    val result = snackbarHostState.showSnackbar(
+                        message = taskCompletedMessage,
+                        actionLabel = undoLabel,
+                        duration = SnackbarDuration.Short,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        onUndoDelete()
+                    } else {
+                        onDiscardUndoDelete()
+                    }
+                }
+                TaskUserMessage.OccurrenceSkipped -> {
+                    val result = snackbarHostState.showSnackbar(
+                        message = occurrenceSkippedMessage,
+                        actionLabel = undoLabel,
+                        duration = SnackbarDuration.Short,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        onUndoDelete()
+                    } else {
+                        onDiscardUndoDelete()
+                    }
+                }
                 else -> {
                     val text = when (message) {
                         TaskUserMessage.TaskAdded -> taskAddedMessage
+                        is TaskUserMessage.QuickAddUnderstood -> {
+                            if (message.titleOnly) {
+                                resources.getString(R.string.quick_add_understood_title_only)
+                            } else {
+                                resources.getString(
+                                    R.string.quick_add_understood,
+                                    message.summary,
+                                )
+                            }
+                        }
                         TaskUserMessage.TaskAddFailed -> taskFailedMessage
                         TaskUserMessage.TaskUpdated -> taskUpdatedMessage
                         TaskUserMessage.TaskUpdateFailed -> taskUpdateFailedMessage
                         TaskUserMessage.TaskRestored -> taskRestoredMessage
+                        is TaskUserMessage.TaskRescheduled -> {
+                            if (message.count <= 1) {
+                                resources.getString(R.string.task_rescheduled)
+                            } else {
+                                resources.getQuantityString(
+                                    R.plurals.tasks_rescheduled,
+                                    message.count,
+                                    message.count,
+                                )
+                            }
+                        }
                         TaskUserMessage.TemplateSaved -> templateSavedMessage
                         TaskUserMessage.BackupExportSuccess -> backupExportSuccess
                         TaskUserMessage.IcsExportSuccess -> icsExportSuccess
@@ -162,6 +211,8 @@ internal fun UserMessageEffect(
                             }
                         }
                         TaskUserMessage.RoutineApplyFailed -> routineApplyFailedMessage
+                        TaskUserMessage.StarterApplied -> starterAppliedMessage
+                        TaskUserMessage.StarterApplyFailed -> starterApplyFailedMessage
                         TaskUserMessage.LocationSaved -> locationSavedMessage
                         TaskUserMessage.LocationPermissionNeeded ->
                             locationPermissionNeededMessage
