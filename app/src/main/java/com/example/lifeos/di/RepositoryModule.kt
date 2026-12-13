@@ -4,6 +4,7 @@ import com.example.lifeos.data.attachment.ContentResolverAttachmentReader
 import com.example.lifeos.data.backup.BackupManager
 import com.example.lifeos.data.calendar.CalendarContractDeviceCalendarGateway
 import com.example.lifeos.data.contacts.ContactsContractGateway
+import com.example.lifeos.data.preferences.DefaultFocusSessionRepository
 import com.example.lifeos.data.preferences.DefaultTaskTemplateRepository
 import com.example.lifeos.data.preferences.DefaultUserPreferencesRepository
 import com.example.lifeos.domain.calendar.DeviceCalendarGateway
@@ -30,6 +31,7 @@ import com.example.lifeos.domain.repository.AttachmentRepository
 import com.example.lifeos.domain.repository.BackupRepository
 import com.example.lifeos.domain.repository.CategoryRepository
 import com.example.lifeos.domain.repository.ExpenseRepository
+import com.example.lifeos.domain.repository.FocusSessionRepository
 import com.example.lifeos.domain.repository.GoalRepository
 import com.example.lifeos.domain.repository.HabitRepository
 import com.example.lifeos.domain.repository.JournalRepository
@@ -40,7 +42,10 @@ import com.example.lifeos.domain.repository.SharedListRepository
 import com.example.lifeos.domain.repository.TaskRepository
 import com.example.lifeos.domain.repository.TaskTemplateRepository
 import com.example.lifeos.domain.repository.UserPreferencesRepository
+import com.example.lifeos.data.sync.DefaultSyncSettingsGateway
 import com.example.lifeos.data.sync.GatedSyncTransport
+import com.example.lifeos.domain.sync.SyncCheckpointStore
+import com.example.lifeos.domain.sync.SyncSettingsGateway
 import com.example.lifeos.domain.sync.SyncTransport
 import dagger.Binds
 import dagger.Module
@@ -51,6 +56,10 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class RepositoryModule {
+
+    @Binds
+    @Singleton
+    abstract fun bindFocusSessionRepository(impl: DefaultFocusSessionRepository): FocusSessionRepository
 
     @Binds
     @Singleton
@@ -159,6 +168,18 @@ abstract class RepositoryModule {
     abstract fun bindTaskTemplateRepository(
         impl: DefaultTaskTemplateRepository
     ): TaskTemplateRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindSyncCheckpointStore(
+        impl: DefaultUserPreferencesRepository,
+    ): SyncCheckpointStore
+
+    @Binds
+    @Singleton
+    abstract fun bindSyncSettingsGateway(
+        impl: DefaultSyncSettingsGateway,
+    ): SyncSettingsGateway
 
     @Binds
     @Singleton

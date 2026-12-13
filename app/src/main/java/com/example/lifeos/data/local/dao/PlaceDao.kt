@@ -6,6 +6,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.Transaction
 import com.example.lifeos.data.local.entity.PlaceEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -34,6 +35,22 @@ interface PlaceDao {
 
     @Update
     suspend fun updatePlace(place: PlaceEntity)
+
+    @Transaction
+    suspend fun updatePlaceCoordinates(placeKey: String, latitude: Double?, longitude: Double?) {
+        updateCoordinates(placeKey, latitude, longitude)
+        updateReminderCoordinates(placeKey, latitude, longitude)
+    }
+
+    @Query("UPDATE places SET latitude = :latitude, longitude = :longitude WHERE `key` = :placeKey")
+    suspend fun updateCoordinates(placeKey: String, latitude: Double?, longitude: Double?)
+
+    @Query("""
+        UPDATE tasks SET latitude = :latitude, longitude = :longitude
+        WHERE placeKey = :placeKey AND kind = 'REMINDER' AND contextTrigger IN ('ARRIVE', 'EXIT')
+          AND isArchived = 0 AND isSkipped = 0 AND isCompleted = 0
+    """)
+    suspend fun updateReminderCoordinates(placeKey: String, latitude: Double?, longitude: Double?)
 
     @Query("UPDATE places SET isArchived = :archived WHERE id = :id")
     suspend fun updateArchived(id: Long, archived: Boolean)

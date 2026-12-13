@@ -59,6 +59,11 @@ class UpsertPlaceUseCaseTest {
             return id
         }
 
+        override suspend fun updatePlaceCoordinates(placeKey: String, latitude: Double?, longitude: Double?) {
+            val place = getPlaceByKey(placeKey) ?: return
+            updatePlace(place.copy(latitude = latitude, longitude = longitude))
+        }
+
         override suspend fun updatePlace(place: Place) {
             val index = places.indexOfFirst { it.id == place.id }
             if (index >= 0) places[index] = place

@@ -2,24 +2,17 @@ package com.example.lifeos.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.lifeos.data.sync.G1AutoSyncScheduler
-import com.example.lifeos.data.sync.SyncSecretsStore
-import com.example.lifeos.data.sync.UserOwnedStorageSyncTransport
 import com.example.lifeos.domain.BackupFreshness
-import com.example.lifeos.domain.backup.BackupEnvelope
-import com.example.lifeos.domain.backup.BackupFormats
 import com.example.lifeos.domain.backup.BackupWrongPassphraseException
 import com.example.lifeos.domain.model.AutoSyncInterval
 import com.example.lifeos.domain.model.CalendarConflictPolicy
 import com.example.lifeos.domain.model.SavedPlaceKeys
 import com.example.lifeos.domain.model.SyncCarrier
-import com.example.lifeos.domain.repository.BackupRepository
 import com.example.lifeos.domain.repository.UserPreferencesRepository
-import com.example.lifeos.domain.sync.SyncPullResult
+import com.example.lifeos.domain.sync.EncryptedSnapshotSync
+import com.example.lifeos.domain.sync.PreparedSyncPull
 import com.example.lifeos.domain.sync.SyncResult
-import com.example.lifeos.domain.sync.SyncSnapshot
-import com.example.lifeos.domain.sync.SyncTransport
-import com.example.lifeos.domain.usecase.BuildSyncConflictPreviewUseCase
+import com.example.lifeos.domain.sync.SyncSettingsGateway
 import com.example.lifeos.domain.usecase.CalendarSyncResult
 import com.example.lifeos.domain.usecase.SyncDeviceCalendarUseCase
 import com.example.lifeos.notification.DailyDigestScheduler
@@ -32,6 +25,8 @@ import com.example.lifeos.ui.location.PlaceCoordinateSaver
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalTime
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,14 +37,10 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val userPreferencesRepository: UserPreferencesRepository,
-    private val backupRepository: BackupRepository,
-    private val syncTransport: SyncTransport,
-    private val userOwnedStorageSyncTransport: UserOwnedStorageSyncTransport,
-    private val syncSecretsStore: SyncSecretsStore,
-    private val autoSyncScheduler: G1AutoSyncScheduler,
+    private val snapshotSync: EncryptedSnapshotSync,
+    private val syncSettings: SyncSettingsGateway,
     private val dailyDigestScheduler: DailyDigestScheduler,
     private val syncDeviceCalendarUseCase: SyncDeviceCalendarUseCase,
-    private val buildSyncConflictPreviewUseCase: BuildSyncConflictPreviewUseCase,
     private val contextReminderSync: ContextReminderSync,
     private val placeCoordinateSaver: PlaceCoordinateSaver,
     private val sessionRefresh: SessionRefresh,
@@ -59,11 +50,12 @@ class SettingsViewModel @Inject constructor(
     val userMessage: StateFlow<TaskUserMessage?> = userMessageCenter.message
 
     private val _uiState = MutableStateFlow(
-        SettingsUiState(hasWebDavPassword = syncSecretsStore.hasWebDavPassword()),
+        SettingsUiState(hasWebDavPassword = syncSettings.hasWebDavPassword()),
     )
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
-    private var pendingPullPlainJson: String? = null
+    private var pendingPull: PreparedSyncPull.Ready? = null
+    private var pullJob: Job? = null
 
     fun onMessageShown() {
         userMessageCenter.consume()
@@ -129,6 +121,8 @@ class SettingsViewModel @Inject constructor(
                 setHealthConnectEnabled(action.enabled)
             is SettingsUserAction.SetOnboardingCompleted ->
                 launch { userPreferencesRepository.setOnboardingCompleted(action.completed) }
+            is SettingsUserAction.SetMoreFavorites ->
+                launch { userPreferencesRepository.setMoreFavorites(action.tools) }
             is SettingsUserAction.SetSimpleMode ->
                 launch { userPreferencesRepository.setSimpleMode(action.enabled) }
             is SettingsUserAction.SetTodayUrgentOnly ->
@@ -153,31 +147,31 @@ class SettingsViewModel @Inject constructor(
     private fun setSyncOptInEnabled(enabled: Boolean) {
         launch {
             userPreferencesRepository.setSyncOptInEnabled(enabled)
-            rescheduleAutoSync()
+            syncSettings.rescheduleAutoSync()
         }
     }
 
     private fun setSyncCarrier(carrier: SyncCarrier) {
         launch {
             userPreferencesRepository.setSyncCarrier(carrier)
-            rescheduleAutoSync()
+            syncSettings.rescheduleAutoSync()
         }
     }
 
     private fun setSyncFolderUri(uri: String?) {
         launch {
             if (uri != null) {
-                runCatching { userOwnedStorageSyncTransport.takePersistablePermission(uri) }
+                runCatching { syncSettings.takeFolderPermission(uri) }
             }
             userPreferencesRepository.setSyncFolderUri(uri)
-            rescheduleAutoSync()
+            syncSettings.rescheduleAutoSync()
         }
     }
 
     private fun setWebDavUrl(url: String?) {
         launch {
             userPreferencesRepository.setWebDavUrl(url?.trim()?.takeIf { it.isNotEmpty() })
-            rescheduleAutoSync()
+            syncSettings.rescheduleAutoSync()
         }
     }
 
@@ -186,7 +180,7 @@ class SettingsViewModel @Inject constructor(
             userPreferencesRepository.setWebDavUsername(
                 username?.trim()?.takeIf { it.isNotEmpty() },
             )
-            rescheduleAutoSync()
+            syncSettings.rescheduleAutoSync()
         }
     }
 
@@ -194,21 +188,21 @@ class SettingsViewModel @Inject constructor(
         launch {
             val secret = password.toCharArray()
             try {
-                syncSecretsStore.saveWebDavPassword(secret)
+                syncSettings.saveWebDavPassword(secret)
             } finally {
                 secret.fill('\u0000')
             }
             _uiState.update { it.copy(hasWebDavPassword = true) }
-            rescheduleAutoSync()
+            syncSettings.rescheduleAutoSync()
             showUserMessage(TaskUserMessage.WebDavPasswordSaved)
         }
     }
 
     private fun clearWebDavPassword() {
         launch {
-            syncSecretsStore.clearWebDavPassword()
+            syncSettings.clearWebDavPassword()
             _uiState.update { it.copy(hasWebDavPassword = false) }
-            rescheduleAutoSync()
+            syncSettings.rescheduleAutoSync()
             showUserMessage(TaskUserMessage.WebDavPasswordCleared)
         }
     }
@@ -216,7 +210,7 @@ class SettingsViewModel @Inject constructor(
     private fun setAutoSyncInterval(interval: AutoSyncInterval) {
         launch {
             userPreferencesRepository.setAutoSyncInterval(interval)
-            rescheduleAutoSync()
+            syncSettings.rescheduleAutoSync()
         }
     }
 
@@ -224,129 +218,94 @@ class SettingsViewModel @Inject constructor(
         launch {
             val secret = passphrase.toCharArray()
             try {
-                syncSecretsStore.savePassphrase(secret)
+                syncSettings.saveAutoSyncPassphrase(secret)
             } finally {
                 secret.fill('\u0000')
             }
-            rescheduleAutoSync()
+            syncSettings.rescheduleAutoSync()
             showUserMessage(TaskUserMessage.AutoSyncPassphraseSaved)
         }
     }
 
     private fun clearAutoSyncPassphrase() {
         launch {
-            syncSecretsStore.clearPassphrase()
-            rescheduleAutoSync()
+            syncSettings.clearAutoSyncPassphrase()
+            syncSettings.rescheduleAutoSync()
             showUserMessage(TaskUserMessage.AutoSyncPassphraseCleared)
         }
     }
 
-    private suspend fun rescheduleAutoSync() {
-        val prefs = userPreferencesRepository.preferencesFlow.first()
-        autoSyncScheduler.sync(prefs, syncSecretsStore.hasPassphrase())
-    }
-
     private fun syncPushEncrypted(passphrase: String) {
         launch {
-            runCatching {
-                val plain = backupRepository.createSnapshotJson()
-                val secret = passphrase.toCharArray()
-                val encrypted = try {
-                    BackupEnvelope.encryptDocument(plain, secret)
-                } finally {
-                    secret.fill('\u0000')
+            val secret = passphrase.toCharArray()
+            try {
+                val message = when (snapshotSync.uploadManually(secret)) {
+                    SyncResult.Success -> TaskUserMessage.SyncPushSuccess
+                    SyncResult.Skipped -> TaskUserMessage.SyncSkipped
+                    is SyncResult.Failed -> TaskUserMessage.SyncFailed
                 }
-                val result = syncTransport.push(
-                    SyncSnapshot(
-                        payloadUtf8 = encrypted,
-                        contentVersion = BackupFormats.VERSION,
-                        createdAtEpochMs = System.currentTimeMillis(),
-                    ),
-                )
-                when (result) {
-                    SyncResult.Success -> {
-                        userPreferencesRepository.setLastG1SyncAtEpochMillis(
-                            System.currentTimeMillis(),
-                        )
-                        showUserMessage(TaskUserMessage.SyncPushSuccess)
-                    }
-                    SyncResult.Skipped -> showUserMessage(TaskUserMessage.SyncSkipped)
-                    is SyncResult.Failed -> showUserMessage(TaskUserMessage.SyncFailed)
-                }
-            }.onFailure {
-                showUserMessage(TaskUserMessage.SyncFailed)
+                showUserMessage(message)
+            } catch (error: Exception) {
+                showSyncError(error)
+            } finally {
+                secret.fill('\u0000')
             }
         }
     }
 
     private fun syncPullEncrypted(passphrase: String) {
-        launch {
-            runCatching {
-                when (val pull = syncTransport.pull()) {
-                    SyncPullResult.Skipped -> {
-                        showUserMessage(TaskUserMessage.SyncSkipped)
-                        return@runCatching
-                    }
-                    SyncPullResult.Empty -> {
-                        showUserMessage(TaskUserMessage.SyncEmpty)
-                        return@runCatching
-                    }
-                    is SyncPullResult.Failed -> {
-                        showUserMessage(TaskUserMessage.SyncFailed)
-                        return@runCatching
-                    }
-                    is SyncPullResult.Available -> {
-                        val secret = passphrase.toCharArray()
-                        val plain = try {
-                            BackupEnvelope.decryptDocument(pull.snapshot.payloadUtf8, secret)
-                        } finally {
-                            secret.fill('\u0000')
-                        }
-                        val preview = buildSyncConflictPreviewUseCase(
-                            remote = pull.snapshot,
-                            plainJson = plain,
-                        )
-                        pendingPullPlainJson = plain
-                        _uiState.update { it.copy(syncConflictPreview = preview) }
+        cancelSyncPullPreview()
+        pullJob = viewModelScope.launch {
+            val secret = passphrase.toCharArray()
+            try {
+                when (val result = snapshotSync.preparePull(secret)) {
+                    PreparedSyncPull.Skipped -> showUserMessage(TaskUserMessage.SyncSkipped)
+                    PreparedSyncPull.Empty -> showUserMessage(TaskUserMessage.SyncEmpty)
+                    PreparedSyncPull.Failed -> showUserMessage(TaskUserMessage.SyncFailed)
+                    is PreparedSyncPull.Ready -> {
+                        pendingPull = result
+                        _uiState.update { it.copy(syncConflictPreview = result.preview) }
                     }
                 }
-            }.onFailure { error ->
-                when (error) {
-                    is BackupWrongPassphraseException ->
-                        showUserMessage(TaskUserMessage.BackupWrongPassphrase)
-                    else -> showUserMessage(TaskUserMessage.SyncFailed)
-                }
+            } catch (error: Exception) {
+                showSyncError(error)
+            } finally {
+                secret.fill('\u0000')
             }
         }
     }
 
     private fun confirmSyncPull() {
+        val prepared = pendingPull ?: return
+        cancelSyncPullPreview()
         launch {
-            val plain = pendingPullPlainJson
-            if (plain == null) {
-                cancelSyncPullPreview()
-                return@launch
-            }
-            runCatching {
-                val count = backupRepository.restoreSnapshotJson(plain)
-                userPreferencesRepository.setLastG1SyncAtEpochMillis(System.currentTimeMillis())
-                sessionRefresh.request(SessionRefreshKind.TASKS)
-                showUserMessage(TaskUserMessage.BackupImportSuccess(count))
-            }.onFailure { error ->
-                when (error) {
-                    is BackupWrongPassphraseException ->
-                        showUserMessage(TaskUserMessage.BackupWrongPassphrase)
-                    else -> showUserMessage(TaskUserMessage.SyncFailed)
+            try {
+                val count = snapshotSync.confirmPull(prepared)
+                if (count == null) {
+                    showUserMessage(TaskUserMessage.SyncSkipped)
+                } else {
+                    sessionRefresh.request(SessionRefreshKind.TASKS)
+                    showUserMessage(TaskUserMessage.BackupImportSuccess(count))
                 }
+            } catch (error: Exception) {
+                showSyncError(error)
             }
-            pendingPullPlainJson = null
-            _uiState.update { it.copy(syncConflictPreview = null) }
         }
     }
 
     private fun cancelSyncPullPreview() {
-        pendingPullPlainJson = null
+        pullJob?.cancel()
+        pullJob = null
+        pendingPull = null
         _uiState.update { it.copy(syncConflictPreview = null) }
+    }
+
+    private fun showSyncError(error: Exception) {
+        if (error is CancellationException) throw error
+        showUserMessage(
+            if (error is BackupWrongPassphraseException) TaskUserMessage.BackupWrongPassphrase
+            else TaskUserMessage.SyncFailed,
+        )
     }
 
     private fun setDailyDigestEnabled(enabled: Boolean) {

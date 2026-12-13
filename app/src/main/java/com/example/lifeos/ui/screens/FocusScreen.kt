@@ -27,7 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.lifeos.R
 import com.example.lifeos.domain.FocusSessionRules
+import com.example.lifeos.domain.model.FocusSession
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.model.UserPreferences
 import kotlinx.coroutines.delay
@@ -46,17 +47,23 @@ import java.time.LocalTime
 fun FocusScreen(
     task: Task?,
     preferences: UserPreferences,
+    session: FocusSession?,
+    ready: Boolean,
+    onStart: (Long, Int) -> Unit,
+    onPause: (Long) -> Unit,
+    onResume: (Long) -> Unit,
+    onStop: (Long) -> Unit,
     onBack: () -> Unit,
     onComplete: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val canFocus = FocusSessionRules.canFocus(task)
-    var selectedMinutes by remember(task?.id) {
+    var selectedMinutes by rememberSaveable(task?.id) {
         mutableIntStateOf(FocusSessionRules.resolveDurationMinutes(null, task))
     }
-    var endsAtMillis by remember(task?.id) { mutableLongStateOf(0L) }
-    var running by remember(task?.id) { mutableStateOf(value = false) }
-    var remainingSeconds by remember { mutableIntStateOf(0) }
+    var nowMillis by remember(session) { mutableLongStateOf(System.currentTimeMillis()) }
+    val remainingMillis = session?.remainingMillis(nowMillis) ?: 0L
+    val remainingSeconds = ((remainingMillis + 999L) / 1_000L).toInt()
 
     val quietNote = remember(preferences.quietHoursEnabled, preferences.quietHoursStart, preferences.quietHoursEnd) {
         FocusSessionRules.quietHoursNote(
@@ -67,16 +74,12 @@ fun FocusScreen(
         )
     }
 
-    LaunchedEffect(running, endsAtMillis) {
-        if (!running || endsAtMillis <= 0L) return@LaunchedEffect
-        while (true) {
-            val left = ((endsAtMillis - System.currentTimeMillis()) / 1000L).toInt()
-            remainingSeconds = left.coerceAtLeast(0)
-            if (left <= 0) {
-                running = false
-                break
-            }
+    LaunchedEffect(session) {
+        val runningSession = session?.takeIf { it.endsAtMillis != null }
+            ?: return@LaunchedEffect
+        while (runningSession.remainingMillis(nowMillis) > 0) {
             delay(250)
+            nowMillis = System.currentTimeMillis()
         }
     }
 
@@ -131,7 +134,7 @@ fun FocusScreen(
                 )
             }
 
-            if (!running) {
+            if (session == null) {
                 Text(
                     text = stringResource(R.string.estimated_minutes_label),
                     style = MaterialTheme.typography.labelLarge,
@@ -150,16 +153,8 @@ fun FocusScreen(
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(
-                    onClick = {
-                        val duration = FocusSessionRules.resolveDurationMinutes(
-                            selectedMinutes,
-                            task,
-                        )
-                        selectedMinutes = duration
-                        endsAtMillis = System.currentTimeMillis() + duration * 60_000L
-                        remainingSeconds = duration * 60
-                        running = true
-                    },
+                    onClick = { onStart(task.id, selectedMinutes) },
+                    enabled = ready,
                 ) {
                     Text(stringResource(R.string.focus_start))
                 }
@@ -172,20 +167,18 @@ fun FocusScreen(
                     fontWeight = FontWeight.Bold,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextButton(
-                        onClick = {
-                            running = false
-                            endsAtMillis = 0L
-                        },
-                    ) {
+                    if (remainingMillis > 0) {
+                        val paused = session.endsAtMillis == null
+                        TextButton(onClick = { if (paused) onResume(task.id) else onPause(task.id) }) {
+                            Text(stringResource(if (paused) R.string.focus_resume else R.string.focus_pause))
+                        }
+                    }
+                    TextButton(onClick = { onStop(task.id) }) {
                         Text(stringResource(R.string.focus_stop))
                     }
-                    Button(
-                        onClick = {
-                            running = false
-                            onComplete(task.id)
-                        },
-                    ) {
+                }
+                Row {
+                    Button(onClick = { onComplete(task.id) }) {
                         Text(stringResource(R.string.notification_complete))
                     }
                 }

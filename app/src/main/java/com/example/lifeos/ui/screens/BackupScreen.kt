@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
@@ -37,6 +40,9 @@ import androidx.core.net.toUri
 import com.example.lifeos.R
 import com.example.lifeos.domain.backup.BackupFormats
 import com.example.lifeos.ui.components.BackupStatusLabels
+import com.example.lifeos.ui.backup.BackupImportUiState
+import java.text.DateFormat
+import java.util.Date
 
 @Composable
 fun BackupScreen(
@@ -47,9 +53,12 @@ fun BackupScreen(
     onImport: (android.net.Uri, String?) -> Unit,
     modifier: Modifier = Modifier,
     onImportIcs: (android.net.Uri) -> Unit = {},
-    pendingEncryptedImportUri: String? = null,
+    importState: BackupImportUiState = BackupImportUiState(),
     lastBackupAtEpochMillis: Long? = null,
-    onCancelEncryptedImport: () -> Unit = {},
+    lastSyncAtEpochMillis: Long? = null,
+    onConfirmRestore: () -> Unit = {},
+    onCancelRestore: () -> Unit = {},
+    syncContent: @Composable () -> Unit = {},
 ) {
     val resources = LocalResources.current
     val backupStatus = BackupStatusLabels.backupScreenStatus(
@@ -63,7 +72,7 @@ fun BackupScreen(
     var pendingEncryptedExportPassphrase by remember { mutableStateOf<String?>(null) }
 
     val importPassphraseState = rememberTextFieldState()
-    var showImportPassphraseDialog by remember { mutableStateOf(value = false) }
+    val pendingEncryptedImportUri = importState.encryptedUri
 
     val passphraseTooShort = stringResource(
         R.string.backup_passphrase_too_short,
@@ -72,7 +81,6 @@ fun BackupScreen(
     val passphraseMismatch = stringResource(R.string.backup_passphrase_mismatch)
 
     LaunchedEffect(pendingEncryptedImportUri) {
-        showImportPassphraseDialog = pendingEncryptedImportUri != null
         if (pendingEncryptedImportUri == null) {
             importPassphraseState.clearText()
         }
@@ -186,11 +194,11 @@ fun BackupScreen(
         )
     }
 
-    if (showImportPassphraseDialog && (pendingEncryptedImportUri != null)) {
+    if (pendingEncryptedImportUri != null) {
         AlertDialog(
             onDismissRequest = {
                 importPassphraseState.clearText()
-                onCancelEncryptedImport()
+                onCancelRestore()
             },
             title = { Text(stringResource(R.string.backup_import_passphrase_title)) },
             text = {
@@ -203,6 +211,13 @@ fun BackupScreen(
                         state = importPassphraseState,
                         label = { Text(stringResource(R.string.backup_passphrase_label)) },
                         modifier = Modifier.fillMaxWidth(),
+                        enabled = !importState.busy,
+                        isError = importState.wrongPassphrase,
+                        supportingText = if (importState.wrongPassphrase) {
+                            { Text(stringResource(R.string.backup_wrong_passphrase)) }
+                        } else {
+                            null
+                        },
                     )
                 }
             },
@@ -214,7 +229,8 @@ fun BackupScreen(
                         importPassphraseState.clearText()
                         onImport(uri, secret)
                     },
-                    enabled = importPassphraseState.text.length >= BackupFormats.MIN_PASSPHRASE_LENGTH,
+                    enabled = !importState.busy &&
+                        importPassphraseState.text.length >= BackupFormats.MIN_PASSPHRASE_LENGTH,
                 ) {
                     Text(stringResource(R.string.backup_import))
                 }
@@ -223,9 +239,44 @@ fun BackupScreen(
                 TextButton(
                     onClick = {
                         importPassphraseState.clearText()
-                        onCancelEncryptedImport()
+                        onCancelRestore()
                     },
                 ) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    importState.preview?.let { preview ->
+        val date = preview.exportedAtEpochMillis?.let { DateFormat.getDateTimeInstance().format(Date(it)) }
+        AlertDialog(
+            onDismissRequest = onCancelRestore,
+            title = { Text(stringResource(R.string.backup_restore_preview_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        if (date == null) stringResource(R.string.backup_restore_preview_no_date)
+                        else stringResource(R.string.backup_restore_preview_date, date),
+                    )
+                    Text(
+                        stringResource(
+                            R.string.backup_restore_preview_counts,
+                            preview.taskCount,
+                            preview.otherRecordCount,
+                            preview.attachmentCount,
+                        ),
+                    )
+                    Text(stringResource(R.string.backup_restore_preview_replacement))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = onConfirmRestore) {
+                    Text(stringResource(R.string.backup_restore_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onCancelRestore) {
                     Text(stringResource(R.string.cancel))
                 }
             },
@@ -237,7 +288,7 @@ fun BackupScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.backup_title)) },
+                title = { Text(stringResource(R.string.data_management_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -256,6 +307,8 @@ fun BackupScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -289,6 +342,15 @@ fun BackupScreen(
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
+                text = stringResource(
+                    R.string.data_last_sync,
+                    lastSyncAtEpochMillis?.takeIf { it > 0L }
+                        ?.let { DateFormat.getDateTimeInstance().format(Date(it)) }
+                        ?: stringResource(R.string.data_last_sync_missing),
+                ),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            Text(
                 text = stringResource(R.string.backup_update_warning),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -315,6 +377,7 @@ fun BackupScreen(
                 Text(stringResource(R.string.backup_export_ics))
             }
             OutlinedButton(
+                enabled = !importState.busy,
                 onClick = {
                     importIcsLauncher.launch(
                         arrayOf(BackupFormats.ICS_MIME_TYPE, "text/calendar", "text/*"),
@@ -326,6 +389,7 @@ fun BackupScreen(
                 Text(stringResource(R.string.backup_import_ics))
             }
             OutlinedButton(
+                enabled = !importState.busy,
                 onClick = {
                     importLauncher.launch(arrayOf(BackupFormats.MIME_TYPE, "text/*"))
                 },
@@ -334,6 +398,10 @@ fun BackupScreen(
             ) {
                 Text(stringResource(R.string.backup_import))
             }
+            if (importState.busy) {
+                Text(stringResource(R.string.backup_restore_busy))
+            }
+            syncContent()
         }
     }
 }

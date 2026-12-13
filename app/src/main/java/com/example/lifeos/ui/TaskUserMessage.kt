@@ -22,6 +22,7 @@ sealed interface TaskUserMessage {
     data class IcsImportSuccess(val count: Int) : TaskUserMessage
     data class BackupImportSuccess(val count: Int) : TaskUserMessage
     data object BackupFailed : TaskUserMessage
+    data object FocusSaveFailed : TaskUserMessage
     data object BackupWrongPassphrase : TaskUserMessage
     data object SyncPushSuccess : TaskUserMessage
     data object SyncPullSuccess : TaskUserMessage
@@ -40,8 +41,6 @@ sealed interface TaskUserMessage {
     data object NotePromoteFailed : TaskUserMessage
     data class RoutineApplied(val createdCount: Int) : TaskUserMessage
     data object RoutineApplyFailed : TaskUserMessage
-    data object StarterApplied : TaskUserMessage
-    data object StarterApplyFailed : TaskUserMessage
     data object LocationSaved : TaskUserMessage
     data object LocationPermissionNeeded : TaskUserMessage
     data object MaintenanceReminderCreated : TaskUserMessage

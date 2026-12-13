@@ -32,6 +32,7 @@ internal fun UserMessageEffect(
     val backupExportSuccess = stringResource(R.string.backup_export_success)
     val icsExportSuccess = stringResource(R.string.backup_export_ics_success)
     val backupFailed = stringResource(R.string.backup_failed)
+    val focusSaveFailed = stringResource(R.string.focus_save_failed)
     val backupWrongPassphrase = stringResource(R.string.backup_wrong_passphrase)
     val syncPushSuccess = stringResource(R.string.sync_push_success)
     val syncPullSuccess = stringResource(R.string.sync_pull_success)
@@ -53,8 +54,6 @@ internal fun UserMessageEffect(
     val notePromoteFailedMessage = stringResource(R.string.note_promote_failed)
     val routineAppliedNoneMessage = stringResource(R.string.routine_applied_none)
     val routineApplyFailedMessage = stringResource(R.string.routine_apply_failed)
-    val starterAppliedMessage = stringResource(R.string.starter_applied)
-    val starterApplyFailedMessage = stringResource(R.string.starter_apply_failed)
     val locationSavedMessage = stringResource(R.string.settings_location_saved)
     val locationPermissionNeededMessage =
         stringResource(R.string.settings_location_permission_needed)
@@ -183,6 +182,7 @@ internal fun UserMessageEffect(
                             message.count,
                         )
                         TaskUserMessage.BackupFailed -> backupFailed
+                        TaskUserMessage.FocusSaveFailed -> focusSaveFailed
                         TaskUserMessage.BackupWrongPassphrase -> backupWrongPassphrase
                         TaskUserMessage.SyncPushSuccess -> syncPushSuccess
                         TaskUserMessage.SyncPullSuccess -> syncPullSuccess
@@ -211,8 +211,6 @@ internal fun UserMessageEffect(
                             }
                         }
                         TaskUserMessage.RoutineApplyFailed -> routineApplyFailedMessage
-                        TaskUserMessage.StarterApplied -> starterAppliedMessage
-                        TaskUserMessage.StarterApplyFailed -> starterApplyFailedMessage
                         TaskUserMessage.LocationSaved -> locationSavedMessage
                         TaskUserMessage.LocationPermissionNeeded ->
                             locationPermissionNeededMessage

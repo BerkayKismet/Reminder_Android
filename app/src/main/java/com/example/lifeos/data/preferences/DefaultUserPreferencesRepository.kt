@@ -12,12 +12,15 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.lifeos.domain.model.AutoSyncInterval
 import com.example.lifeos.domain.model.CalendarConflictPolicy
+import com.example.lifeos.domain.model.MoreTool
 import com.example.lifeos.domain.model.SyncCarrier
 import com.example.lifeos.domain.model.ThemeMode
 import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.domain.repository.UserPreferencesRepository
+import com.example.lifeos.domain.sync.SyncCheckpointStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.LocalTime
 import javax.inject.Inject
@@ -28,7 +31,7 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 @Singleton
 class DefaultUserPreferencesRepository @Inject constructor(
     @ApplicationContext private val context: Context,
-) : UserPreferencesRepository {
+) : UserPreferencesRepository, SyncCheckpointStore {
     override val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
         UserPreferences(
             themeMode = ThemeMode.entries.find {
@@ -83,6 +86,7 @@ class DefaultUserPreferencesRepository @Inject constructor(
             healthConnectEnabled = prefs[Keys.HEALTH_CONNECT_ENABLED] ?: false,
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
             simpleMode = prefs[Keys.SIMPLE_MODE] ?: true,
+            moreFavorites = MoreTool.decodeFavorites(prefs[Keys.MORE_FAVORITES]),
             todayUrgentOnly = prefs[Keys.TODAY_URGENT_ONLY] ?: true,
             lastBackupAtEpochMillis = prefs[Keys.LAST_BACKUP_AT]?.takeIf { it > 0L },
             backupReminderMutedUntilEpochMillis =
@@ -219,6 +223,16 @@ class DefaultUserPreferencesRepository @Inject constructor(
         }
     }
 
+    override suspend fun readSyncCheckpoint(): String? =
+        context.dataStore.data.first()[Keys.SYNC_CHECKPOINT]
+
+    override suspend fun recordSyncCheckpoint(fingerprint: String, epochMillis: Long) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.SYNC_CHECKPOINT] = fingerprint
+            prefs[Keys.LAST_G1_SYNC_AT] = epochMillis
+        }
+    }
+
     override suspend fun setHomeLocation(latitude: Double, longitude: Double) {
         context.dataStore.edit { prefs ->
             prefs[Keys.HOME_LATITUDE] = latitude
@@ -281,6 +295,13 @@ class DefaultUserPreferencesRepository @Inject constructor(
 
     override suspend fun setOnboardingCompleted(completed: Boolean) {
         context.dataStore.edit { it[Keys.ONBOARDING_COMPLETED] = completed }
+    }
+
+    override suspend fun setMoreFavorites(tools: List<MoreTool>) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.MORE_FAVORITES] = tools.distinct().take(MoreTool.MAX_FAVORITES)
+                .joinToString(",") { it.name }
+        }
     }
 
     override suspend fun setSimpleMode(enabled: Boolean) {
@@ -370,12 +391,14 @@ class DefaultUserPreferencesRepository @Inject constructor(
         val WEBDAV_USERNAME = stringPreferencesKey("webdav_username")
         val AUTO_SYNC_INTERVAL = stringPreferencesKey("auto_sync_interval")
         val LAST_G1_SYNC_AT = longPreferencesKey("last_g1_sync_at")
+        val SYNC_CHECKPOINT = stringPreferencesKey("sync_checkpoint")
         val CALENDAR_SYNC_ENABLED = booleanPreferencesKey("calendar_sync_enabled")
         val CALENDAR_CONFLICT_POLICY = stringPreferencesKey("calendar_conflict_policy")
         val CALENDAR_ID = longPreferencesKey("calendar_id")
         val CALENDAR_LAST_SYNC_AT = longPreferencesKey("calendar_last_sync_at")
         val HEALTH_CONNECT_ENABLED = booleanPreferencesKey("health_connect_enabled")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        val MORE_FAVORITES = stringPreferencesKey("more_favorites")
         val SIMPLE_MODE = booleanPreferencesKey("simple_mode")
         val TODAY_URGENT_ONLY = booleanPreferencesKey("today_urgent_only")
         val LAST_BACKUP_AT = longPreferencesKey("last_backup_at")

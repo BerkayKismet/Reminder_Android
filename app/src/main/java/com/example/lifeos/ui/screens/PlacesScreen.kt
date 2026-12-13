@@ -10,10 +10,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.lifeos.domain.model.Task
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -46,14 +51,56 @@ fun PlacesScreen(
     onArchivePlace: (Long) -> Unit,
     onCaptureCoordinates: (String) -> Unit,
     modifier: Modifier = Modifier,
+    selectedPlaceKey: String? = null,
+    activeTasks: List<Task> = emptyList(),
+    onClearCoordinates: (String) -> Unit = {},
 ) {
     var editing by remember { mutableStateOf<Place?>(null) }
     var isAdding by remember { mutableStateOf(value = false) }
 
+    val visiblePlaces = places.filter { selectedPlaceKey == null || it.key == selectedPlaceKey }
+    var pendingPlaceKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var clearLocation by rememberSaveable { mutableStateOf(false) }
+    val pendingPlace = visiblePlaces.firstOrNull { it.key == pendingPlaceKey }
+    if (pendingPlace != null) {
+        val affected = activeTasks.filter {
+            it.placeKey == pendingPlace.key && it.hasLocationContextTrigger &&
+                !it.isCompleted && !it.isArchived && !it.isSkipped
+        }
+        AlertDialog(
+            onDismissRequest = { pendingPlaceKey = null },
+            title = {
+                Text(stringResource(
+                    if (clearLocation) R.string.place_clear_location
+                    else R.string.place_change_location,
+                ))
+            },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(pendingPlace.label)
+                    Text(stringResource(R.string.place_affected_reminders, affected.size))
+                    affected.forEach { Text(it.title) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (clearLocation) onClearCoordinates(pendingPlace.key)
+                    else onCaptureCoordinates(pendingPlace.key)
+                    pendingPlaceKey = null
+                }) { Text(stringResource(R.string.ok)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingPlaceKey = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
     CatalogListScaffold(
         title = stringResource(R.string.places_title),
         onBack = onBack,
-        isEmpty = places.isEmpty(),
+        isEmpty = visiblePlaces.isEmpty(),
         emptyContent = {
             EmptyState(
                 title = stringResource(R.string.places_empty),
@@ -62,15 +109,24 @@ fun PlacesScreen(
             )
         },
         modifier = modifier,
-        onAdd = { isAdding = true },
+        onAdd = if (selectedPlaceKey == null) ({ isAdding = true }) else null,
         addContentDescription = stringResource(R.string.add_place_cd),
     ) {
-        items(places, key = Place::id) { place ->
+        items(visiblePlaces, key = Place::id) { place ->
             PlaceCard(
                 place = place,
                 onEdit = { editing = place },
                 onArchive = { onArchivePlace(place.id) },
-            ) { onCaptureCoordinates(place.key) }
+                onClearCoordinates = if (place.kind != PlaceKind.CUSTOM && place.hasCoordinates) {
+                    {
+                        clearLocation = true
+                        pendingPlaceKey = place.key
+                    }
+                } else null,
+            ) {
+                clearLocation = false
+                pendingPlaceKey = place.key
+            }
         }
     }
 
@@ -94,6 +150,7 @@ private fun PlaceCard(
     place: Place,
     onEdit: () -> Unit,
     onArchive: () -> Unit,
+    onClearCoordinates: (() -> Unit)?,
     onCapture: () -> Unit,
 ) {
     Card(
@@ -136,6 +193,14 @@ private fun PlaceCard(
                             imageVector = Icons.Default.Edit,
                             contentDescription = stringResource(R.string.edit_place_cd),
                         )
+                    }
+                    if (onClearCoordinates != null) {
+                        IconButton(onClick = onClearCoordinates) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = stringResource(R.string.place_clear_location),
+                            )
+                        }
                     }
                     if (place.kind == PlaceKind.CUSTOM) {
                         IconButton(onClick = onArchive) {

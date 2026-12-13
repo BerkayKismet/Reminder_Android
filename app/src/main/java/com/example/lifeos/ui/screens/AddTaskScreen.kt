@@ -56,6 +56,9 @@ import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.model.TaskTemplate
 import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.ui.AddTaskForm
+import com.example.lifeos.ui.QuickAddDraft
+import com.example.lifeos.domain.QuickAddTaskCalculator
+import java.time.LocalDateTime
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -77,6 +80,7 @@ fun AddTaskScreen(
     onSaveTemplate: (String, AddTaskForm) -> Unit = { _, _ -> },
     onManageCategories: () -> Unit = {},
     editingTask: Task? = null,
+    quickAddDraft: QuickAddDraft? = null,
     preferredKind: LifeItemKind = LifeItemKind.TASK,
     preferences: UserPreferences = UserPreferences(),
     initialDate: LocalDate = LocalDate.now(),
@@ -88,7 +92,7 @@ fun AddTaskScreen(
     onDeleteAttachment: (Long) -> Unit = {},
 ) {
     val isEditing = editingTask != null
-    val state = remember(editingTask?.id) {
+    val state = remember(editingTask?.id, quickAddDraft) {
         createAddTaskEditorState(
             editingTask = editingTask,
             preferredKind = preferredKind,
@@ -97,10 +101,30 @@ fun AddTaskScreen(
             defaultCategoryId = defaultCategoryId,
             categories = categories,
             initialDate = initialDate,
-        )
+        ).apply {
+            quickAddDraft?.let { draft ->
+                val planned = QuickAddTaskCalculator.plan(
+                    draft.text, draft.date, draft.notificationTime, preferences,
+                    categories, people, places, LocalDateTime.now(),
+                )
+                taskItem = planned?.title ?: draft.text
+                taskDate = planned?.date ?: draft.date
+                notificationTime = planned?.notificationTime ?: draft.notificationTime
+                    ?: defaultNotificationTime
+                planned?.let {
+                    itemKind = it.kind
+                    contextTrigger = it.contextTrigger
+                    it.placeKey?.let { key -> placeKey = key }
+                    selectedCategoryId = it.categoryId
+                    selectedPersonId = it.personId
+                    hasNotification = it.hasNotification
+                    remindBeforeOffsets = it.remindBeforeOffsets.toSet()
+                }
+            }
+        }
     }
     LaunchedEffect(editingTask?.id, preferredKind) {
-        state.itemKind = editingTask?.kind ?: preferredKind
+        if (quickAddDraft == null) state.itemKind = editingTask?.kind ?: preferredKind
     }
 
     val showTimePicker = remember { mutableStateOf(value = false) }
@@ -302,7 +326,7 @@ private fun AddTaskEditorForm(
     val focusManager = LocalFocusManager.current
     val simpleMode = preferences.simpleMode
     var showAdvanced by rememberSaveable(editingTaskId, simpleMode) {
-        mutableStateOf(!simpleMode || isEditing)
+        mutableStateOf(!simpleMode)
     }
     Column(
         modifier = Modifier
@@ -344,7 +368,7 @@ private fun AddTaskEditorForm(
         if ((state.itemKind != LifeItemKind.NOTE) && (state.itemKind != LifeItemKind.REMINDER)) {
             AddTaskDateSection(state = state, onPickOtherDate = onPickOtherDate)
             AddTaskNotificationSection(state = state, onPickTime = onPickTime)
-            AddTaskRepeatSection(state = state)
+            if (showAdvanced) AddTaskRepeatSection(state = state)
         }
         TextButton(
             onClick = { showAdvanced = !showAdvanced },

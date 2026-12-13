@@ -25,17 +25,16 @@ import com.example.lifeos.domain.usecase.GetTodayHubUseCase
 import com.example.lifeos.domain.usecase.GetWeeklyInsightUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
-import java.time.YearMonth
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -59,7 +58,6 @@ class TaskViewModel @Inject constructor(
 ) : ViewModel() {
 
     private data class UiControls(
-        val selectedDate: LocalDate = LocalDate.now(),
         val selectedCategoryFilter: Set<Long> = emptySet(),
         val showStarredOnly: Boolean = false,
         val showArchivedOnly: Boolean = false,
@@ -68,17 +66,13 @@ class TaskViewModel @Inject constructor(
         val searchQuery: String = "",
         val selectedProjectFilter: Long? = null,
         val gtdStatusFilter: GtdStatus? = null,
-        val showCommandPalette: Boolean = false,
         val showLifeReview: Boolean = false,
         val lifeReview: LifeReview? = null,
         val pendingBlockedCompletion: Pair<Task, Task>? = null,
         val itemKindFilter: LifeItemKind? = null,
         val homeTab: HomeTab = HomeTab.TODAY,
-        val planPane: PlanPane = PlanPane.CALENDAR,
         val selectionMode: Boolean = false,
         val selectedTaskIds: Set<Long> = emptySet(),
-        val taskDates: Set<LocalDate> = emptySet(),
-        val eventDates: Set<LocalDate> = emptySet(),
         val stats: TaskStats = TaskStats(),
         val weeklyInsight: WeeklyInsight = WeeklyInsight(
             completedCount = 0,
@@ -92,51 +86,29 @@ class TaskViewModel @Inject constructor(
         val userMessage: TaskUserMessage? = null,
     )
 
+    private val plan = TaskPlanState(taskRepository, viewModelScope, LocalDate.now())
     private val controls = MutableStateFlow(UiControls())
     private val editor = MutableStateFlow(TaskEditorState())
-    val editorState: StateFlow<TaskEditorState> = editor.asStateFlow()
+    val editorState: StateFlow<TaskEditorState> = editor
+        .flatMapLatest { state ->
+            val taskId = state.editingTask?.id ?: return@flatMapLatest flowOf(state)
+            attachmentRepository.observeForTask(taskId)
+                .map { state.copy(attachmentsForEditingTask = it) }
+                .onStart { emit(state) }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, TaskEditorState())
     private val agendaAnchorDate = MutableStateFlow(LocalDate.now())
     private val healthHabitContext = MutableStateFlow(HealthHabitContext())
 
     private var lastNotificationsGranted: Boolean? = null
     private var lastExactAlarmsAllowed: Boolean? = null
 
-    private val tasksForSelectedDate = controls
-        .map { [selectedDate] -> selectedDate }
-        .distinctUntilChanged()
-        .flatMapLatest { date -> taskRepository.getTasksByDate(date) }
-
-    private val upcomingTasks = agendaAnchorDate
-        .flatMapLatest { from ->
-            taskRepository.getUpcomingTasks(
-                from = from,
-                to = from.plusDays(AGENDA_DAYS),
-            )
-        }
-
-    private val overdueTasks = agendaAnchorDate
-        .flatMapLatest { today -> taskRepository.getOverdueTasks(before = today) }
-
-    private data class TaskLists(
-        val forDate: List<Task>,
-        val upcoming: List<Task>,
-        val overdue: List<Task>,
-    )
-
-    private val taskLists = combine(
-        tasksForSelectedDate,
-        upcomingTasks,
-        overdueTasks,
-    ) { forDate, upcoming, overdue ->
-        TaskLists(forDate = forDate, upcoming = upcoming, overdue = overdue)
-    }
-
     private val todayHub = agendaAnchorDate.flatMapLatest { today ->
         getTodayHubUseCase.observe(today)
     }
 
     private data class TaskFeed(
-        val lists: TaskLists,
+        val lists: TaskPlanLists,
         val hub: TodayHub,
         val templates: List<TaskTemplate>,
         val activeTasks: List<Task>,
@@ -144,7 +116,7 @@ class TaskViewModel @Inject constructor(
     )
 
     private val taskFeed = combine(
-        taskLists,
+        plan.observeLists(agendaAnchorDate),
         todayHub,
         taskTemplateRepository.templatesFlow,
         taskRepository.observeActiveTasks(),
@@ -163,11 +135,11 @@ class TaskViewModel @Inject constructor(
         controls,
         taskFeed,
         healthHabitContext,
-    ) { ctrl, (lists, hub, templates, activeTasks, preferences), health ->
+        plan.state,
+    ) { ctrl, (lists, hub, templates, activeTasks, preferences), health, planState ->
         ctrl.toUiState(
-            tasksForSelectedDate = lists.forDate,
-            upcomingTasks = lists.upcoming,
-            overdueTasks = lists.overdue,
+            lists = lists,
+            plan = planState,
             todayHub = hub,
             activeTasks = activeTasks,
             preferences = preferences,
@@ -186,7 +158,7 @@ class TaskViewModel @Inject constructor(
                 when (kind) {
                     SessionRefreshKind.TASKS -> {
                         refreshAgendaAnchor()
-                        loadTaskDates(YearMonth.from(controls.value.selectedDate))
+                        plan.refreshDates()
                         refreshWidget()
                         refreshStats()
                         syncGeofences()
@@ -196,28 +168,27 @@ class TaskViewModel @Inject constructor(
                 }
             }
         }
-        loadTaskDates()
+        plan.refreshDates()
         refreshStats()
         refreshHealthHabitContext()
     }
 
     private fun UiControls.toUiState(
-        tasksForSelectedDate: List<Task>,
-        upcomingTasks: List<Task>,
-        overdueTasks: List<Task>,
+        lists: TaskPlanLists,
+        plan: TaskPlanUiState,
         todayHub: TodayHub,
         activeTasks: List<Task>,
         preferences: UserPreferences,
         templates: List<TaskTemplate>,
         healthHabitContext: HealthHabitContext,
     ): TaskUiState = TaskUiState(
-        selectedDate = selectedDate,
-        tasksForSelectedDate = tasksForSelectedDate,
-        upcomingTasks = upcomingTasks,
-        overdueTasks = overdueTasks,
+        selectedDate = lists.selectedDate,
+        tasksForSelectedDate = lists.tasksForDate,
+        upcomingTasks = lists.upcoming,
+        overdueTasks = lists.overdue,
         activeTasks = activeTasks,
-        taskDates = taskDates,
-        eventDates = eventDates,
+        taskDates = plan.taskDates,
+        eventDates = plan.eventDates,
         selectedCategoryFilter = selectedCategoryFilter,
         selectedProjectFilter = selectedProjectFilter,
         gtdStatusFilter = gtdStatusFilter,
@@ -226,13 +197,12 @@ class TaskViewModel @Inject constructor(
         sortOrder = sortOrder,
         hideCompleted = hideCompleted,
         searchQuery = searchQuery,
-        showCommandPalette = showCommandPalette,
         showLifeReview = showLifeReview,
         lifeReview = lifeReview,
         pendingBlockedCompletion = pendingBlockedCompletion,
         itemKindFilter = itemKindFilter,
         homeTab = homeTab,
-        planPane = planPane,
+        planPane = plan.pane,
         todayHub = todayHub,
         selectionMode = selectionMode,
         selectedTaskIds = selectedTaskIds,
@@ -258,17 +228,11 @@ class TaskViewModel @Inject constructor(
                 exactAlarmsAllowed = action.exactAlarmsAllowed,
             )
             is TaskUserAction.OpenTaskFromNotification -> openTaskFromNotification(action.taskId)
-            is TaskUserAction.MonthChanged -> loadTaskDates(action.yearMonth)
+            is TaskUserAction.MonthChanged -> plan.showMonth(action.yearMonth)
             is TaskUserAction.SelectDate -> selectDate(action.date)
             is TaskUserAction.SetHomeTab -> setHomeTab(action.tab)
-            is TaskUserAction.SetPlanPane -> setPlanPane(action.pane)
+            is TaskUserAction.SetPlanPane -> plan.selectPane(action.pane)
             is TaskUserAction.SearchQueryChanged -> onSearchQueryChanged(action.query)
-            TaskUserAction.OpenCommandPalette -> controls.update {
-                it.copy(showCommandPalette = true)
-            }
-            TaskUserAction.CloseCommandPalette -> controls.update {
-                it.copy(showCommandPalette = false)
-            }
             TaskUserAction.OpenLifeReview -> openLifeReview()
             TaskUserAction.CloseLifeReview -> controls.update {
                 it.copy(showLifeReview = false, lifeReview = null)
@@ -287,6 +251,7 @@ class TaskViewModel @Inject constructor(
             TaskUserAction.ToggleHideCompleted -> toggleHideCompleted()
             is TaskUserAction.SetItemKindFilter -> setItemKindFilter(action.kind)
             TaskUserAction.ShowTaskEditor -> showTaskEditor()
+            is TaskUserAction.ExpandQuickAdd -> showTaskEditor(action.draft)
             is TaskUserAction.ShowTaskEditorForKind -> showTaskEditorForKind(action.kind)
             is TaskUserAction.ShowEditTaskDialog -> showEditTaskDialog(action.task)
             TaskUserAction.HideTaskEditor -> hideTaskEditor()
@@ -295,12 +260,6 @@ class TaskViewModel @Inject constructor(
             }
             is TaskUserAction.PromoteNoteToTask -> launchWrite {
                 taskWrites.promoteNote(action.noteId, agendaAnchorDate.value)
-            }
-            is TaskUserAction.ApplyStarterSetup -> launchWrite {
-                taskWrites.applyStarterSetup(
-                    date = agendaAnchorDate.value,
-                    fallbackCategoryId = uiState.value.preferences.defaultCategoryId,
-                )
             }
             is TaskUserAction.ApplyRoutine -> launchWrite {
                 taskWrites.applyRoutine(
@@ -324,11 +283,11 @@ class TaskViewModel @Inject constructor(
                     title = action.title,
                     date = action.date,
                     notificationTime = action.notificationTime,
-                    selectedDate = controls.value.selectedDate,
+                    selectedDate = plan.selectedDate,
                 )
             }
             is TaskUserAction.ApplyAssistantTemplate -> launchWrite {
-                taskWrites.applyAssistantTemplate(action.templateId, controls.value.selectedDate)
+                taskWrites.applyAssistantTemplate(action.templateId, plan.selectedDate)
             }
             TaskUserAction.RequestTodayBrief -> requestTodayBrief()
             TaskUserAction.RequestOpenJournal -> requestOpenJournal()
@@ -460,7 +419,7 @@ class TaskViewModel @Inject constructor(
         }
     }
 
-    private suspend fun applyWriteOutcome(outcome: TaskWriteOutcome) {
+    private fun applyWriteOutcome(outcome: TaskWriteOutcome) {
         outcome.blockedCompletion?.let { pair ->
             controls.update { it.copy(pendingBlockedCompletion = pair) }
             return
@@ -471,17 +430,16 @@ class TaskViewModel @Inject constructor(
         if (outcome.exitSelection) exitSelectionMode()
         if (outcome.closeEditor) {
             editor.update {
-                it.copy(showTaskEditor = false, editingTask = null)
+                it.copy(showTaskEditor = false, editingTask = null, quickAddDraft = null)
             }
         }
         outcome.selectDate?.let(::selectDate)
         if (outcome.reloadDates) {
-            loadTaskDates(YearMonth.from(controls.value.selectedDate))
+            plan.refreshDates()
         }
         if (outcome.refreshStats) refreshStats()
         if (outcome.refreshWidget) refreshWidget()
         if (outcome.syncGeofences) syncGeofences()
-        if (outcome.refreshEditorAttachments) refreshAttachmentsForEditingTask()
         outcome.message?.let(::showUserMessage)
     }
 
@@ -495,9 +453,9 @@ class TaskViewModel @Inject constructor(
     }
 
     private fun selectDate(date: LocalDate) {
+        plan.selectDate(date)
         controls.update {
             it.copy(
-                selectedDate = date,
                 homeTab = HomeTab.CALENDAR,
                 selectionMode = false,
                 selectedTaskIds = emptySet(),
@@ -512,7 +470,7 @@ class TaskViewModel @Inject constructor(
                     refreshStats()
                 }
             }
-            loadTaskDates(YearMonth.from(date))
+            plan.refreshDates()
         }
     }
 
@@ -554,19 +512,14 @@ class TaskViewModel @Inject constructor(
                     refreshStats()
                 }
             }
-            controls.update {
-                it.copy(
-                    selectedDate = task.date,
-                    homeTab = HomeTab.CALENDAR,
-                )
-            }
+            plan.selectDate(task.date)
+            controls.update { it.copy(homeTab = HomeTab.CALENDAR) }
             editor.update {
                 it.copy(
                     showTaskEditor = true,
                     editingTask = task,
                 )
             }
-            loadTaskDates(YearMonth.from(task.date))
         }
     }
 
@@ -578,10 +531,6 @@ class TaskViewModel @Inject constructor(
                 selectedTaskIds = emptySet(),
             )
         }
-    }
-
-    private fun setPlanPane(pane: PlanPane) {
-        controls.update { it.copy(planPane = pane) }
     }
 
     private fun onSearchQueryChanged(query: String) {
@@ -739,16 +688,6 @@ class TaskViewModel @Inject constructor(
         controls.update { it.copy(selectedTaskIds = emptySet()) }
     }
 
-    private fun loadTaskDates(yearMonth: YearMonth = YearMonth.from(controls.value.selectedDate)) {
-        viewModelScope.launch {
-            val startDate = yearMonth.atDay(1).minusMonths(1)
-            val endDate = yearMonth.atEndOfMonth().plusMonths(1)
-            val dates = taskRepository.getTaskDatesInRange(startDate, endDate)
-            val events = taskRepository.getEventDatesInRange(startDate, endDate)
-            controls.update { it.copy(taskDates = dates, eventDates = events) }
-        }
-    }
-
     private fun refreshWidget() {
         viewModelScope.launch { schedule.refreshWidget() }
     }
@@ -789,18 +728,13 @@ class TaskViewModel @Inject constructor(
         }
     }
 
-    private suspend fun refreshAttachmentsForEditingTask() {
-        val taskId = editor.value.editingTask?.id ?: return
-        val list = attachmentRepository.getAllAttachments().filter { it.taskId == taskId }
-        editor.update { it.copy(attachmentsForEditingTask = list) }
-    }
-
-    private fun showTaskEditor() {
+    private fun showTaskEditor(draft: QuickAddDraft? = null) {
         editor.update {
             it.copy(
                 showTaskEditor = true,
                 editingTask = null,
                 editorPreferredKind = LifeItemKind.TASK,
+                quickAddDraft = draft,
             )
         }
     }
@@ -811,6 +745,7 @@ class TaskViewModel @Inject constructor(
                 showTaskEditor = true,
                 editingTask = null,
                 editorPreferredKind = kind,
+                quickAddDraft = null,
             )
         }
     }
@@ -821,11 +756,8 @@ class TaskViewModel @Inject constructor(
                 showTaskEditor = true,
                 editingTask = task,
                 editorPreferredKind = task.kind,
+                quickAddDraft = null,
             )
-        }
-        viewModelScope.launch {
-            val list = attachmentRepository.getAllAttachments().filter { it.taskId == task.id }
-            editor.update { it.copy(attachmentsForEditingTask = list) }
         }
     }
 
@@ -834,13 +766,10 @@ class TaskViewModel @Inject constructor(
             it.copy(
                 showTaskEditor = false,
                 editingTask = null,
+                quickAddDraft = null,
                 editorPreferredKind = LifeItemKind.TASK,
-                attachmentsForEditingTask = emptyList(),
             )
         }
     }
 
-    companion object {
-        private const val AGENDA_DAYS = 7L
-    }
 }

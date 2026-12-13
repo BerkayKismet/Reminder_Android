@@ -22,15 +22,7 @@ class AttachmentFileStore @Inject constructor(
 
     suspend fun writeNewFile(displayName: String, bytes: ByteArray): StoredFile =
         withContext(Dispatchers.IO) {
-            val safeExt = extensionOf(displayName)
-            val fileName = buildString {
-                append(UUID.randomUUID().toString().replace("-", ""))
-                if (safeExt.isNotEmpty()) {
-                    append('.')
-                    append(safeExt)
-                }
-            }
-            val relativePath = "$ATTACHMENTS_DIR/$fileName"
+            val relativePath = newRelativePath(displayName)
             val target = File(context.filesDir, relativePath)
             target.parentFile?.mkdirs()
             target.writeBytes(bytes)
@@ -75,6 +67,18 @@ class AttachmentFileStore @Inject constructor(
                 return false
             }
             return normalized.startsWith("$ATTACHMENTS_DIR/")
+        }
+
+        internal fun newRelativePath(displayName: String): String {
+            val safeExt = extensionOf(displayName)
+            val fileName = buildString {
+                append(UUID.randomUUID().toString().replace("-", ""))
+                if (safeExt.isNotEmpty()) {
+                    append('.')
+                    append(safeExt)
+                }
+            }
+            return "$ATTACHMENTS_DIR/$fileName"
         }
 
         private fun extensionOf(displayName: String): String {

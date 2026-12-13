@@ -29,8 +29,6 @@ sealed interface TaskUserAction {
     data class SetHomeTab(val tab: HomeTab) : TaskUserAction
     data class SetPlanPane(val pane: PlanPane) : TaskUserAction
     data class SearchQueryChanged(val query: String) : TaskUserAction
-    data object OpenCommandPalette : TaskUserAction
-    data object CloseCommandPalette : TaskUserAction
     data object OpenLifeReview : TaskUserAction
     data object CloseLifeReview : TaskUserAction
 
@@ -45,12 +43,12 @@ sealed interface TaskUserAction {
     data class SetItemKindFilter(val kind: LifeItemKind?) : TaskUserAction
 
     data object ShowTaskEditor : TaskUserAction
+    data class ExpandQuickAdd(val draft: QuickAddDraft) : TaskUserAction
     data class ShowTaskEditorForKind(val kind: LifeItemKind) : TaskUserAction
     data class ShowEditTaskDialog(val task: Task) : TaskUserAction
     data class ToggleHabitCompletion(val habitId: Long) : TaskUserAction
     data class PromoteNoteToTask(val noteId: Long) : TaskUserAction
     data class ApplyRoutine(val slot: RoutineSlot) : TaskUserAction
-    data object ApplyStarterSetup : TaskUserAction
     data object HideTaskEditor : TaskUserAction
     data class AddTask(val form: AddTaskForm) : TaskUserAction
     data class UpdateTask(val form: AddTaskForm) : TaskUserAction

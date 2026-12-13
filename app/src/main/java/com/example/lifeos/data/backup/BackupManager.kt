@@ -1,6 +1,7 @@
 package com.example.lifeos.data.backup
 
 import android.content.Context
+import android.util.Log
 import androidx.core.net.toUri
 import androidx.room.withTransaction
 import com.example.lifeos.data.local.TaskDatabase
@@ -9,6 +10,8 @@ import com.example.lifeos.domain.IcsImporter
 import com.example.lifeos.domain.backup.BackupEnvelope
 import com.example.lifeos.domain.backup.BackupFormats
 import com.example.lifeos.domain.backup.BackupPassphraseRequiredException
+import com.example.lifeos.domain.backup.BackupRestorePreview
+import com.example.lifeos.domain.backup.PreparedBackup
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.repository.AssetRepository
@@ -29,6 +32,11 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 @Singleton
@@ -49,6 +57,8 @@ class BackupManager @Inject constructor(
     private val expenseRepository: ExpenseRepository,
     private val alarmScheduler: TaskAlarmScheduler,
 ) : BackupRepository {
+
+    private val snapshotMutex = Mutex()
 
     override suspend fun exportToUri(uriString: String) {
         val uri = uriString.toUri()
@@ -108,26 +118,27 @@ class BackupManager @Inject constructor(
 
     override suspend fun restoreSnapshotJson(json: String): Int = restoreFromJson(json)
 
-    override suspend fun importFromUri(uriString: String, passphrase: CharArray?): Int {
-        val uri = uriString.toUri()
-        val raw = context.contentResolver.openInputStream(uri)?.use { input ->
-            input.readBytes().toString(Charsets.UTF_8)
-        } ?: error("Yedek dosyası okunamadı")
-        return try {
+    override suspend fun prepareRestore(
+        uriString: String,
+        passphrase: CharArray?,
+    ): PreparedBackup = try {
+        withContext(Dispatchers.IO) {
+            val raw = context.contentResolver.openInputStream(uriString.toUri())?.use { input ->
+                input.bufferedReader(Charsets.UTF_8).readText()
+            } ?: error("Yedek dosyası okunamadı")
             val json = if (BackupEnvelope.isEncryptedDocument(raw)) {
-                val secret = passphrase
-                    ?: throw BackupPassphraseRequiredException()
+                val secret = passphrase ?: throw BackupPassphraseRequiredException()
                 BackupEnvelope.decryptDocument(raw, secret)
             } else {
                 raw
             }
-            restoreFromJson(json)
-        } finally {
-            passphrase?.fill('\u0000')
+            PreparedBackup(BackupSnapshot(JSONObject(json)).preview, json)
         }
+    } finally {
+        passphrase?.fill('\u0000')
     }
 
-    suspend fun createBackupJson(): String {
+    suspend fun createBackupJson(): String = snapshotMutex.withLock {
         val categories = categoryRepository.getAllCategoriesSync()
         val people = personRepository.getAllPeople()
         val assets = assetRepository.getAllAssets()
@@ -160,13 +171,51 @@ class BackupManager @Inject constructor(
             .put("tasks", BackupTaskJson.tasksToJson(tasks))
             .put("habitLogs", BackupRecordJson.habitLogsToJson(habitLogs))
             .put("expenseLogs", BackupRecordJson.expenseLogsToJson(expenseLogs))
-        return root.toString(2)
+        root.toString(2)
     }
 
-    suspend fun restoreFromJson(json: String): Int {
-        val root = JSONObject(json)
-        val version = root.optInt("version", 1)
-        require(version <= BackupFormats.VERSION) { "Desteklenmeyen yedek sürümü: $version" }
+    suspend fun restoreFromJson(json: String): Int = snapshotMutex.withLock {
+        val snapshot = withContext(Dispatchers.Default) { BackupSnapshot(JSONObject(json)) }
+
+        val today = LocalDate.now()
+        var previousTaskIds = emptyList<Long>()
+        restoreAttachmentFiles(
+            payloads = snapshot.attachmentPayloads,
+            writeBytes = attachmentRepository::writeBytesAtRelativePath,
+            deleteFile = ::deleteRestoredAttachmentFile,
+        ) { attachments ->
+            database.withTransaction {
+                previousTaskIds = taskRepository.getSchedulableTasks(today.minusYears(1)).map(Task::id)
+                val previousPaths = attachmentRepository.getAllAttachments().map { it.relativePath }
+                categoryRepository.replaceAllCategories(snapshot.categories)
+                personRepository.replaceAllPeople(snapshot.people)
+                assetRepository.replaceAllAssets(snapshot.assets)
+                sharedListRepository.replaceAllSharedLists(snapshot.sharedLists)
+                projectRepository.replaceAllProjects(snapshot.projects)
+                placeRepository.replaceAllPlaces(snapshot.places)
+                taskRepository.replaceAllTasks(snapshot.tasks)
+                habitRepository.replaceAllCompletions(snapshot.habitLogs)
+                goalRepository.replaceAllGoals(snapshot.goals)
+                journalRepository.replaceAllEntries(snapshot.journalEntries)
+                expenseRepository.replaceAllLogs(snapshot.expenseLogs)
+                attachmentRepository.replaceAllAttachments(attachments)
+                previousPaths
+            }
+        }
+
+        withContext(NonCancellable) {
+            alarmScheduler.cancelNotifications(previousTaskIds)
+            alarmScheduler.rescheduleTasks(taskRepository.getSchedulableTasks(today))
+        }
+
+        snapshot.tasks.size
+    }
+
+    private class BackupSnapshot(root: JSONObject) {
+        init {
+            val version = root.optInt("version", 1)
+            require(version in 1..BackupFormats.VERSION) { "Desteklenmeyen yedek sürümü: $version" }
+        }
 
         val categories = BackupCatalogJson.categoriesFrom(root.getJSONArray("categories"))
         val people = BackupCatalogJson.peopleFrom(root.optJSONArray("people"))
@@ -181,39 +230,21 @@ class BackupManager @Inject constructor(
         val tasks = BackupTaskJson.tasksFrom(root.getJSONArray("tasks"))
         val habitLogs = BackupRecordJson.habitLogsFrom(root.optJSONArray("habitLogs"))
 
-        val existing = taskRepository.getSchedulableTasks(LocalDate.now().minusYears(1))
-        alarmScheduler.cancelNotifications(existing.map(Task::id))
-
-        attachmentRepository.getAllAttachments().forEach {
-            attachmentRepository.deleteFile(it.relativePath)
-        }
-        attachmentPayloads.forEach { payload ->
-            payload.contentBytes?.let { bytes ->
-                attachmentRepository.writeBytesAtRelativePath(payload.attachment.relativePath, bytes)
-            }
-        }
-
-        database.withTransaction {
-            categoryRepository.replaceAllCategories(categories)
-            personRepository.replaceAllPeople(people)
-            assetRepository.replaceAllAssets(assets)
-            sharedListRepository.replaceAllSharedLists(sharedLists)
-            projectRepository.replaceAllProjects(projects)
-            placeRepository.replaceAllPlaces(places)
-            taskRepository.replaceAllTasks(tasks)
-            habitRepository.replaceAllCompletions(habitLogs)
-            goalRepository.replaceAllGoals(goals)
-            journalRepository.replaceAllEntries(journalEntries)
-            expenseRepository.replaceAllLogs(expenseLogs)
-            attachmentRepository.replaceAllAttachments(
-                attachmentPayloads.map { it.attachment },
-            )
-        }
-
-        alarmScheduler.rescheduleTasks(
-            taskRepository.getSchedulableTasks(LocalDate.now()),
+        val preview = BackupRestorePreview(
+            exportedAtEpochMillis = root.optLong("exportedAt", 0L).takeIf { it > 0L },
+            taskCount = tasks.size,
+            otherRecordCount = categories.size + people.size + assets.size + sharedLists.size +
+                projects.size + places.size + goals.size + journalEntries.size +
+                expenseLogs.size + habitLogs.size,
+            attachmentCount = attachmentPayloads.size,
         )
+    }
 
-        return tasks.size
+    private suspend fun deleteRestoredAttachmentFile(relativePath: String) {
+        try {
+            attachmentRepository.deleteFile(relativePath)
+        } catch (exception: Exception) {
+            Log.w("BackupManager", "Failed to clean up attachment after restore", exception)
+        }
     }
 }

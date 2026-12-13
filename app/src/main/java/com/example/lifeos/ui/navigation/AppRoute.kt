@@ -23,19 +23,22 @@ data object AreasRoute : AppRoute
 data object MoreRoute : AppRoute
 
 @Serializable
+data object SearchRoute : AppRoute
+
+@Serializable
 data object SettingsRoute : AppRoute
 
 @Serializable
 data object BackupRoute : AppRoute
 
 @Serializable
-data object CategoriesRoute : AppRoute
+data class CategoriesRoute(val recordId: Long? = null) : AppRoute
 
 @Serializable
-data object PeopleRoute : AppRoute
+data class PeopleRoute(val recordId: Long? = null) : AppRoute
 
 @Serializable
-data object AssetsRoute : AppRoute
+data class AssetsRoute(val recordId: Long? = null) : AppRoute
 
 @Serializable
 data object FinanceRoute : AppRoute
@@ -44,13 +47,13 @@ data object FinanceRoute : AppRoute
 data object SharedListsRoute : AppRoute
 
 @Serializable
-data object ProjectsRoute : AppRoute
+data class ProjectsRoute(val recordId: Long? = null) : AppRoute
 
 @Serializable
-data object GoalsRoute : AppRoute
+data class GoalsRoute(val recordId: Long? = null) : AppRoute
 
 @Serializable
-data object PlacesRoute : AppRoute
+data class PlacesRoute(val placeKey: String? = null) : AppRoute
 
 @Serializable
 data object AddTaskRoute : AppRoute

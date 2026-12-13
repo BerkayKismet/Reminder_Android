@@ -41,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,11 +71,12 @@ fun PeopleScreen(
     onDismissMergeCandidates: () -> Unit,
     onOpenTask: (Task) -> Unit,
     modifier: Modifier = Modifier,
+    initialRecordId: Long? = null,
 ) {
     val context = LocalContext.current
     var editing by remember { mutableStateOf<Person?>(null) }
     var isAdding by remember { mutableStateOf(value = false) }
-    var detailPersonId by remember { mutableStateOf<Long?>(null) }
+    var detailPersonId by rememberSaveable { mutableStateOf(initialRecordId) }
 
     val contactsPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -207,16 +209,16 @@ fun PeopleScreen(
     }
     detailPersonId?.let { personId ->
         val person = people.find { it.id == personId }
-        if (person == null) {
-            detailPersonId = null
-        } else {
+        if (person != null) {
             val linked = linkedTasksByPersonId[personId].orEmpty()
                 .filter { !it.isArchived && !it.isCompleted }
             LinkedItemsDialog(
                 title = person.displayName,
                 emptyLabel = stringResource(R.string.person_linked_tasks_empty),
                 tasks = linked,
-                onDismiss = { detailPersonId = null },
+                onDismiss = {
+                    if (initialRecordId != null) onBack() else detailPersonId = null
+                },
                 onOpenTask = {
                     detailPersonId = null
                     onOpenTask(it)

@@ -80,4 +80,5 @@ data class UserPreferences(
      * Kapalıyken Bugün/Finans sade kalır (opt-in).
      */
     val advancedLifeToolsEnabled: Boolean = false,
+    val moreFavorites: List<MoreTool> = MoreTool.defaultFavorites,
 )

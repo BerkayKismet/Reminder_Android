@@ -2,6 +2,7 @@ package com.example.lifeos.ui
 
 import com.example.lifeos.domain.FakePersonRepository
 import com.example.lifeos.domain.FakeTaskRepository
+import com.example.lifeos.domain.FakeUserPreferencesRepository
 import com.example.lifeos.domain.attachment.AttachmentBytes
 import com.example.lifeos.domain.attachment.ContentAttachmentReader
 import com.example.lifeos.domain.model.Attachment
@@ -20,7 +21,6 @@ import com.example.lifeos.domain.repository.GoalRepository
 import com.example.lifeos.domain.repository.HabitRepository
 import com.example.lifeos.domain.repository.PlaceRepository
 import com.example.lifeos.domain.repository.TaskTemplateRepository
-import com.example.lifeos.domain.repository.UserPreferencesRepository
 import com.example.lifeos.domain.usecase.AddAttachmentUseCase
 import com.example.lifeos.domain.usecase.AddTaskUseCase
 import com.example.lifeos.domain.usecase.ApplyRoutineTemplateUseCase
@@ -254,7 +254,7 @@ class TaskWritesTest {
         val categories = FakeCategoryRepository(
             listOf(Category(id = 1L, name = "Genel", color = 1L)),
         )
-        val preferences = FakeUserPreferencesRepository()
+        val preferences = FakeUserPreferencesRepository(UserPreferences(defaultCategoryId = 1L))
         val ensure = EnsureRepeatingTasksUseCase(tasks)
         val addTask = AddTaskUseCase(tasks, ensure)
         val emptyAttachments = EmptyAttachmentRepository()
@@ -386,55 +386,15 @@ class TaskWritesTest {
         override suspend fun getPlaceById(id: Long): Place? = null
         override suspend fun getPlaceByKey(key: String): Place? = null
         override suspend fun insertPlace(place: Place): Long = 1L
+        override suspend fun updatePlaceCoordinates(placeKey: String, latitude: Double?, longitude: Double?) {
+            val place = getPlaceByKey(placeKey) ?: return
+            updatePlace(place.copy(latitude = latitude, longitude = longitude))
+        }
+
         override suspend fun updatePlace(place: Place) = Unit
         override suspend fun archivePlace(id: Long, archived: Boolean) = Unit
         override suspend fun deletePlace(place: Place) = Unit
         override suspend fun replaceAllPlaces(places: List<Place>) = Unit
-    }
-
-    private class FakeUserPreferencesRepository : UserPreferencesRepository {
-        override val preferencesFlow = MutableStateFlow(UserPreferences(defaultCategoryId = 1L))
-        override suspend fun setThemeMode(mode: com.example.lifeos.domain.model.ThemeMode) = Unit
-        override suspend fun setUseDynamicColor(enabled: Boolean) = Unit
-        override suspend fun setDefaultNotificationTime(time: LocalTime) = Unit
-        override suspend fun setDefaultRemindBeforeMinutes(minutes: Int) = Unit
-        override suspend fun setDefaultCategoryId(categoryId: Long?) = Unit
-        override suspend fun setSnoozeMinutes(minutes: Int) = Unit
-        override suspend fun setAppLockEnabled(enabled: Boolean) = Unit
-        override suspend fun setQuietHoursEnabled(enabled: Boolean) = Unit
-        override suspend fun setQuietHoursStart(time: LocalTime) = Unit
-        override suspend fun setQuietHoursEnd(time: LocalTime) = Unit
-        override suspend fun setDailyDigestEnabled(enabled: Boolean) = Unit
-        override suspend fun setDailyDigestTime(time: LocalTime) = Unit
-        override suspend fun setLocationRemindersEnabled(enabled: Boolean) = Unit
-        override suspend fun setAwayModeEnabled(enabled: Boolean) = Unit
-        override suspend fun setSyncOptInEnabled(enabled: Boolean) = Unit
-        override suspend fun setSyncCarrier(carrier: com.example.lifeos.domain.model.SyncCarrier) = Unit
-        override suspend fun setSyncFolderUri(uri: String?) = Unit
-        override suspend fun setWebDavUrl(url: String?) = Unit
-        override suspend fun setWebDavUsername(username: String?) = Unit
-        override suspend fun setLastG1SyncAtEpochMillis(epochMillis: Long?) = Unit
-        override suspend fun setAutoSyncInterval(
-            interval: com.example.lifeos.domain.model.AutoSyncInterval,
-        ) = Unit
-        override suspend fun setHomeLocation(latitude: Double, longitude: Double) = Unit
-        override suspend fun clearHomeLocation() = Unit
-        override suspend fun setWorkLocation(latitude: Double, longitude: Double) = Unit
-        override suspend fun clearWorkLocation() = Unit
-        override suspend fun setCalendarSyncEnabled(enabled: Boolean) = Unit
-        override suspend fun setCalendarConflictPolicy(
-            policy: com.example.lifeos.domain.model.CalendarConflictPolicy,
-        ) = Unit
-        override suspend fun setCalendarId(calendarId: Long?) = Unit
-        override suspend fun setCalendarLastSyncAt(epochMillis: Long?) = Unit
-        override suspend fun setHealthConnectEnabled(enabled: Boolean) = Unit
-        override suspend fun setOnboardingCompleted(completed: Boolean) = Unit
-        override suspend fun setSimpleMode(enabled: Boolean) = Unit
-        override suspend fun setTodayUrgentOnly(enabled: Boolean) = Unit
-        override suspend fun setLastBackupAtEpochMillis(epochMillis: Long?) = Unit
-        override suspend fun setBackupReminderMutedUntilEpochMillis(epochMillis: Long?) = Unit
-        override suspend fun setEveningWindDownDismissedEpochDay(epochDay: Long?) = Unit
-        override suspend fun setAdvancedLifeToolsEnabled(enabled: Boolean) = Unit
     }
 
     private class FakeTaskTemplateRepository : TaskTemplateRepository {

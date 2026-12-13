@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,10 +61,11 @@ fun AssetsScreen(
     onCreateBillReminder: (String, Long?) -> Unit,
     onOpenTask: (Task) -> Unit,
     modifier: Modifier = Modifier,
+    initialRecordId: Long? = null,
 ) {
     var editing by remember { mutableStateOf<Asset?>(null) }
     var isAdding by remember { mutableStateOf(value = false) }
-    var detailAssetId by remember { mutableStateOf<Long?>(null) }
+    var detailAssetId by rememberSaveable { mutableStateOf(initialRecordId) }
     var billForAssetId by remember { mutableStateOf<Long?>(null) }
     var showBillDialog by remember { mutableStateOf(value = false) }
 
@@ -159,16 +161,16 @@ fun AssetsScreen(
     }
     detailAssetId?.let { assetId ->
         val asset = assets.find { it.id == assetId }
-        if (asset == null) {
-            detailAssetId = null
-        } else {
+        if (asset != null) {
             val linked = linkedTasksByAssetId[assetId].orEmpty()
                 .filter { !it.isArchived && !it.isCompleted }
             LinkedItemsDialog(
                 title = asset.displayName,
                 emptyLabel = stringResource(R.string.asset_linked_tasks_empty),
                 tasks = linked,
-                onDismiss = { detailAssetId = null },
+                onDismiss = {
+                    if (initialRecordId != null) onBack() else detailAssetId = null
+                },
                 onOpenTask = {
                     detailAssetId = null
                     onOpenTask(it)

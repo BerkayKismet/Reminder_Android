@@ -7,6 +7,9 @@ import com.example.lifeos.domain.model.PlaceKind
 import com.example.lifeos.domain.model.RepeatType
 import com.example.lifeos.domain.model.SavedPlaceKeys
 import com.example.lifeos.domain.model.UserPreferences
+import com.example.lifeos.domain.model.Task
+import java.time.LocalDate
+import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -144,6 +147,43 @@ class AddTaskEditorStateTest {
         assertEquals(SavedPlaceKeys.HOME, form!!.placeKey)
         assertEquals(41.1, form.latitude)
         assertEquals(29.1, form.longitude)
+    }
+
+    @Test
+    fun changingTitlePreservesRepeatAndLinksFromExistingTask() {
+        val date = LocalDate.of(2026, 12, 13)
+        val task = Task(
+            id = 10L,
+            title = "Old title",
+            date = date,
+            categoryId = 1L,
+            isRepeating = true,
+            repeatType = RepeatType.CUSTOM,
+            repeatInterval = 4,
+            personId = 2L,
+            projectId = 3L,
+            blockedByTaskId = 4L,
+        )
+        val state = createAddTaskEditorState(
+            editingTask = task,
+            preferredKind = LifeItemKind.TASK,
+            defaultNotificationTime = LocalTime.of(9, 0),
+            defaultRemindBeforeMinutes = 0,
+            defaultCategoryId = null,
+            categories = emptyList(),
+            initialDate = date,
+        )
+        state.taskItem = "New title"
+
+        val form = checkNotNull(state.buildFormOrNull(emptyList(), UserPreferences(), task))
+
+        assertEquals("New title", form.title)
+        assertTrue(form.isRepeating)
+        assertEquals(RepeatType.CUSTOM, form.repeatType)
+        assertEquals(4, form.repeatInterval)
+        assertEquals(2L, form.personId)
+        assertEquals(3L, form.projectId)
+        assertEquals(4L, form.blockedByTaskId)
     }
 
     private fun reminderState(trigger: ContextTriggerType): AddTaskEditorState {

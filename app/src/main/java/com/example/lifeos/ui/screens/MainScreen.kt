@@ -37,7 +37,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +60,7 @@ import com.example.lifeos.ui.TaskUiState
 import com.example.lifeos.ui.TaskUserAction
 import com.example.lifeos.ui.TaskViewModel
 import com.example.lifeos.ui.backup.BackupViewModel
+import com.example.lifeos.ui.focus.FocusViewModel
 import com.example.lifeos.ui.catalog.CatalogUiState
 import com.example.lifeos.ui.catalog.CatalogUserAction
 import com.example.lifeos.ui.catalog.CatalogViewModel
@@ -68,7 +68,6 @@ import com.example.lifeos.ui.finance.FinanceViewModel
 import com.example.lifeos.ui.journal.JournalUserAction
 import com.example.lifeos.ui.journal.JournalViewModel
 import com.example.lifeos.ui.settings.SettingsViewModel
-import com.example.lifeos.domain.GlobalSearchHitType
 import com.example.lifeos.ui.components.ArchiveFilterRow
 import com.example.lifeos.ui.components.CategoryFilterRow
 import com.example.lifeos.ui.components.GtdFilterRow
@@ -84,6 +83,7 @@ import com.example.lifeos.ui.components.StarredFilterRow
 import com.example.lifeos.ui.components.SelectionActionBar
 import com.example.lifeos.ui.components.SortOrderRow
 import com.example.lifeos.ui.components.TodayHubSection
+import com.example.lifeos.ui.components.TodayStarterCard
 import com.example.lifeos.ui.settings.SettingsUserAction
 import com.example.lifeos.ui.navigation.HomeScreenNavigation
 import com.example.lifeos.ui.navigation.ReminderNavHost
@@ -103,14 +103,15 @@ fun MainScreen(
     catalogViewModel: CatalogViewModel = hiltViewModel(),
     financeViewModel: FinanceViewModel = hiltViewModel(),
     journalViewModel: JournalViewModel = hiltViewModel(),
+    focusViewModel: FocusViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val editorState by viewModel.editorState.collectAsStateWithLifecycle()
     val catalog by catalogViewModel.uiState.collectAsStateWithLifecycle()
     val settingsMessage by settingsViewModel.userMessage.collectAsStateWithLifecycle()
     val settingsUi by settingsViewModel.uiState.collectAsStateWithLifecycle()
-    val pendingEncryptedImportUri by backupViewModel.pendingEncryptedImportUri
-        .collectAsStateWithLifecycle()
+    val backupImport by backupViewModel.importUiState.collectAsStateWithLifecycle()
+    val focusState by focusViewModel.uiState.collectAsStateWithLifecycle()
     val financeBoard by financeViewModel.board.collectAsStateWithLifecycle()
     val pendingReceiptDraft by financeViewModel.pendingReceiptDraft.collectAsStateWithLifecycle()
     val showJournalEditor by journalViewModel.showEditor.collectAsStateWithLifecycle()
@@ -123,7 +124,12 @@ fun MainScreen(
         onAction = viewModel::onAction,
         onSettingsAction = settingsViewModel::onAction,
         onBackupAction = backupViewModel::onAction,
-        pendingEncryptedImportUri = pendingEncryptedImportUri,
+        backupImport = backupImport,
+        focusState = focusState,
+        onFocusStart = focusViewModel::start,
+        onFocusPause = focusViewModel::pause,
+        onFocusResume = focusViewModel::resume,
+        onFocusStop = focusViewModel::stop,
         onCatalogAction = catalogViewModel::onAction,
         onFinanceAction = financeViewModel::onAction,
         financeBoard = financeBoard,
@@ -222,29 +228,13 @@ fun HomeScreen(
         )
     }
 
-    val learnAddDone = uiState.activeTasks.isNotEmpty() ||
-        uiState.todayHub.todayTasks.isNotEmpty() ||
-        uiState.todayHub.habits.isNotEmpty() ||
-        uiState.todayHub.inboxNotes.isNotEmpty()
-    val learnCompleteDone = uiState.todayHub.todayTasks.any { it.isCompleted } ||
-        uiState.todayHub.habits.any { it.isDoneForToday } ||
-        uiState.activeTasks.any { it.isCompleted }
-    val learnBackupDone = (uiState.preferences.lastBackupAtEpochMillis ?: 0L) > 0L
-    LaunchedEffect(
-        uiState.preferences.onboardingCompleted,
-        learnAddDone,
-        learnCompleteDone,
-        learnBackupDone,
-    ) {
-        if (
-            !uiState.preferences.onboardingCompleted &&
-            learnAddDone &&
-            learnCompleteDone &&
-            learnBackupDone
-        ) {
-            onSettingsAction(SettingsUserAction.SetOnboardingCompleted(completed = true))
-        }
-    }
+    var showStarterExamples by rememberSaveable { mutableStateOf(false) }
+    val emptyToday = homeTab == HomeTab.TODAY &&
+        uiState.activeTasks.isEmpty() &&
+        uiState.todayHub.todayJournal == null &&
+        !uiState.showArchivedOnly
+    val showStarter = homeTab == HomeTab.TODAY &&
+        (emptyToday || !uiState.preferences.onboardingCompleted || showStarterExamples)
 
     if (showJournalEditor) {
         var journalBody by remember(uiState.todayHub.todayJournal?.id) {
@@ -341,63 +331,6 @@ fun HomeScreen(
         )
     }
 
-    if (uiState.showCommandPalette) {
-        val searchHits = catalog.searchHits(uiState.searchQuery, uiState.activeTasks)
-        AlertDialog(
-            onDismissRequest = { onAction(TaskUserAction.CloseCommandPalette) },
-            title = { Text(stringResource(R.string.command_palette_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = uiState.searchQuery,
-                        onValueChange = { onAction(TaskUserAction.SearchQueryChanged(it)) },
-                        placeholder = { Text(stringResource(R.string.global_search_hint)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    if (searchHits.isEmpty() && uiState.searchQuery.isNotBlank()) {
-                        Text(stringResource(R.string.global_search_empty))
-                    }
-                    searchHits.take(12).forEach { [type, id, title, subtitle] ->
-                        Text(
-                            text = buildString {
-                                append(title)
-                                subtitle?.let {
-                                    append(" · ")
-                                    append(it)
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    onAction(TaskUserAction.CloseCommandPalette)
-                                    when (type) {
-                                        GlobalSearchHitType.TASK -> {
-                                            uiState.activeTasks.find { it.id == id }
-                                                ?.let(navigation.onOpenEditTask)
-                                        }
-                                        GlobalSearchHitType.PERSON -> navigation.onOpenPeople()
-                                        GlobalSearchHitType.ASSET -> navigation.onOpenAssets()
-                                        GlobalSearchHitType.PROJECT -> navigation.onOpenProjects()
-                                        GlobalSearchHitType.GOAL -> navigation.onOpenGoals()
-                                        GlobalSearchHitType.CATEGORY ->
-                                            onAction(TaskUserAction.ToggleCategoryFilter(id))
-                                        GlobalSearchHitType.COMMAND -> Unit
-                                    }
-                                }
-                                .padding(vertical = 6.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { onAction(TaskUserAction.CloseCommandPalette) }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        )
-    }
 
     Scaffold(
         modifier = modifier,
@@ -444,7 +377,14 @@ fun HomeScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { onAction(TaskUserAction.OpenCommandPalette) }) {
+                    if (homeTab == HomeTab.TODAY) {
+                        navigation.onResumeFocus?.let { onResumeFocus ->
+                            TextButton(onClick = onResumeFocus) {
+                                Text(stringResource(R.string.focus_return))
+                            }
+                        }
+                    }
+                    IconButton(onClick = navigation.onOpenSearch) {
                         Icon(
                             imageVector = Icons.Default.Search,
                             contentDescription = stringResource(R.string.search_cd),
@@ -466,13 +406,6 @@ fun HomeScreen(
                             onClick = {
                                 showDropdownMenu = false
                                 onAction(TaskUserAction.EnterSelectionMode())
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.command_palette_menu)) },
-                            onClick = {
-                                showDropdownMenu = false
-                                onAction(TaskUserAction.OpenCommandPalette)
                             },
                         )
                         if (!todayUrgentOnly &&
@@ -510,7 +443,7 @@ fun HomeScreen(
             )
         },
         floatingActionButton = {
-            if (!uiState.selectionMode) {
+            if (!uiState.selectionMode && !emptyToday) {
                 Column(horizontalAlignment = Alignment.End) {
                     DropdownMenu(
                         expanded = showCreateMenu,
@@ -673,7 +606,7 @@ fun HomeScreen(
                 }
             }
 
-            if (!uiState.selectionMode) {
+            if (!uiState.selectionMode && !emptyToday) {
                 item {
                     val suggestions = remember(
                         uiState.templates,
@@ -689,6 +622,7 @@ fun HomeScreen(
                         }
                     }
                     QuickAddBar(
+                        onExpand = { onAction(TaskUserAction.ExpandQuickAdd(it)) },
                         onQuickAdd = { title, date, time ->
                             onAction(
                                 TaskUserAction.QuickAddTask(
@@ -712,9 +646,28 @@ fun HomeScreen(
                 }
             }
 
+            if (showStarter && !uiState.selectionMode) {
+                item(key = "today_starter") {
+                    TodayStarterCard(
+                        showExamples = showStarterExamples,
+                        onAddTask = {
+                            navigation.onOpenAddKind(LifeItemKind.TASK)
+                            onSettingsAction(SettingsUserAction.SetOnboardingCompleted(true))
+                        },
+                        onShowExamples = { showStarterExamples = true },
+                        onRemoveExamples = {
+                            showStarterExamples = false
+                            onSettingsAction(SettingsUserAction.SetOnboardingCompleted(true))
+                        },
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                    )
+                }
+            }
+
             item {
                 when (homeTab) {
                     HomeTab.TODAY -> {
+                        if (emptyToday) return@item
                         val insight = uiState.weeklyInsight
                         val resources = LocalResources.current
                         val hasOpenOverdue =
@@ -800,17 +753,6 @@ fun HomeScreen(
                                     SettingsUserAction.SetTodayUrgentOnly(enabled),
                                 )
                             },
-                            showLearnByDoing = !uiState.preferences.onboardingCompleted,
-                            learnAddDone = learnAddDone,
-                            learnCompleteDone = learnCompleteDone,
-                            learnBackupDone = learnBackupDone,
-                            onLearnSkip = {
-                                onSettingsAction(
-                                    SettingsUserAction.SetOnboardingCompleted(completed = true),
-                                )
-                            },
-                            showStarterGuide = uiState.preferences.onboardingCompleted &&
-                                uiState.activeTasks.isEmpty(),
                             onOpenBackup = navigation.onOpenBackup,
                             showBackupReminder = BackupFreshness.shouldRemind(
                                 hasUserData = uiState.activeTasks.isNotEmpty(),
@@ -845,9 +787,6 @@ fun HomeScreen(
                             onOpenEveningWindDown = { showEveningWindDown = true },
                             advancedLifeToolsEnabled =
                                 uiState.preferences.advancedLifeToolsEnabled,
-                            onApplyStarterSetup = {
-                                onAction(TaskUserAction.ApplyStarterSetup)
-                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 20.dp),

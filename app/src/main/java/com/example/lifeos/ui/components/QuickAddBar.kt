@@ -25,6 +25,9 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.TextButton
+import com.example.lifeos.ui.QuickAddDraft
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,9 +61,10 @@ fun QuickAddBar(
     showExamples: Boolean = true,
     onApplyRoutine: (RoutineSlot) -> Unit = {},
     onApplyTemplate: (String) -> Unit = {},
+    onExpand: (QuickAddDraft) -> Unit = {},
 ) {
-    var title by remember { mutableStateOf("") }
-    var preset by remember { mutableStateOf(QuickAddPreset.TODAY) }
+    var title by rememberSaveable { mutableStateOf("") }
+    var preset by rememberSaveable { mutableStateOf(QuickAddPreset.TODAY) }
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
     val voicePrompt = stringResource(R.string.quick_add_hint_nl)
@@ -80,27 +84,21 @@ fun QuickAddBar(
         }
     }
 
-    fun submit() {
-        val trimmed = title.trim()
-        if (trimmed.isEmpty()) return
-        val now = LocalTime.now()
-        val date: LocalDate
-        val time: LocalTime?
-        when (preset) {
-            QuickAddPreset.TODAY -> {
-                date = selectedDate
-                time = null
-            }
-            QuickAddPreset.TOMORROW -> {
-                date = LocalDate.now().plusDays(1)
-                time = null
-            }
-            QuickAddPreset.IN_ONE_HOUR -> {
-                date = LocalDate.now()
-                time = now.plusHours(1)
-            }
+    fun draft(): QuickAddDraft {
+        val now = java.time.LocalDateTime.now()
+        val hourLater = now.plusHours(1)
+        return when (preset) {
+            QuickAddPreset.TODAY -> QuickAddDraft(title, selectedDate, null)
+            QuickAddPreset.TOMORROW -> QuickAddDraft(title, now.toLocalDate().plusDays(1), null)
+            QuickAddPreset.IN_ONE_HOUR ->
+                QuickAddDraft(title, hourLater.toLocalDate(), hourLater.toLocalTime())
         }
-        onQuickAdd(trimmed, date, time)
+    }
+
+    fun submit() {
+        val entry = draft()
+        if (entry.text.isBlank()) return
+        onQuickAdd(entry.text.trim(), entry.date, entry.notificationTime)
         title = ""
         focusManager.clearFocus()
     }
@@ -170,6 +168,16 @@ fun QuickAddBar(
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
                 )
+            }
+        }
+
+        if (title.isNotBlank()) {
+            TextButton(onClick = {
+                onExpand(draft())
+                title = ""
+                focusManager.clearFocus()
+            }) {
+                Text(stringResource(R.string.quick_add_open_details))
             }
         }
 

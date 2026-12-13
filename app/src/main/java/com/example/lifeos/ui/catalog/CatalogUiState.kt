@@ -1,5 +1,6 @@
 package com.example.lifeos.ui.catalog
 
+import com.example.lifeos.domain.CommandPaletteItem
 import com.example.lifeos.domain.GlobalSearchHit
 import com.example.lifeos.domain.GlobalSearchMatcher
 import com.example.lifeos.domain.model.Asset
@@ -32,7 +33,11 @@ data class CatalogUiState(
     val lastImportBatchId: String? = null,
     val mergeCandidates: List<ContactsMergeCandidate> = emptyList(),
 ) {
-    fun searchHits(query: String, activeTasks: List<Task>): List<GlobalSearchHit> {
+    fun searchHits(
+        query: String,
+        activeTasks: List<Task>,
+        commands: List<CommandPaletteItem> = emptyList(),
+    ): List<GlobalSearchHit> {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return emptyList()
         return GlobalSearchMatcher.searchAll(
@@ -43,6 +48,7 @@ data class CatalogUiState(
             projects = projects,
             goals = goals,
             categories = categories,
+            commands = commands,
         )
     }
 

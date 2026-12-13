@@ -32,11 +32,12 @@
     <string name="today_habits_empty">Henüz alışkanlık yok — bir tane ekle</string>
     <string name="today_tasks_empty">Bugün için görev yok</string>
     <string name="today_starter_title">Haydi başlayalım</string>
-    <string name="today_starter_body">Üç küçük adım yeter; gerisini LifeOS hatırlar.</string>
-    <string name="today_starter_apply">Hazır başlangıç uygula</string>
-    <string name="today_starter_step_task">1 · Bir görev ekle</string>
-    <string name="today_starter_step_habit">2 · Bir alışkanlık kur</string>
-    <string name="today_starter_step_backup">3 · Yedeğini al</string>
+    <string name="today_starter_add_task">Kendi görevimi ekle</string>
+    <string name="today_starter_show_examples">Örneklerle başla</string>
+    <string name="today_starter_remove_examples">Örnekleri kaldır</string>
+    <string name="today_starter_examples_body">Tamamlamayı denemek için örnekleri işaretle.</string>
+    <string name="today_starter_example_task">Görev · Bugün için bir iş seç</string>
+    <string name="today_starter_example_habit">Alışkanlık · Su iç</string>
     <string name="today_now_title">Şimdi ne?</string>
     <string name="today_now_overdue">Önce bunu bitir: %1$s</string>
     <string name="today_now_task">Sıradaki: %1$s</string>
@@ -45,8 +46,6 @@
     <string name="today_now_open">Aç</string>
     <string name="today_now_complete">Tamamla</string>
     <string name="today_now_add">Ekle</string>
-    <string name="starter_applied">Hazır başlangıç eklendi</string>
-    <string name="starter_apply_failed">Hazır başlangıç uygulanamadı</string>
     <string name="create_other_types">Diğer…</string>
     <string name="today_events_title">Etkinlikler (%1$d)</string>
     <string name="today_notes_title">Notlar (%1$d)</string>
@@ -292,7 +291,7 @@
     <string name="settings_auto_sync_6h">6 saatte bir</string>
     <string name="settings_auto_sync_12h">12 saatte bir</string>
     <string name="settings_auto_sync_24h">Günde bir</string>
-    <string name="settings_auto_sync_hint">Opt-in + klasör + parola gerekir. Sessiz saatlerde çalışmaz.</string>
+    <string name="settings_auto_sync_hint">Sessiz saatler dışında otomatik yedek gönderir. Uzak kopya değiştiyse önce elle inceleyin. Geri yükleme onay gerektirir.</string>
     <string name="settings_auto_sync_passphrase">Otomatik sync parolası kaydet</string>
     <string name="settings_auto_sync_passphrase_saved">Otomatik sync parolası kaydedildi</string>
     <string name="settings_auto_sync_passphrase_cleared">Otomatik sync parolası silindi</string>
@@ -613,8 +612,6 @@
     <string name="blocked_completion_body">"%1$s" tamamlanmadan önce "%2$s" bitmeli. Yine de tamamla?</string>
     <string name="blocked_completion_confirm">Yine de tamamla</string>
 
-    <string name="command_palette_menu">Komut paleti</string>
-    <string name="command_palette_title">Ara / komut</string>
     <string name="global_search_hint">Görev, kişi, varlık, proje, alan…</string>
     <string name="global_search_empty">Eşleşme yok</string>
 
@@ -703,13 +700,6 @@
     <string name="finance_bill_badge">Fatura</string>
     <string name="finance_add_bill">Fatura ekle</string>
     <string name="finance_bills_section_hint">Tekrarlayan görev olarak Finans alanında tutulur; ayrı tür yok.</string>
-    <string name="today_learn_title">İlk üç adım</string>
-    <string name="today_learn_body">Yaparak öğren — dialog yok. İstediğin zaman atla.</string>
-    <string name="today_learn_step_add">1 · Bir şey ekle</string>
-    <string name="today_learn_step_complete">2 · Birini tamamla</string>
-    <string name="today_learn_step_backup">3 · Yedek al</string>
-    <string name="today_learn_step_done">Tamam</string>
-    <string name="today_learn_skip">Atla</string>
     <string name="quick_add_understood">Anlaşıldı: %1$s</string>
     <string name="quick_add_understood_title_only">Anlaşıldı: yalnızca başlık (tarih/saat yok)</string>
     <string name="settings_calm_today_section">Sakin Bugün</string>
@@ -750,4 +740,29 @@
     <string name="evening_wind_down_all_tomorrow">Hepsini yarına bırak</string>
     <string name="evening_wind_down_journal">Bir cümle günlük</string>
     <string name="evening_wind_down_dismiss">Yarın devam</string>
+    <string name="focus_pause">Duraklat</string>
+    <string name="focus_resume">Sürdür</string>
+    <string name="focus_return">Odağa dön</string>
+    <string name="focus_save_failed">Odak oturumu kaydedilemedi.</string>
+    <string name="backup_restore_preview_title">Geri yükleme önizlemesi</string>
+    <string name="backup_restore_preview_date">Yedek tarihi&#160;· %1$s</string>
+    <string name="backup_restore_preview_no_date">Yedek tarihi bilinmiyor.</string>
+    <string name="backup_restore_preview_counts">Yaşam öğeleri %1$d · Diğer kayıtlar %2$d · Ekler %3$d</string>
+    <string name="backup_restore_preview_replacement">Cihazdaki yaşam öğeleri, alanlar, kişiler, varlıklar, listeler, projeler, yerler, hedefler, günlük, alışkanlık geçmişi, giderler ve ekler yedekteki içerikle değiştirilecek. Bildirim alarmları geri yüklenen görevlere göre yeniden kurulacak.</string>
+    <string name="backup_restore_confirm">Geri yükle</string>
+    <string name="backup_restore_busy">Yedek işleniyor…</string>
+    <string name="more_edit_favorites">Favorileri düzenle</string>
+    <string name="more_all_tools">Tüm araçlar</string>
+    <string name="more_move_up">Yukarı taşı</string>
+    <string name="more_remove_favorite">Kaldır</string>
+    <string name="more_favorite_limit">En fazla %1$d favori seçebilirsin.</string>
+    <string name="data_management_title">Veri yönetimi</string>
+    <string name="data_last_sync">Son başarılı eşitleme: %1$s</string>
+    <string name="data_last_sync_missing">Henüz yapılmadı</string>
+    <string name="settings_open_home_place">Ev kartını aç</string>
+    <string name="settings_open_work_place">İş kartını aç</string>
+    <string name="place_change_location">Konumu güncelle</string>
+    <string name="place_clear_location">Konumu kaldır</string>
+    <string name="place_affected_reminders">Etkilenen hatırlatmalar (%1$d)</string>
+    <string name="quick_add_open_details">Ayrıntılı düzenle</string>
 </resources>

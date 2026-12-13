@@ -60,11 +60,8 @@ class PlaceCoordinateSaver @Inject constructor(
                     longitude = lng,
                 ),
             )
-        } else {
-            placeRepository.updatePlace(
-                existing.copy(latitude = lat, longitude = lng),
-            )
         }
+        placeRepository.updatePlaceCoordinates(placeKey, lat, lng)
         when (placeKey) {
             SavedPlaceKeys.HOME ->
                 userPreferencesRepository.setHomeLocation(lat, lng)
@@ -76,8 +73,8 @@ class PlaceCoordinateSaver @Inject constructor(
     }
 
     suspend fun clear(placeKey: String) {
-        val place = placeRepository.getPlaceByKey(placeKey) ?: return
-        placeRepository.updatePlace(place.copy(latitude = null, longitude = null))
+        if (placeRepository.getPlaceByKey(placeKey) == null) return
+        placeRepository.updatePlaceCoordinates(placeKey, latitude = null, longitude = null)
         when (placeKey) {
             SavedPlaceKeys.HOME -> userPreferencesRepository.clearHomeLocation()
             SavedPlaceKeys.WORK -> userPreferencesRepository.clearWorkLocation()

@@ -1,5 +1,7 @@
 package com.example.lifeos.ui.catalog
 
+import com.example.lifeos.domain.CommandPaletteItem
+import com.example.lifeos.domain.GlobalSearchHitType
 import com.example.lifeos.domain.model.Person
 import com.example.lifeos.domain.model.Task
 import org.junit.Assert.assertEquals
@@ -45,6 +47,24 @@ class CatalogUiStateTest {
         assertEquals(listOf(3L), bySharedListId[9L]?.map { (id) -> id })
         assertEquals(listOf(4L), byProjectId[4L]?.map { (id) -> id })
         assertTrue(byPersonId[99L].isNullOrEmpty())
+    }
+
+    @Test
+    fun searchHits_preservesRecordIdentityAndOrderAlongsideCommands() {
+        val state = CatalogUiState(
+            people = listOf(
+                Person(id = 12, displayName = "Ada", relationLabel = "Okul"),
+                Person(id = 5, displayName = "Ada", relationLabel = "Aile"),
+            ),
+        )
+        val commands = listOf(CommandPaletteItem("settings", "Ayarlar", listOf("Ada")))
+
+        val results = state.searchHits("Ada", activeTasks = emptyList(), commands = commands)
+
+        assertEquals(GlobalSearchHitType.COMMAND, results.first().type)
+        assertEquals("settings", results.first().subtitle)
+        assertEquals(listOf(12L, 5L), results.drop(1).map { it.id })
+        assertEquals(listOf("Okul", "Aile"), results.drop(1).map { it.subtitle })
     }
 
     @Test

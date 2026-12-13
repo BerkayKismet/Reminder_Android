@@ -42,7 +42,6 @@ data class TaskUiState(
     val sortOrder: TaskSortOrder = TaskSortOrder.DEFAULT,
     val hideCompleted: Boolean = false,
     val searchQuery: String = "",
-    val showCommandPalette: Boolean = false,
     val showLifeReview: Boolean = false,
     val lifeReview: LifeReview? = null,
     /** Tamamlanmaya çalışılan görev engellenmiş; kullanıcı onayı bekleniyor. */

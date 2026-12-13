@@ -8,6 +8,7 @@ import com.example.lifeos.domain.model.Task
  * ReminderNavHost içinde bir kez kurulur; HomeScreen / MoreScreen parametre şişmesini önler.
  */
 data class HomeScreenNavigation(
+    val onOpenSearch: () -> Unit,
     val onOpenSettings: () -> Unit,
     val onOpenBackup: () -> Unit,
     val onOpenCategories: () -> Unit,
@@ -17,6 +18,7 @@ data class HomeScreenNavigation(
     val onOpenGoals: () -> Unit = {},
     val onOpenAddTask: () -> Unit,
     val onOpenEditTask: (Task) -> Unit,
+    val onResumeFocus: (() -> Unit)? = null,
     val onOpenAddKind: (LifeItemKind) -> Unit = {},
     val onOpenFocus: (Task) -> Unit = {},
 )

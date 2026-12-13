@@ -2,6 +2,7 @@ package com.example.lifeos.domain.repository
 
 import com.example.lifeos.domain.model.AutoSyncInterval
 import com.example.lifeos.domain.model.CalendarConflictPolicy
+import com.example.lifeos.domain.model.MoreTool
 import com.example.lifeos.domain.model.SyncCarrier
 import com.example.lifeos.domain.model.ThemeMode
 import com.example.lifeos.domain.model.UserPreferences
@@ -43,6 +44,7 @@ interface UserPreferencesRepository {
     suspend fun setHealthConnectEnabled(enabled: Boolean)
     suspend fun setOnboardingCompleted(completed: Boolean)
     suspend fun setSimpleMode(enabled: Boolean)
+    suspend fun setMoreFavorites(tools: List<MoreTool>)
     suspend fun setTodayUrgentOnly(enabled: Boolean)
     suspend fun setLastBackupAtEpochMillis(epochMillis: Long?)
     suspend fun setBackupReminderMutedUntilEpochMillis(epochMillis: Long?)

@@ -17,8 +17,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,15 +36,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.foundation.text.input.clearText
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.example.lifeos.R
-import com.example.lifeos.domain.backup.BackupFormats
 import com.example.lifeos.domain.model.Category
 import com.example.lifeos.domain.model.UserPreferences
-import com.example.lifeos.domain.sync.SyncConflictPreview
 import com.example.lifeos.ui.settings.SettingsUserAction
 import java.time.LocalTime
 
@@ -55,17 +49,14 @@ import java.time.LocalTime
 fun SettingsScreen(
     preferences: UserPreferences,
     categories: List<Category>,
-    hasWebDavPassword: Boolean,
-    syncConflictPreview: SyncConflictPreview?,
     onBack: () -> Unit,
     onOpenBackup: () -> Unit,
+    onOpenPlace: (String) -> Unit,
     onAction: (SettingsUserAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     var timeTarget by remember { mutableStateOf<SettingsTimeTarget?>(null) }
-    var syncPassphraseDialog by remember { mutableStateOf<SyncPassphraseMode?>(null) }
-    val syncPassphraseState = rememberTextFieldState()
     var pendingEnableCalendarSync by remember { mutableStateOf(value = false) }
 
     val calendarPermissionLauncher = rememberLauncherForActivityResult(
@@ -89,128 +80,6 @@ fun SettingsScreen(
             Manifest.permission.WRITE_CALENDAR,
         ) == PackageManager.PERMISSION_GRANTED
         return read && write
-    }
-
-    val syncFolderLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocumentTree(),
-    ) { uri ->
-        onAction(SettingsUserAction.SetSyncFolderUri(uri?.toString()))
-    }
-
-    syncConflictPreview?.let { preview ->
-        AlertDialog(
-            onDismissRequest = { onAction(SettingsUserAction.CancelSyncPullPreview) },
-            title = { Text(stringResource(R.string.settings_sync_conflict_preview_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    preview.summaryLines.forEach { line ->
-                        Text(
-                            text = line,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { onAction(SettingsUserAction.ConfirmSyncPull) }) {
-                    Text(stringResource(R.string.settings_sync_conflict_apply))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { onAction(SettingsUserAction.CancelSyncPullPreview) }) {
-                    Text(stringResource(R.string.settings_sync_conflict_cancel))
-                }
-            },
-        )
-    }
-
-    syncPassphraseDialog?.let { mode ->
-        AlertDialog(
-            onDismissRequest = {
-                syncPassphraseDialog = null
-                syncPassphraseState.clearText()
-            },
-            title = {
-                Text(
-                    stringResource(
-                        when (mode) {
-                            SyncPassphraseMode.Push -> R.string.settings_sync_push
-                            SyncPassphraseMode.Pull -> R.string.settings_sync_pull
-                            SyncPassphraseMode.AutoSave ->
-                                R.string.settings_auto_sync_passphrase
-                            SyncPassphraseMode.WebDavPassword ->
-                                R.string.settings_webdav_password_save
-                        },
-                    ),
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = stringResource(
-                            if (mode == SyncPassphraseMode.WebDavPassword) {
-                                R.string.settings_webdav_password
-                            } else {
-                                R.string.settings_sync_passphrase_message
-                            },
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    OutlinedSecureTextField(
-                        state = syncPassphraseState,
-                        label = {
-                            Text(
-                                stringResource(
-                                    if (mode == SyncPassphraseMode.WebDavPassword) {
-                                        R.string.settings_webdav_password
-                                    } else {
-                                        R.string.backup_passphrase_label
-                                    },
-                                ),
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val secret = syncPassphraseState.text.toString()
-                        syncPassphraseState.clearText()
-                        syncPassphraseDialog = null
-                        when (mode) {
-                            SyncPassphraseMode.Push ->
-                                onAction(SettingsUserAction.SyncPushEncrypted(secret))
-                            SyncPassphraseMode.Pull ->
-                                onAction(SettingsUserAction.SyncPullEncrypted(secret))
-                            SyncPassphraseMode.AutoSave ->
-                                onAction(SettingsUserAction.SaveAutoSyncPassphrase(secret))
-                            SyncPassphraseMode.WebDavPassword ->
-                                onAction(SettingsUserAction.SaveWebDavPassword(secret))
-                        }
-                    },
-                    enabled = when (mode) {
-                        SyncPassphraseMode.WebDavPassword ->
-                            syncPassphraseState.text.isNotEmpty()
-                        else ->
-                            syncPassphraseState.text.length >= BackupFormats.MIN_PASSPHRASE_LENGTH
-                    },
-                ) {
-                    Text(stringResource(R.string.ok))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        syncPassphraseDialog = null
-                        syncPassphraseState.clearText()
-                    },
-                ) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        )
     }
 
     timeTarget?.let { target ->
@@ -319,11 +188,9 @@ fun SettingsScreen(
                 preferences = preferences,
                 categories = categories,
                 context = context,
-                hasWebDavPassword = hasWebDavPassword,
                 onAction = onAction,
-                onPickSyncFolder = { syncFolderLauncher.launch(null) },
-                onSyncPassphrase = { syncPassphraseDialog = it },
                 onOpenBackup = onOpenBackup,
+                onOpenPlace = onOpenPlace,
                 onPickTime = { timeTarget = it },
                 hasCalendarPermission = { hasCalendarPermission() },
             ) {

@@ -36,6 +36,9 @@ class DefaultPlaceRepository @Inject constructor(
     override suspend fun updatePlace(place: Place) =
         placeDao.updatePlace(place.toEntity())
 
+    override suspend fun updatePlaceCoordinates(placeKey: String, latitude: Double?, longitude: Double?) =
+        placeDao.updatePlaceCoordinates(placeKey, latitude, longitude)
+
     override suspend fun archivePlace(id: Long, archived: Boolean) =
         placeDao.updateArchived(id, archived)
 

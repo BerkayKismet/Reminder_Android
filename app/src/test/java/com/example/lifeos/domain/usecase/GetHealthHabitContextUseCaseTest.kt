@@ -103,6 +103,7 @@ class GetHealthHabitContextUseCaseTest {
             state.value = state.value.copy(healthConnectEnabled = enabled)
         }
         override suspend fun setOnboardingCompleted(completed: Boolean) = Unit
+        override suspend fun setMoreFavorites(tools: List<com.example.lifeos.domain.model.MoreTool>) = Unit
         override suspend fun setSimpleMode(enabled: Boolean) = Unit
         override suspend fun setTodayUrgentOnly(enabled: Boolean) = Unit
         override suspend fun setLastBackupAtEpochMillis(epochMillis: Long?) = Unit

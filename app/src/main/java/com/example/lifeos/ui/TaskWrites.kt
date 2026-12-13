@@ -5,7 +5,6 @@ import com.example.lifeos.domain.QuickAddParseSummary
 import com.example.lifeos.domain.QuickAddTaskCalculator
 import com.example.lifeos.domain.QuickAddTextParser
 import com.example.lifeos.domain.model.LifeItemKind
-import com.example.lifeos.domain.model.RepeatType
 import com.example.lifeos.domain.model.RoutineSlot
 import com.example.lifeos.domain.model.SubTask
 import com.example.lifeos.domain.model.Task
@@ -52,7 +51,6 @@ data class TaskWriteOutcome(
     val blockedCompletion: Pair<Task, Task>? = null,
     val exitSelection: Boolean = false,
     val forceManualSort: Boolean = false,
-    val refreshEditorAttachments: Boolean = false,
 )
 
 /**
@@ -133,62 +131,6 @@ class TaskWrites @Inject constructor(
             )
         }.getOrElse {
             TaskWriteOutcome(message = TaskUserMessage.RoutineApplyFailed)
-        }
-    }
-
-    suspend fun applyStarterSetup(
-        date: LocalDate,
-        fallbackCategoryId: Long?,
-    ): TaskWriteOutcome {
-        return runCatching {
-            val categories = categoryRepository.getAllCategoriesSync()
-            val categoryId = fallbackCategoryId
-                ?.takeIf { id -> categories.any { it.id == id } }
-                ?: categories.firstOrNull()?.id
-                ?: return TaskWriteOutcome(message = TaskUserMessage.StarterApplyFailed)
-            val prefs = userPreferencesRepository.preferencesFlow.first()
-            addTaskUseCase(
-                AddTaskParams(
-                    title = "Su iç",
-                    description = "",
-                    date = date,
-                    isRepeating = false,
-                    repeatInterval = 0,
-                    repeatType = RepeatType.NONE,
-                    notificationTime = prefs.defaultNotificationTime,
-                    hasNotification = false,
-                    remindBeforeOffsets = listOf(0),
-                    categoryId = categoryId,
-                    kind = LifeItemKind.HABIT,
-                    habitTargetPerDay = 1,
-                ),
-            )
-            val task = addTaskUseCase(
-                AddTaskParams(
-                    title = "Bugün yapılacak bir şey seç",
-                    description = "",
-                    date = date,
-                    isRepeating = false,
-                    repeatInterval = 0,
-                    repeatType = RepeatType.NONE,
-                    notificationTime = prefs.defaultNotificationTime,
-                    hasNotification = true,
-                    remindBeforeOffsets = listOf(prefs.defaultRemindBeforeMinutes),
-                    categoryId = categoryId,
-                    kind = LifeItemKind.TASK,
-                ),
-            ).primary
-            if (task.hasNotification && !task.isCompleted) {
-                schedule.scheduleAll(listOf(task))
-            }
-            TaskWriteOutcome(
-                message = TaskUserMessage.StarterApplied,
-                reloadDates = true,
-                refreshStats = true,
-                refreshWidget = true,
-            )
-        }.getOrElse {
-            TaskWriteOutcome(message = TaskUserMessage.StarterApplyFailed)
         }
     }
 
@@ -595,10 +537,7 @@ class TaskWrites @Inject constructor(
         }.fold(
             onSuccess = { attachment ->
                 if (attachment != null) {
-                    TaskWriteOutcome(
-                        message = TaskUserMessage.AttachmentAdded,
-                        refreshEditorAttachments = true,
-                    )
+                    TaskWriteOutcome(message = TaskUserMessage.AttachmentAdded)
                 } else {
                     TaskWriteOutcome(message = TaskUserMessage.AttachmentAddFailed)
                 }
@@ -610,7 +549,7 @@ class TaskWrites @Inject constructor(
         val attachment = attachmentRepository.getAttachmentById(attachmentId)
             ?: return TaskWriteOutcome()
         attachmentRepository.deleteAttachment(attachment)
-        return TaskWriteOutcome(refreshEditorAttachments = true)
+        return TaskWriteOutcome()
     }
 
     suspend fun saveTemplate(name: String, form: AddTaskForm): TaskWriteOutcome {

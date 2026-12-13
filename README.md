@@ -9,8 +9,8 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 | Dosya | Rol |
 | --- | --- |
 | Bu README | Ürün özeti, tamamlanan özellikler, kurulum, izinler |
-| [AGENTS.md](AGENTS.md) | AI agent indeksi ve mimari kurallar |
-| [docs/YASAM_ISLETIM_SISTEMI_PLAN.md](docs/YASAM_ISLETIM_SISTEMI_PLAN.md) | Sıradaki işler (Faz Q tamam) |
+| [AGENTS.md](AGENTS.md) | Proje mimarisi, kod sözleşmeleri ve IDE/ajan çalışma kuralları |
+| [docs/YASAM_ISLETIM_SISTEMI_PLAN.md](docs/YASAM_ISLETIM_SISTEMI_PLAN.md) | Sıradaki işler ve ürün kapsamı |
 
 Çekirdek + H–P + **Faz Q** (Q1–Q5) tamam. Room **6** (güncel şema; migration yok, destructive recreate), yedek **v17**.
 
@@ -36,7 +36,7 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 - **Projeler** (`projects` + `tasks.projectId`); form ve Bugün/Alanlar filtre
 - **Hedefler** (`goals`: metrik, dönem, `categoryId`, isteğe bağlı `projectId` / `linkedHabitId`); ilerleme habit log veya proje görevlerinden
 - Alanlar dashboard: açık proje, hedef ilerleme, haftalık yük
-- Global arama + komut paleti (görev, kişi, varlık, proje, hedef, alan)
+- Üst çubuktan tek global arama. Görev, kişi, varlık, proje, hedef ve alan sonuçları seçilen kaydı açar. Geri dönünce arama sorgusu korunur. Ayarlar, Yedek ve Yerler komutları Plan filtresinden bağımsız çalışır.
 - Haftalık **life review** sihirbazı
 
 ### Bugün, Plan, Alanlar
@@ -46,7 +46,7 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 - Takvimde etkinlik ve **doğum günü** işaretleri
 - **Alanlar** yaşam alanı omurgası; **Daha fazla** hub (İnsanlar, Varlıklar, Finans, Projeler, Yerler, paylaşılan listeler, yedek, ayarlar)
 - FAB **Oluştur** menüsü: görev / alışkanlık / etkinlik / hatırlatma / not / kişi / varlık / proje / hedef / günlük
-- Odak modu (tek taahhüt + zamanlayıcı); haftalık içgörü (yargılamayan dil)
+- Odak sayacı duraklatılabilir ve sürdürülebilir. Ekran değişiminde ve uygulama yeniden açıldığında oturum korunur. Bugün’deki **Odağa dön** seçeneği kayıtlı oturumu açar. Haftalık içgörü (yargılamayan dil).
 - İnsanlar ve Varlıklar (bağ + bakım / fatura hatırlatması; **Contacts import** + birleştirme / geri alma)
 - Paylaşılan listeler (sahip/üye, davet süresi/yenileme; ince **aile panosu**; sosyal feed yok)
   - Aile panosu: açık işler + **son tamamlananlar**; **son sync zamanı** + “push yok, klasör/WebDAV” netliği (yerel kopya)
@@ -75,8 +75,8 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 ### Veri, yedek ve süreklilik
 - Room + DataStore; internet gerekmez. Şema değişince yerel DB yeniden oluşur — süreklilik yedek/sync ile
 - JSON yedek **v17** (`habitTargetPerWeek` + `isSkipped`; Contacts lookup/batch + shared list membership/expiry) ve .ics içe/dışa aktarma
-- Opt-in şifreli yedek (PBKDF2 + AES-GCM zarf)
-- Opt-in sync: **SAF DocumentTree** veya **WebDAV** (varsayılan kapalı; yerel-only her zaman) + **WorkManager otomatik sync** + pull’da **çakışma önizleme** (onaylı restore)
+- Opt-in şifreli yedek (PBKDF2 + AES-GCM zarf). Düz ve şifreli JSON dosyalarında geri yüklemeden önce yedek tarihi, kayıt ve ek sayıları ile değiştirilecek veri türleri gösterilir. Geri yükleme açık onayla başlar.
+- Opt-in sync: **SAF DocumentTree** veya **WebDAV** (varsayılan kapalı). WorkManager, uzak hedef boşsa veya kopya bu cihazın son gönderdiği ya da onaylayarak aldığı kopyaysa şifreli yedek gönderir. Diğer uzak kopyalar manuel inceleme bekler. Uzak kopyayı yerelde geri yüklemek için önizleme ve onay gerekir.
 - **Android Auto Backup** kuralları (Room + DataStore; sync secrets hariç)
 - Tema, dinamik renk, quiet hours, uygulama kilidi (biyometri)
 
@@ -85,15 +85,18 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 - Launcher kısayolları + **App Functions** (ekle, özetle, odak, journal)
 
 ### UX sadeleştirme
-- İlk açılış **yaparak 3 adım** (ekle → tamamla → yedek; dialog yok; atla kalır; Ayarlar’dan yeniden göster)
+- **Daha fazla** bölümünde en fazla üç favori seçilebilir, sıralanabilir ve kaldırılabilir. Tüm araçlar aynı ekrandaki tam listeden açılabilir.
+- Hızlı eklemede **Ayrıntılı düzenle**, girilen metin ve zaman bilgisiyle görev formunu açar. Basit mod düzenlenen kaydın gizli tekrar ve bağlantı değerlerini korur.
+- Ayarlar’daki Ev ve İş bağlantıları ilgili Yerler kartını açar. Etkilenen hatırlatmalar konum değişikliği onayından önce görünür.
+- **Veri yönetimi** Bugün, Ayarlar ve Daha fazla’dan açılır. Yerel yedek ve son başarılı eşitleme tarihleri ayrı görünür. Bağlantı ayarları eşitleme açıldığında gösterilir.
+- Bugün’ün başlangıç kartından **Kendi görevimi ekle** ile görev formu açılır veya **Örneklerle başla** ile kartta bir görev ve alışkanlık denenir. **Örnekleri kaldır** kişisel kayıtları korur. Karşılama kartı Ayarlar’dan yeniden açılabilir.
 - **Sakin Bugün** ayar grubu: basit mod açılınca Bugün otomatik sakinleşir; hub chip + Ayarlar aynı dil
 - Bugün **Sakin Bugün** (varsayılan): günlük/içgörü/rutin şeritleri gizlenebilir; açık gecikende içgörü/life review yok
-- Bugün **Şimdi ne?** ağırlıklı öneri (geciken → yıldız / kısa süre / enerji → alışkanlık)
+- Bugün’de **Şimdi ne?** önerisi görev satırında vurgulanır. Geciken işin tarihi ve erteleme düğmeleri aynı satırda görünür. Sırada alışkanlık varsa öneri kartından işaretlenebilir.
 - Bugün **odak · 3**: skorlu dilim; kalanlar “Sonra”; **akşam kapanışı** (18:00+, yarına bırak / günlük)
 - “Bugün bitti”: sıcak metin + günlük kısayolu
 - Yedek nagsi: **3 gün ertele** / **30 gün sorma**; yedek alınca susturma kalkar
 - Daha fazla: **Sık kullanılan** (yedek · paylaşılan · insanlar) + **Diğer**
-- Boş uygulamada **Hazır başlangıç** (örnek alışkanlık + görev) + ilk adım kartı
 - FAB birincil **Ekle** = görev; **Diğer…** ile alışkanlık/etkinlik/kişi/…
 - Formda tür seçici basit modda gizli; QuickAdd NL kind (`randevu` → etkinlik)
 - **Gelişmiş yaşam araçları** (varsayılan kapalı): fiş OCR, gider, Health adım, ilaç doz
@@ -106,11 +109,9 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 ## Mimari
 
 ```
-UI (Compose)  →  ViewModel (TaskUiState / TaskUserAction)
-                      ↓
-                 Domain (UseCase + modeller)
-                      ↓
-                 Data (Repository → Room / DataStore)
+UI (Compose + ViewModel) → Domain (UseCase, modeller, repository arayüzleri)
+Data (Room, DataStore, repository uygulamaları) → Domain
+Hilt → repository arayüzlerini uygulamalarına bağlar
 ```
 
 - **MVVM + UDF**: `TaskUiState` / `TaskUserAction` / `TaskUserMessage`
@@ -142,7 +143,7 @@ UI (Compose)  →  ViewModel (TaskUiState / TaskUserAction)
 | Widget | Glance AppWidget |
 | Arka plan | WorkManager (opt-in otomatik G1 sync) |
 | Agent / kısayol | App Functions + launcher shortcuts |
-| Güvenlik | BiometricPrompt; sync parolası EncryptedSharedPreferences |
+| Güvenlik | BiometricPrompt ve eşitleme parolaları için Android Keystore destekli Tink AEAD |
 | Build | AGP 9.x (built-in Kotlin), KSP, Compose BOM, R8 + Baseline Profiles |
 
 ## Modüller

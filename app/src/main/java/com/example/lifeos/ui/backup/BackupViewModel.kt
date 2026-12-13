@@ -3,6 +3,8 @@ package com.example.lifeos.ui.backup
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.lifeos.domain.backup.BackupRestorePreview
+import com.example.lifeos.domain.backup.PreparedBackup
 import com.example.lifeos.domain.backup.BackupPassphraseRequiredException
 import com.example.lifeos.domain.backup.BackupWrongPassphraseException
 import com.example.lifeos.domain.repository.BackupRepository
@@ -14,11 +16,20 @@ import com.example.lifeos.ui.TaskUserMessage
 import com.example.lifeos.ui.UserMessageCenter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+
+data class BackupImportUiState(
+    val encryptedUri: String? = null,
+    val wrongPassphrase: Boolean = false,
+    val preview: BackupRestorePreview? = null,
+    val busy: Boolean = false,
+)
 
 @HiltViewModel
 class BackupViewModel @Inject constructor(
@@ -29,8 +40,11 @@ class BackupViewModel @Inject constructor(
     private val userMessageCenter: UserMessageCenter,
 ) : ViewModel() {
 
-    private val pendingImportUri = MutableStateFlow<String?>(null)
-    val pendingEncryptedImportUri: StateFlow<String?> = pendingImportUri.asStateFlow()
+    private val importState = MutableStateFlow(BackupImportUiState())
+    val importUiState: StateFlow<BackupImportUiState> = importState.asStateFlow()
+    private var preparedBackup: PreparedBackup? = null
+    private var previewJob: Job? = null
+    private var restoring = false
 
     fun onAction(action: BackupUserAction) {
         when (action) {
@@ -39,10 +53,9 @@ class BackupViewModel @Inject constructor(
                 exportEncryptedBackup(action.uri, action.passphrase)
             is BackupUserAction.ExportIcsBackup -> exportIcsBackup(action.uri)
             is BackupUserAction.ImportIcsBackup -> importIcsBackup(action.uri)
-            is BackupUserAction.ImportBackup -> importBackup(action.uri, action.passphrase)
-            BackupUserAction.CancelEncryptedImport -> {
-                pendingImportUri.value = null
-            }
+            is BackupUserAction.PrepareBackupRestore -> prepareRestore(action.uri, action.passphrase)
+            BackupUserAction.ConfirmBackupRestore -> confirmRestore()
+            BackupUserAction.CancelBackupRestore -> cancelPreview()
         }
     }
 
@@ -105,29 +118,58 @@ class BackupViewModel @Inject constructor(
         }
     }
 
-    private fun importBackup(uri: Uri, passphrase: String?) {
-        launch {
-            runCatching {
-                backupRepository.importFromUri(
-                    uriString = uri.toString(),
-                    passphrase = passphrase?.toCharArray(),
-                )
-            }.onSuccess { count ->
-                pendingImportUri.value = null
-                sessionRefresh.request(SessionRefreshKind.TASKS)
-                show(TaskUserMessage.BackupImportSuccess(count))
-            }.onFailure { error ->
-                when (error) {
-                    is BackupPassphraseRequiredException -> {
-                        pendingImportUri.value = uri.toString()
-                    }
-                    is BackupWrongPassphraseException -> {
-                        show(TaskUserMessage.BackupWrongPassphrase)
-                    }
-                    else -> show(TaskUserMessage.BackupFailed)
-                }
+    private fun prepareRestore(uri: Uri, passphrase: String?) {
+        if (importState.value.busy) return
+        val uriString = uri.toString()
+        preparedBackup = null
+        importState.value = BackupImportUiState(
+            encryptedUri = uriString.takeIf { passphrase != null },
+            busy = true,
+        )
+        previewJob = viewModelScope.launch {
+            try {
+                val prepared = backupRepository.prepareRestore(uriString, passphrase?.toCharArray())
+                preparedBackup = prepared
+                importState.value = BackupImportUiState(preview = prepared.preview)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: BackupPassphraseRequiredException) {
+                importState.value = BackupImportUiState(encryptedUri = uriString)
+            } catch (_: BackupWrongPassphraseException) {
+                importState.value = BackupImportUiState(encryptedUri = uriString, wrongPassphrase = true)
+            } catch (_: Exception) {
+                importState.value = BackupImportUiState()
+                show(TaskUserMessage.BackupFailed)
             }
         }
+    }
+
+    private fun confirmRestore() {
+        val prepared = preparedBackup ?: return
+        preparedBackup = null
+        restoring = true
+        importState.value = BackupImportUiState(busy = true)
+        launch {
+            try {
+                val count = backupRepository.restoreSnapshotJson(prepared.snapshotJson)
+                sessionRefresh.request(SessionRefreshKind.TASKS)
+                show(TaskUserMessage.BackupImportSuccess(count))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                show(TaskUserMessage.BackupFailed)
+            } finally {
+                restoring = false
+                importState.value = BackupImportUiState()
+            }
+        }
+    }
+
+    private fun cancelPreview() {
+        if (restoring) return
+        previewJob?.cancel()
+        preparedBackup = null
+        importState.value = BackupImportUiState()
     }
 
     private suspend fun markBackupSucceeded() {

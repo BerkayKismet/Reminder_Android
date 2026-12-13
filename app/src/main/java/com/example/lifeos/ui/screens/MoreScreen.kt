@@ -27,7 +27,15 @@ import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.PeopleOutline
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.consumeWindowInsets
+import com.example.lifeos.domain.model.MoreTool
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -51,12 +59,39 @@ fun MoreScreen(
     navigation: MoreScreenNavigation,
     modifier: Modifier = Modifier,
     lastBackupAtEpochMillis: Long? = null,
+    favorites: List<MoreTool> = MoreTool.defaultFavorites,
+    onSaveFavorites: (List<MoreTool>) -> Unit = {},
 ) {
     val resources = LocalResources.current
     val backupSubtitle = BackupStatusLabels.moreSubtitle(
         resources = resources,
         lastBackupAtEpochMillis = lastBackupAtEpochMillis,
     )
+    val tools = mapOf(
+        MoreTool.BACKUP to MoreToolItem(R.string.data_management_title, Icons.Outlined.CloudUpload, navigation.onOpenBackup),
+        MoreTool.SHARED_LISTS to MoreToolItem(R.string.shared_lists_menu, Icons.Outlined.Groups, navigation.onOpenSharedLists),
+        MoreTool.PEOPLE to MoreToolItem(R.string.people_menu, Icons.Outlined.PeopleOutline, navigation.onOpenPeople),
+        MoreTool.PLACES to MoreToolItem(R.string.places_menu, Icons.Outlined.Place, navigation.onOpenPlaces),
+        MoreTool.ASSETS to MoreToolItem(R.string.assets_menu, Icons.Outlined.Inventory2, navigation.onOpenAssets),
+        MoreTool.PROJECTS to MoreToolItem(R.string.projects_menu, Icons.Outlined.AccountTree, navigation.onOpenProjects),
+        MoreTool.GOALS to MoreToolItem(R.string.goals_menu, Icons.Outlined.Flag, navigation.onOpenGoals),
+        MoreTool.FINANCE to MoreToolItem(R.string.finance_board_menu, Icons.Outlined.AccountBalanceWallet, navigation.onOpenFinance),
+        MoreTool.AREAS to MoreToolItem(R.string.manage_life_areas, Icons.Outlined.Folder, navigation.onOpenCategories),
+        MoreTool.SETTINGS to MoreToolItem(R.string.settings_menu, Icons.Outlined.Settings, navigation.onOpenSettings),
+    )
+    var draft by rememberSaveable { mutableStateOf<String?>(null) }
+    draft?.let { encoded ->
+        FavoriteEditor(
+            favorites = MoreTool.decodeFavorites(encoded),
+            tools = tools,
+            onChange = { draft = it.joinToString(",") { tool -> tool.name } },
+            onDismiss = { draft = null },
+            onSave = {
+                onSaveFavorites(MoreTool.decodeFavorites(encoded))
+                draft = null
+            },
+        )
+    }
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
@@ -74,6 +109,7 @@ fun MoreScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -85,65 +121,78 @@ fun MoreScreen(
             )
 
             MoreHubSection(title = stringResource(R.string.more_section_frequent)) {
-                MoreHubItem(
-                    title = stringResource(R.string.backup_menu),
-                    subtitle = backupSubtitle,
-                    icon = Icons.Outlined.CloudUpload,
-                    onClick = navigation.onOpenBackup,
-                )
-                MoreHubItem(
-                    title = stringResource(R.string.shared_lists_menu),
-                    icon = Icons.Outlined.Groups,
-                    onClick = navigation.onOpenSharedLists,
-                )
-                MoreHubItem(
-                    title = stringResource(R.string.people_menu),
-                    icon = Icons.Outlined.PeopleOutline,
-                    onClick = navigation.onOpenPeople,
-                )
+                favorites.forEach { tool ->
+                    val item = tools.getValue(tool)
+                    MoreHubItem(
+                        title = stringResource(item.label),
+                        icon = item.icon,
+                        onClick = item.onClick,
+                        subtitle = backupSubtitle.takeIf { tool == MoreTool.BACKUP },
+                    )
+                }
+                TextButton(onClick = { draft = favorites.joinToString(",") { it.name } }) {
+                    Text(stringResource(R.string.more_edit_favorites))
+                }
             }
 
-            MoreHubSection(title = stringResource(R.string.more_section_other)) {
-                MoreHubItem(
-                    title = stringResource(R.string.places_menu),
-                    icon = Icons.Outlined.Place,
-                    onClick = navigation.onOpenPlaces,
-                )
-                MoreHubItem(
-                    title = stringResource(R.string.assets_menu),
-                    icon = Icons.Outlined.Inventory2,
-                    onClick = navigation.onOpenAssets,
-                )
-                MoreHubItem(
-                    title = stringResource(R.string.projects_menu),
-                    icon = Icons.Outlined.AccountTree,
-                    onClick = navigation.onOpenProjects,
-                )
-                MoreHubItem(
-                    title = stringResource(R.string.goals_menu),
-                    icon = Icons.Outlined.Flag,
-                    onClick = navigation.onOpenGoals,
-                )
-                MoreHubItem(
-                    title = stringResource(R.string.finance_board_menu),
-                    icon = Icons.Outlined.AccountBalanceWallet,
-                    onClick = navigation.onOpenFinance,
-                )
-                MoreHubItem(
-                    title = stringResource(R.string.manage_life_areas),
-                    icon = Icons.Outlined.Folder,
-                    onClick = navigation.onOpenCategories,
-                )
-                MoreHubItem(
-                    title = stringResource(R.string.settings_menu),
-                    icon = Icons.Outlined.Settings,
-                    onClick = navigation.onOpenSettings,
-                )
+            MoreHubSection(title = stringResource(R.string.more_all_tools)) {
+                tools.values.forEach { item ->
+                    MoreHubItem(
+                        title = stringResource(item.label),
+                        icon = item.icon,
+                        onClick = item.onClick,
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
         }
     }
+}
+
+private data class MoreToolItem(val label: Int, val icon: ImageVector, val onClick: () -> Unit)
+
+@Composable
+private fun FavoriteEditor(
+    favorites: List<MoreTool>,
+    tools: Map<MoreTool, MoreToolItem>,
+    onChange: (List<MoreTool>) -> Unit,
+    onDismiss: () -> Unit,
+    onSave: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.more_edit_favorites)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                favorites.forEachIndexed { index, tool ->
+                    Text(stringResource(tools.getValue(tool).label))
+                    Row {
+                        TextButton(
+                            enabled = index > 0,
+                            onClick = {
+                                onChange(favorites.toMutableList().apply {
+                                    add(index - 1, removeAt(index))
+                                })
+                            },
+                        ) { Text(stringResource(R.string.more_move_up)) }
+                        TextButton(onClick = { onChange(favorites - tool) }) {
+                            Text(stringResource(R.string.more_remove_favorite))
+                        }
+                    }
+                }
+                Text(stringResource(R.string.more_favorite_limit, MoreTool.MAX_FAVORITES))
+                tools.filterKeys { it !in favorites }.forEach { (tool, item) ->
+                    TextButton(
+                        enabled = favorites.size < MoreTool.MAX_FAVORITES,
+                        onClick = { onChange(favorites + tool) },
+                    ) { Text(stringResource(item.label)) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onSave) { Text(stringResource(R.string.save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 @Composable

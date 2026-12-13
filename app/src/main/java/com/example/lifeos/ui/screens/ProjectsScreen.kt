@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,10 +51,11 @@ fun ProjectsScreen(
     onArchiveProject: (Long) -> Unit,
     onOpenTask: (Task) -> Unit,
     modifier: Modifier = Modifier,
+    initialRecordId: Long? = null,
 ) {
     var editing by remember { mutableStateOf<Project?>(null) }
     var isAdding by remember { mutableStateOf(value = false) }
-    var detailProjectId by remember { mutableStateOf<Long?>(null) }
+    var detailProjectId by rememberSaveable { mutableStateOf(initialRecordId) }
 
     CatalogListScaffold(
         title = stringResource(R.string.projects_title),
@@ -102,15 +104,15 @@ fun ProjectsScreen(
                 title = project.title,
                 emptyLabel = stringResource(R.string.project_linked_tasks_empty),
                 tasks = linkedTasksByProjectId[id].orEmpty(),
-                onDismiss = { detailProjectId = null },
+                onDismiss = {
+                    if (initialRecordId != null) onBack() else detailProjectId = null
+                },
                 onOpenTask = {
                     detailProjectId = null
                     onOpenTask(it)
                 },
                 sectionLabelRes = R.string.project_linked_tasks,
             )
-        } else {
-            detailProjectId = null
         }
     }
 }

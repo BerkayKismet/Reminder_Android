@@ -26,6 +26,10 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.example.lifeos.R
+import com.example.lifeos.domain.FocusSessionRules
+import com.example.lifeos.domain.CommandPaletteItem
+import com.example.lifeos.domain.GlobalSearchHitType
+import com.example.lifeos.ui.screens.SearchScreen
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.ui.HomeTab
 import com.example.lifeos.ui.TaskEditorState
@@ -34,6 +38,8 @@ import com.example.lifeos.ui.TaskUserAction
 import com.example.lifeos.ui.TaskUserMessage
 import com.example.lifeos.ui.catalog.CatalogUiState
 import com.example.lifeos.ui.screens.AddTaskScreen
+import com.example.lifeos.ui.screens.DataSyncSection
+import com.example.lifeos.domain.model.SavedPlaceKeys
 import com.example.lifeos.ui.screens.AssetsScreen
 import com.example.lifeos.ui.screens.BackupScreen
 import com.example.lifeos.ui.screens.CategoryManagementScreen
@@ -50,6 +56,8 @@ import com.example.lifeos.ui.screens.SharedListsScreen
 import com.example.lifeos.ui.screens.UserMessageEffect
 import com.example.lifeos.ui.settings.SettingsUserAction
 import com.example.lifeos.ui.backup.BackupUserAction
+import com.example.lifeos.ui.backup.BackupImportUiState
+import com.example.lifeos.ui.focus.FocusUiState
 import com.example.lifeos.ui.catalog.CatalogUserAction
 import com.example.lifeos.ui.finance.FinanceUserAction
 import com.example.lifeos.ui.journal.JournalUserAction
@@ -65,7 +73,12 @@ fun ReminderNavHost(
     onAction: (TaskUserAction) -> Unit,
     onSettingsAction: (SettingsUserAction) -> Unit,
     onBackupAction: (BackupUserAction) -> Unit,
-    pendingEncryptedImportUri: String?,
+    backupImport: BackupImportUiState,
+    focusState: FocusUiState,
+    onFocusStart: (Long, Int) -> Unit,
+    onFocusPause: (Long) -> Unit,
+    onFocusResume: (Long) -> Unit,
+    onFocusStop: (Long) -> Unit,
     onCatalogAction: (CatalogUserAction) -> Unit,
     onFinanceAction: (FinanceUserAction) -> Unit,
     financeBoard: FinanceBoard,
@@ -92,9 +105,12 @@ fun ReminderNavHost(
         }
     }
 
+    val resumableFocusTaskId = focusState.session?.taskId?.takeIf { taskId ->
+        uiState.activeTasks.any { it.id == taskId && FocusSessionRules.canFocus(it) }
+    }
     LaunchedEffect(uiState.pendingOpenFocusTaskId) {
         val taskId = uiState.pendingOpenFocusTaskId ?: return@LaunchedEffect
-        navigator.navigate(FocusRoute(taskId))
+        navigator.navigate(FocusRoute(resumableFocusTaskId ?: taskId))
         onAction(TaskUserAction.ConsumeOpenFocus)
     }
 
@@ -108,13 +124,17 @@ fun ReminderNavHost(
     val taskLinks = catalog.taskLinks(uiState.activeTasks)
 
     val homeNavigation = HomeScreenNavigation(
+        onResumeFocus = resumableFocusTaskId?.let { taskId ->
+            { navigator.navigate(FocusRoute(taskId)) }
+        },
+        onOpenSearch = dropUnlessResumed { navigator.navigate(SearchRoute) },
         onOpenSettings = dropUnlessResumed { navigator.navigate(SettingsRoute) },
         onOpenBackup = dropUnlessResumed { navigator.navigate(BackupRoute) },
-        onOpenCategories = dropUnlessResumed { navigator.navigate(CategoriesRoute) },
-        onOpenPeople = dropUnlessResumed { navigator.navigate(PeopleRoute) },
-        onOpenAssets = dropUnlessResumed { navigator.navigate(AssetsRoute) },
-        onOpenProjects = dropUnlessResumed { navigator.navigate(ProjectsRoute) },
-        onOpenGoals = dropUnlessResumed { navigator.navigate(GoalsRoute) },
+        onOpenCategories = dropUnlessResumed { navigator.navigate(CategoriesRoute()) },
+        onOpenPeople = dropUnlessResumed { navigator.navigate(PeopleRoute()) },
+        onOpenAssets = dropUnlessResumed { navigator.navigate(AssetsRoute()) },
+        onOpenProjects = dropUnlessResumed { navigator.navigate(ProjectsRoute()) },
+        onOpenGoals = dropUnlessResumed { navigator.navigate(GoalsRoute()) },
         onOpenAddTask = dropUnlessResumed {
             onAction(TaskUserAction.ShowTaskEditor)
         },
@@ -125,7 +145,7 @@ fun ReminderNavHost(
             onAction(TaskUserAction.ShowEditTaskDialog(task))
         },
     ) { task ->
-        navigator.navigate(FocusRoute(task.id))
+        navigator.navigate(FocusRoute(resumableFocusTaskId ?: task.id))
     }
     val moreNavigation = MoreScreenNavigation(
         onOpenSettings = homeNavigation.onOpenSettings,
@@ -137,7 +157,7 @@ fun ReminderNavHost(
         onOpenSharedLists = dropUnlessResumed { navigator.navigate(SharedListsRoute) },
         onOpenProjects = homeNavigation.onOpenProjects,
         onOpenGoals = homeNavigation.onOpenGoals,
-        onOpenPlaces = dropUnlessResumed { navigator.navigate(PlacesRoute) },
+        onOpenPlaces = dropUnlessResumed { navigator.navigate(PlacesRoute()) },
     )
 
     LaunchedEffect(editorState.showTaskEditor, editorState.editingTask?.id) {
@@ -146,7 +166,9 @@ fun ReminderNavHost(
             editorState.showTaskEditor && !editorOnTop -> {
                 navigator.popEditorIfPresent()
                 val target = editorState.editingTask?.id?.let(::EditTaskRoute) ?: AddTaskRoute
-                if (editorState.editingTask != null) {
+                if (editorState.editingTask != null &&
+                    navigationState.backStacks[navigationState.topLevelRoute]?.contains(SearchRoute) != true
+                ) {
                     navigator.navigate(CalendarRoute)
                     onAction(TaskUserAction.SetHomeTab(HomeTab.CALENDAR))
                 }
@@ -204,23 +226,55 @@ fun ReminderNavHost(
         entry<MoreRoute> {
             MoreScreen(
                 navigation = moreNavigation,
+                favorites = uiState.preferences.moreFavorites,
+                onSaveFavorites = { onSettingsAction(SettingsUserAction.SetMoreFavorites(it)) },
                 lastBackupAtEpochMillis = uiState.preferences.lastBackupAtEpochMillis,
+            )
+        }
+        entry<SearchRoute> {
+            val commands = mapOf(
+                "settings" to (R.string.settings_menu to SettingsRoute),
+                "backup" to (R.string.data_management_title to BackupRoute),
+                "places" to (R.string.places_title to PlacesRoute()),
+            )
+            val commandItems = commands.map { (id, command) ->
+                CommandPaletteItem(id, stringResource(command.first))
+            }
+            SearchScreen(
+                search = { catalog.searchHits(it, uiState.activeTasks, commandItems) },
+                onBack = dropUnlessResumed { navigator.goBack() },
+                onHit = { hit ->
+                    when (hit.type) {
+                        GlobalSearchHitType.TASK -> uiState.activeTasks.find { it.id == hit.id }
+                            ?.let(homeNavigation.onOpenEditTask)
+                        GlobalSearchHitType.PERSON -> navigator.navigate(PeopleRoute(hit.id))
+                        GlobalSearchHitType.ASSET -> navigator.navigate(AssetsRoute(hit.id))
+                        GlobalSearchHitType.PROJECT -> navigator.navigate(ProjectsRoute(hit.id))
+                        GlobalSearchHitType.GOAL -> navigator.navigate(GoalsRoute(hit.id))
+                        GlobalSearchHitType.CATEGORY -> navigator.navigate(CategoriesRoute(hit.id))
+                        GlobalSearchHitType.COMMAND -> commands[hit.subtitle]?.second
+                            ?.let(navigator::navigate)
+                    }
+                },
             )
         }
         entry<SettingsRoute> {
             SettingsScreen(
                 preferences = uiState.preferences,
                 categories = catalog.categories,
-                hasWebDavPassword = settingsUi.hasWebDavPassword,
-                syncConflictPreview = settingsUi.syncConflictPreview,
                 onBack = dropUnlessResumed { navigator.goBack() },
-                onOpenBackup = dropUnlessResumed { navigator.navigate(BackupRoute) },
+                onOpenBackup = homeNavigation.onOpenBackup,
+                onOpenPlace = { key -> navigator.navigate(PlacesRoute(key)) },
                 onAction = onSettingsAction,
             )
         }
         entry<BackupRoute> {
             BackupScreen(
-                onBack = dropUnlessResumed { navigator.goBack() },
+                onBack = dropUnlessResumed {
+                    onBackupAction(BackupUserAction.CancelBackupRestore)
+                    onSettingsAction(SettingsUserAction.CancelSyncPullPreview)
+                    navigator.goBack()
+                },
                 onExport = { onBackupAction(BackupUserAction.ExportBackup(it)) },
                 onExportEncrypted = { uri, passphrase ->
                     onBackupAction(BackupUserAction.ExportEncryptedBackup(uri, passphrase))
@@ -228,29 +282,41 @@ fun ReminderNavHost(
                 onExportIcs = { onBackupAction(BackupUserAction.ExportIcsBackup(it)) },
                 onImportIcs = { onBackupAction(BackupUserAction.ImportIcsBackup(it)) },
                 onImport = { uri, passphrase ->
-                    onBackupAction(BackupUserAction.ImportBackup(uri, passphrase))
+                    onBackupAction(BackupUserAction.PrepareBackupRestore(uri, passphrase))
                 },
-                pendingEncryptedImportUri = pendingEncryptedImportUri,
+                importState = backupImport,
+                onConfirmRestore = { onBackupAction(BackupUserAction.ConfirmBackupRestore) },
+                onCancelRestore = { onBackupAction(BackupUserAction.CancelBackupRestore) },
                 lastBackupAtEpochMillis = uiState.preferences.lastBackupAtEpochMillis,
-            ) {
-                onBackupAction(BackupUserAction.CancelEncryptedImport)
-            }
+                lastSyncAtEpochMillis = uiState.preferences.lastG1SyncAtEpochMillis,
+                syncContent = {
+                    DataSyncSection(
+                        preferences = uiState.preferences,
+                        hasWebDavPassword = settingsUi.hasWebDavPassword,
+                        syncConflictPreview = settingsUi.syncConflictPreview,
+                        onAction = onSettingsAction,
+                    )
+                },
+            )
         }
-        entry<CategoriesRoute> {
+        entry<CategoriesRoute> { key ->
             CategoryManagementScreen(
-                categories = catalog.categories,
+                categories = key.recordId?.let { id -> catalog.categories.filter { it.id == id } }
+                    ?: catalog.categories,
                 onBack = dropUnlessResumed { navigator.goBack() },
                 onAddCategory = { onCatalogAction(CatalogUserAction.AddCategory(it)) },
                 onEditCategory = { onCatalogAction(CatalogUserAction.UpdateCategory(it)) },
                 onDeleteCategory = { onCatalogAction(CatalogUserAction.DeleteCategory(it)) },
             )
         }
-        entry<PeopleRoute> {
+        entry<PeopleRoute> { key ->
             PeopleScreen(
-                people = catalog.people,
+                people = key.recordId?.let { id -> catalog.people.filter { it.id == id } }
+                    ?: catalog.people,
                 linkedTasksByPersonId = taskLinks.byPersonId,
                 lastImportBatchId = catalog.lastImportBatchId,
                 mergeCandidates = catalog.mergeCandidates,
+                initialRecordId = key.recordId,
                 onBack = dropUnlessResumed { navigator.goBack() },
                 onUpsertPerson = { onCatalogAction(CatalogUserAction.UpsertPerson(it)) },
                 onArchivePerson = { onCatalogAction(CatalogUserAction.ArchivePerson(it)) },
@@ -303,10 +369,12 @@ fun ReminderNavHost(
                 advancedLifeToolsEnabled = uiState.preferences.advancedLifeToolsEnabled,
             )
         }
-        entry<AssetsRoute> {
+        entry<AssetsRoute> { key ->
             AssetsScreen(
-                assets = catalog.assets,
+                assets = key.recordId?.let { id -> catalog.assets.filter { it.id == id } }
+                    ?: catalog.assets,
                 linkedTasksByAssetId = taskLinks.byAssetId,
+                initialRecordId = key.recordId,
                 onBack = dropUnlessResumed { navigator.goBack() },
                 onUpsertAsset = { onCatalogAction(CatalogUserAction.UpsertAsset(it)) },
                 onArchiveAsset = { onCatalogAction(CatalogUserAction.ArchiveAsset(it)) },
@@ -340,20 +408,23 @@ fun ReminderNavHost(
                 onOpenTask = { task -> onAction(TaskUserAction.ShowEditTaskDialog(task)) },
             )
         }
-        entry<ProjectsRoute> {
+        entry<ProjectsRoute> { key ->
             ProjectsScreen(
-                projects = catalog.projects,
+                projects = key.recordId?.let { id -> catalog.projects.filter { it.id == id } }
+                    ?: catalog.projects,
                 categories = catalog.categories,
                 linkedTasksByProjectId = taskLinks.byProjectId,
+                initialRecordId = key.recordId,
                 onBack = dropUnlessResumed { navigator.goBack() },
                 onUpsertProject = { onCatalogAction(CatalogUserAction.UpsertProject(it)) },
                 onArchiveProject = { onCatalogAction(CatalogUserAction.ArchiveProject(it)) },
                 onOpenTask = { task -> onAction(TaskUserAction.ShowEditTaskDialog(task)) },
             )
         }
-        entry<GoalsRoute> {
+        entry<GoalsRoute> { key ->
             GoalsScreen(
-                goals = catalog.goals,
+                goals = key.recordId?.let { id -> catalog.goals.filter { it.id == id } }
+                    ?: catalog.goals,
                 categories = catalog.categories,
                 projects = catalog.projects,
                 habits = uiState.activeTasks.filter { it.kind == LifeItemKind.HABIT },
@@ -364,9 +435,18 @@ fun ReminderNavHost(
                 onArchiveGoal = { onCatalogAction(CatalogUserAction.ArchiveGoal(it)) },
             )
         }
-        entry<PlacesRoute> {
+        entry<PlacesRoute> { route ->
             PlacesScreen(
                 places = catalog.places,
+                selectedPlaceKey = route.placeKey,
+                activeTasks = uiState.activeTasks,
+                onClearCoordinates = { key ->
+                    when (key) {
+                        SavedPlaceKeys.HOME -> onSettingsAction(SettingsUserAction.ClearHomeLocation)
+                        SavedPlaceKeys.WORK -> onSettingsAction(SettingsUserAction.ClearWorkLocation)
+                        else -> Unit
+                    }
+                },
                 onBack = dropUnlessResumed { navigator.goBack() },
                 onUpsertPlace = { onCatalogAction(CatalogUserAction.UpsertPlace(it)) },
                 onArchivePlace = { onCatalogAction(CatalogUserAction.ArchivePlace(it)) },
@@ -393,8 +473,9 @@ fun ReminderNavHost(
                 onSaveTemplate = { name, form ->
                     onAction(TaskUserAction.SaveTaskTemplate(name, form))
                 },
-                onManageCategories = dropUnlessResumed { navigator.navigate(CategoriesRoute) },
+                onManageCategories = dropUnlessResumed { navigator.navigate(CategoriesRoute()) },
                 preferredKind = editorState.editorPreferredKind,
+                quickAddDraft = editorState.quickAddDraft,
                 preferences = uiState.preferences,
                 initialDate = uiState.selectedDate,
                 defaultNotificationTime = uiState.preferences.defaultNotificationTime,
@@ -433,14 +514,16 @@ fun ReminderNavHost(
                 onSaveTemplate = { name, form ->
                     onAction(TaskUserAction.SaveTaskTemplate(name, form))
                 },
-                onManageCategories = dropUnlessResumed { navigator.navigate(CategoriesRoute) },
+                onManageCategories = dropUnlessResumed { navigator.navigate(CategoriesRoute()) },
                 editingTask = editingTask,
                 preferredKind = editingTask?.kind ?: editorState.editorPreferredKind,
                 preferences = uiState.preferences,
                 defaultNotificationTime = uiState.preferences.defaultNotificationTime,
                 defaultRemindBeforeMinutes = uiState.preferences.defaultRemindBeforeMinutes,
                 defaultCategoryId = uiState.preferences.defaultCategoryId,
-                attachments = editorState.attachmentsForEditingTask,
+                attachments = editorState.attachmentsForEditingTask
+                    .takeIf { editorState.editingTask?.id == key.taskId }
+                    .orEmpty(),
                 onAddAttachment = { uri, name, mime ->
                     val taskId = editingTask?.id ?: return@AddTaskScreen
                     onAction(
@@ -471,9 +554,16 @@ fun ReminderNavHost(
             }
             FocusScreen(
                 task = focusTask,
+                session = focusState.session?.takeIf { it.taskId == key.taskId },
+                ready = focusState.ready,
+                onStart = onFocusStart,
+                onPause = onFocusPause,
+                onResume = onFocusResume,
+                onStop = onFocusStop,
                 preferences = uiState.preferences,
                 onBack = dropUnlessResumed { navigator.goBack() },
                 onComplete = { taskId ->
+                    onFocusStop(taskId)
                     onAction(TaskUserAction.UpdateTaskCompletion(taskId, isCompleted = true))
                     navigator.goBack()
                 },
@@ -496,6 +586,9 @@ fun ReminderNavHost(
                     label = { Text(stringResource(item.labelRes)) },
                     selected = selected,
                     onClick = {
+                        if (navigationState.currentKey() == BackupRoute) {
+                            onBackupAction(BackupUserAction.CancelBackupRestore)
+                        }
                         navigator.navigate(item.route)
                         onAction(TaskUserAction.SetHomeTab(item.homeTab))
                     },
@@ -514,7 +607,12 @@ fun ReminderNavHost(
             NavDisplay(
                 entries = navigationState.toDecoratedEntries(entryProvider),
             ) {
-                val leavingEditor = navigationState.currentKey().isTaskEditor()
+                val previousRoute = navigationState.currentKey()
+                if (previousRoute == BackupRoute) {
+                    onBackupAction(BackupUserAction.CancelBackupRestore)
+                    onSettingsAction(SettingsUserAction.CancelSyncPullPreview)
+                }
+                val leavingEditor = previousRoute.isTaskEditor()
                 navigator.goBack()
                 if (leavingEditor) {
                     onAction(TaskUserAction.HideTaskEditor)
