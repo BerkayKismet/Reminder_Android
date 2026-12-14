@@ -4,6 +4,7 @@ import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Task
 import java.time.LocalTime
 
+
 data class TimeBlock(
     val task: Task,
     val start: LocalTime,
@@ -16,6 +17,7 @@ object TimeBlockPlanner {
         return tasks
             .filter {
                 !it.isArchived &&
+                    UndatedInboxRules.canAppearInTimeBlocks(it) &&
                     (it.kind == LifeItemKind.TASK ||
                         it.kind == LifeItemKind.EVENT ||
                         it.kind == LifeItemKind.REMINDER)

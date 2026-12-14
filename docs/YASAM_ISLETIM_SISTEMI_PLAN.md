@@ -41,8 +41,8 @@ Her yeni ekranın tek bir amacı olsun. Aşağıdakiler kullanıcı açısından
 
 | Öncelik | Kullanıcı ihtiyacı | İlgili işler |
 | --- | --- | --- |
-| P0 | İşimi bulayım, dikkatimi ve verimi kaybetmeyeyim | [Veri güveni](#s), [odak sayacı](#x) |
-| P1 | Aklımdakini yazayım, gerçekçi bir gün planlayayım | [Kayıt ve arama](#t), [takvim](#u), [hatırlatmalar](#v) |
+| P0 | İşimi bulayım, dikkatimi ve verimi kaybetmeyeyim | [odak sayacı](#x) |
+| P1 | Aklımdakini yazayım, gerçekçi bir gün planlayayım | [takvim](#u), [hatırlatmalar](#v) |
 | P1 | Uzun işleri sürdüreyim, yazdığımı bulayım | [Projeler](#w), [rutinler](#x), [notlar ve günlük](#y) |
 | P2 | Evde işleri birlikte yönetelim | [İnsanlar ve aile](#z), [envanter](#aa), [mutfak](#ab) |
 | P2 | İhtiyacım olan alanları seçeyim | [Bütçe](#ac), [kişisel takip](#ad), [okul, iş ve seyahat](#ae) |
@@ -51,45 +51,11 @@ Her yeni ekranın tek bir amacı olsun. Aşağıdakiler kullanıcı açısından
 **Sıralama ve kapsam**
 
 - Önce temel akışları düzelt. Erişilebilirlik ve gizlilik her işin parçası. P2 araçları ilgili alan veya şablon içinden açılır. Her özellik için ayrı sekme, FAB seçeneği, ayar veya günlük kart ekleme.
-- U1 ile plan saatini ayırdıktan sonra boşluk ve kapasiteyi hesapla (U5–U6). Haftaya dağıtmayı (U7) bunların üzerine kur. T4’teki doğal dil ile tekrar girişi U8’deki kuralları kullansın.
-- Yedeği denetleme (S5) seçerek kurtarmadan (AG6) önce gelsin. Şema gerektiren işleri birlikte değerlendir. Yerel veritabanını yeniden oluşturan güncellemeden **önce** eski sürümde alınmış yedeğin yeni sürümde açıldığını kontrol et.
+- U1 ile plan saatini ayırdıktan sonra boşluk ve kapasiteyi hesapla (U5–U6). Haftaya dağıtmayı (U7) bunların üzerine kur. U8 seçili hafta günü serisini T4 NL girişi ve FlexibleRepeatRules üzerine tamamlasın.
+- Seçerek kurtarma (AG6) yedek denetimine dayanır. Şema gerektiren işleri birlikte değerlendir. Yerel veritabanını yeniden oluşturan güncellemeden **önce** eski sürümde alınmış yedeğin yeni sürümde açıldığını kontrol et.
 - Ortak liste paketini ve çakışma incelemesini (Z4–Z5) sorumlu atama ve dönüşümden (Z6–Z7) önce tamamla. Aile panosunda son alınan kopyanın zamanını koru. Otomatik gönderimde G1’in uzak kopyayı koruma kuralı geçerli.
 - Görev, etkinlik, not, hatırlatma ve alışkanlık türlerini tekrar kullan. Örneğin ders bir etkinlik, sınava çalışma bir proje, abonelik bir Finans görevi olabilir. Bağımsız geçmiş ve envanter kayıtlarını ayrı değerlendir.
 - Bir işi README’ye taşırken bu özetteki ilgili atıfları da güncelle. Kalan maddelerin kimliklerini değiştirme.
-
-<a id="s"></a>
-
-### S — Kayıp işi geri getirme ve veri güveni
-
-Yanlış silme, yarım kalan düzenleme ve yanlış yedeği seçme durumlarını geri döndürülebilir kılalım.
-
-- [ ] **S1 · Çöp kutusu** — Geri al süresi geçse bile silinen görevi 30 gün içinde alt görevleri ve ekleriyle geri getirebilirim. Çöpteyken bildirim gelmez, geri dönünce yalnızca gelecek alarmlar kurulur.
-- [ ] **S2 · Yerel taslak** — Görev veya günlük yazarken uygulama kapansa da taslağa dönebilirim. Vazgeçtiğim taslak asıl kaydın üzerine yazılmaz.
-- [ ] **S3 · Yazma hatasından dönüş** — Kaydetme başarısız olursa girdiğim alanlar korunur. Yeniden denediğimde tek kayıt oluşur.
-- [ ] **S5 · Yedeği denetle** — Seçtiğim yedeğin açılabildiğini, sürümünü ve ek bütünlüğünü geri yüklemeden kontrol edebilirim. Bozuk dosya veya yanlış parola durumunda başka dosya seçebilir ya da tekrar deneyebilirim.
-- [ ] **S6 · Sürümlü yedekler** — Seçtiğim klasörde tarihli şifreli kopyalar arasında gezinebilirim. Yeni kopya doğrulanamazsa son sağlam kopya silinmez.
-- [ ] **S7 · Eşitleme farkı** — Eşitleme parolasını girdikten sonra kayıt sayıları eşit olsa da değişen başlıkları ve yalnızca bir tarafta bulunan kayıtları görebilirim. İncelemeden çıkınca iki kopya da korunur ve otomatik gönderim uzak değişikliği ezmez.
-- [ ] **S8 · Bağlantıyı onar** — Klasör izni kalkarsa veya WebDAV erişimi kesilirse son başarılı işlem ile hatanın zamanı ayrı görünür. Erişimi yenileyince hedef tekrar kontrol edilir.
-- [ ] **S9 · Depolama yönetimi** — Ekleri boyuta ve bağlı kayda göre inceleyebilirim. Temizlik öncesi hangi dosyaların silineceğini görürüm, kullanımda olan dosyalar otomatik silinmez.
-- [ ] **S10 · Gizli içerik** — Kilitliyken bildirim, widget ve son uygulamalar görünümünde seçtiğim özel içerik gizlenir. Kısayoldan özel bir kayda erişmek veya onu değiştirmek için kilidi açarım.
-
-<a id="t"></a>
-
-### T — Hızlı kayıt ve tekrar bulma
-
-Bir fikri kaydetmek için tarih uydurmayayım. Sonra nerede olduğunu hatırlamasam da bulabileyim.
-
-- [ ] **T1 · Tarihsiz gelen kutusu** — Yalnızca başlıkla kaydettiğim tarihsiz iş gecikenlere, zaman bloklarına veya alarmlara girmez. Planladığımda aynı kayıt seçilen güne taşınır.
-- [ ] **T2 · Çok satırlı ekleme** — Yapıştırılan satırları ayrı işler veya tek kontrol listesi olarak önizleyebilirim. Boş satırlar atlanır, hatalı satırı metni kaybetmeden düzeltebilirim.
-- [ ] **T3 · Android paylaşımından yakala** — Başka bir uygulamadan metin, bağlantı veya dosya gönderince düzenlenebilir taslak açılır. Dosya okunamazsa metinle devam edebilirim.
-- [ ] **T4 · Türkçe hızlı ekleme** — “Her salı ve perşembe 18.30 yüzme 45 dk” için günler, saat ve süre kaydetmeden görünür. Belirsiz ifadeyi tek dokunuşla başlığa geri alabilirim.
-- [ ] **T5 · Kayıt kopyalama** — Bir işi yeni tarihe alt görevleriyle kopyalayabilirim. Tamamlanma, eski seri ve erteleme geçmişi yeni işe taşınmaz.
-- [ ] **T6 · Çoklu etiketler** — Aynı öğeye “telefon” ve “okul” etiketleri verip ikisini birlikte süzebilirim. Etiketleri birleştirince kayıtlar çoğalmaz.
-- [ ] **T7 · Kayıtlı görünümler** — “Evde, 15 dakikadan kısa, açık” filtresini adlandırıp sabitleyebilirim. Yeni eşleşen işler otomatik görünür.
-- [ ] **T8 · Arama kapsamı** — Yer, liste, alt görev ve ek adlarını türlerine göre arayabilirim. İlk 12 sonuç dışında kalan eşleşmelere de ulaşabilirim.
-- [ ] **T9 · Yazım toleransı** — “cagri” sorgusu “Çağrı”yı bulur ve tam eşleşmeler önce gelir. Sonuç yoksa daraltan filtreleri tek hamlede kaldırabilirim.
-- [ ] **T10 · Toplu düzenleme** — Seçilen işleri istediğim tarihe, alana veya projeye taşıyabilirim. Kısmi hatada yalnızca başarısız olanları tekrar deneyebilirim.
-- [ ] **T11 · Şablon kitaplığı** — Kendi şablonlarımı düzenleyebilir, çoğaltabilir ve sıralayabilirim. Şablonu silince ondan üretilmiş görevler korunur.
 
 <a id="u"></a>
 
@@ -148,8 +114,6 @@ Hatırlatmayı kurarken ne zaman çalışacağını, kaçırdığımda ne olduğ
 
 Plan değiştiğinde kullanıcının tercihi puanlamanın önüne geçsin.
 
-- [ ] **X2 · Odak geçmişi** — Tamamlanan süreyi göreve işleyip tahminle karşılaştırabilirim. Yarım kalan oturumu kaydedebilir veya atabilirim.
-- [ ] **X3 · Çalışma ve mola döngüleri** — Çalışma, kısa mola ve tur sayısını seçebilirim. Molayı atlamak görevi tamamlamaz.
 - [ ] **X4 · Bugünün üçünü seç** — Odak listesindeki öneriyi değiştirebilir ve kendi seçimimi sabitleyebilirim. Otomatik sıralama gün içinde bu seçimi bozmaz.
 - [ ] **X5 · Vaktime ve enerjime göre öner** — “10 dakikam var, düşük enerji” seçince uygun ve engelsiz işler gerekçesiyle görünür. Eşleşme yoksa koşulu gevşetebilirim.
 - [ ] **X6 · İşi küçük parçalara böl** — Uzun işi farklı günlere çalışma parçaları olarak dağıtabilirim. Bir parçayı bitirmek ana işi otomatik kapatmaz.

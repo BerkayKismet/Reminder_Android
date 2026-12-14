@@ -12,8 +12,9 @@ object TaskDueStatus {
         now: LocalTime = LocalTime.now()
     ): Boolean {
         if (task.isCompleted) return false
-        if (task.date.isBefore(today)) return true
-        if (task.date.isAfter(today)) return false
+        val date = task.date ?: return false
+        if (date.isBefore(today)) return true
+        if (date.isAfter(today)) return false
         if (!task.hasNotification) return false
         return !task.notificationTime.isAfter(now)
     }

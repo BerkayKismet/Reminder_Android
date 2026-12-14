@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.lifeos.domain.ReminderOffsets
+import com.example.lifeos.domain.TaskTemplateRules
 import com.example.lifeos.domain.model.RepeatType
 import com.example.lifeos.domain.model.TaskTemplate
 import com.example.lifeos.domain.repository.TaskTemplateRepository
@@ -30,43 +31,49 @@ class DefaultTaskTemplateRepository @Inject constructor(
 
     override val templatesFlow: Flow<List<TaskTemplate>> =
         context.templateDataStore.data.map { prefs ->
-            val raw = prefs[Keys.TEMPLATES_JSON]
-            if (raw.isNullOrBlank()) {
-                DEFAULT_TEMPLATES
-            } else {
-                parseTemplates(raw).ifEmpty { DEFAULT_TEMPLATES }
-            }
+            currentTemplates(prefs)
         }
 
     override suspend fun saveTemplate(template: TaskTemplate) {
         context.templateDataStore.edit { prefs ->
-            val current = prefs[Keys.TEMPLATES_JSON]
-                ?.let(::parseTemplates)
-                ?.toMutableList()
-                ?: DEFAULT_TEMPLATES.toMutableList()
-            val index = current.indexOfFirst { it.id == template.id }
-            if (index >= 0) {
-                current[index] = template.copy(builtIn = false)
-            } else {
-                current += template.copy(
-                    id = template.id.ifBlank { UUID.randomUUID().toString() },
-                    builtIn = false
-                )
-            }
-            prefs[Keys.TEMPLATES_JSON] = encodeTemplates(current)
+            val current = currentTemplates(prefs)
+            val toSave = template.copy(
+                id = template.id.ifBlank { UUID.randomUUID().toString() },
+                name = TaskTemplateRules.normalizeName(template.name) ?: return@edit,
+                title = TaskTemplateRules.normalizeTitle(template.title) ?: return@edit,
+                description = TaskTemplateRules.normalizeDescription(template.description),
+                builtIn = false,
+            )
+            prefs[Keys.TEMPLATES_JSON] = encodeTemplates(
+                TaskTemplateRules.upsert(current, toSave),
+            )
         }
     }
 
     override suspend fun deleteTemplate(templateId: String) {
+        // Yalnızca DataStore şablon listesi; Room görevlerine dokunulmaz (T11).
         context.templateDataStore.edit { prefs ->
-            val current = prefs[Keys.TEMPLATES_JSON]
-                ?.let(::parseTemplates)
-                ?.toMutableList()
-                ?: DEFAULT_TEMPLATES.toMutableList()
-            current.removeAll { it.id == templateId && !it.builtIn }
-            // If user deletes a built-in, persist the remaining list so defaults stay customizable.
-            current.removeAll { it.id == templateId }
-            prefs[Keys.TEMPLATES_JSON] = encodeTemplates(current)
+            val current = currentTemplates(prefs)
+            prefs[Keys.TEMPLATES_JSON] = encodeTemplates(
+                TaskTemplateRules.remove(current, templateId),
+            )
+        }
+    }
+
+    override suspend fun replaceAll(templates: List<TaskTemplate>) {
+        context.templateDataStore.edit { prefs ->
+            prefs[Keys.TEMPLATES_JSON] = encodeTemplates(
+                templates.take(TaskTemplateRules.MAX_TEMPLATES),
+            )
+        }
+    }
+
+    private fun currentTemplates(prefs: Preferences): List<TaskTemplate> {
+        val raw = prefs[Keys.TEMPLATES_JSON]
+        return if (raw.isNullOrBlank()) {
+            DEFAULT_TEMPLATES
+        } else {
+            parseTemplates(raw).ifEmpty { DEFAULT_TEMPLATES }
         }
     }
 

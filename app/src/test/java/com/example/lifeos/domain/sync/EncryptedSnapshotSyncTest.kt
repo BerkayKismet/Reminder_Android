@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EncryptedSnapshotSyncTest {
@@ -68,6 +69,30 @@ class EncryptedSnapshotSyncTest {
     }
 
     @Test
+    fun leavingPullPreviewKeepsBothCopiesAndBlocksAutomaticOverwrite() = runBlocking {
+        val fixture = Fixture()
+        val remotePlain = """{"tasks":[{"id":9,"title":"uzak başlık"}]}"""
+        val remoteSnapshot = SyncSnapshot(
+            BackupEnvelope.encryptDocument(remotePlain, fixture.secret),
+            18,
+            2L,
+        )
+        fixture.transport.remote = remoteSnapshot
+
+        val prepared = fixture.sync.preparePull(fixture.secret) as PreparedSyncPull.Ready
+        assertTrue(prepared.preview.hasRecordDiffs)
+        // İncelemeden çık = confirmPull çağırma
+        assertEquals(Fixture.LOCAL, fixture.backup.local)
+        assertEquals(remoteSnapshot, fixture.transport.remote)
+        assertNull(fixture.checkpoints.value)
+
+        assertEquals(SyncResult.Skipped, fixture.sync.uploadAutomatically(fixture.secret))
+        assertEquals(Fixture.LOCAL, fixture.backup.local)
+        assertEquals(remoteSnapshot, fixture.transport.remote)
+        assertEquals(0, fixture.transport.uploads)
+    }
+
+    @Test
     fun failedPullDoesNotUploadOrAdvanceCheckpoint() = runBlocking {
         val fixture = Fixture()
         fixture.transport.pullFailure = SyncPullResult.Failed("unavailable")
@@ -113,6 +138,13 @@ class EncryptedSnapshotSyncTest {
         override suspend fun exportIcsToUri(uriString: String) = error("unused")
         override suspend fun importIcsFromUri(uriString: String, defaultCategoryId: Long): Int = error("unused")
         override suspend fun prepareRestore(uriString: String, passphrase: CharArray?) = error("unused")
+        override suspend fun listVersionedBackups(folderUriString: String) = error("unused")
+        override suspend fun exportVerifiedVersionedEncrypted(
+            folderUriString: String,
+            passphrase: CharArray,
+            nowEpochMillis: Long,
+        ) = error("unused")
+        override fun takeVersionedBackupFolderPermission(folderUriString: String) = error("unused")
     }
 
     private class MemoryTransport(var remote: SyncSnapshot?) : SyncTransport {

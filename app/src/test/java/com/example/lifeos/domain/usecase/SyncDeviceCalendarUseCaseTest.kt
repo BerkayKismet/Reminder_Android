@@ -151,9 +151,11 @@ class SyncDeviceCalendarUseCaseTest {
             carrier: com.example.lifeos.domain.model.SyncCarrier,
         ) = Unit
         override suspend fun setSyncFolderUri(uri: String?) = Unit
+        override suspend fun setVersionedBackupFolderUri(uri: String?) = Unit
         override suspend fun setWebDavUrl(url: String?) = Unit
         override suspend fun setWebDavUsername(username: String?) = Unit
         override suspend fun setLastG1SyncAtEpochMillis(epochMillis: Long?) = Unit
+        override suspend fun setLastSyncErrorAtEpochMillis(epochMillis: Long?) = Unit
         override suspend fun setAutoSyncInterval(
             interval: com.example.lifeos.domain.model.AutoSyncInterval,
         ) = Unit
@@ -230,19 +232,26 @@ class SyncDeviceCalendarUseCaseTest {
         override suspend fun getSchedulableTasks(from: LocalDate) = unused()
         override suspend fun getAllTasks() = unused()
         override fun observeActiveTasks() = unused()
+        override fun observeTrashedTasks() = unused()
+        override suspend fun getTrashedTasks() = unused()
         override fun observeInboxNotes() = unused()
         override suspend fun getInboxNotes() = unused()
+        override fun observeUndatedInbox() = unused()
+        override suspend fun getUndatedInbox() = unused()
         override fun observeContextReminders() = unused()
         override suspend fun getSchedulableContextReminders() = unused()
         override suspend fun insertTask(task: Task) = unused()
         override suspend fun restoreTask(task: Task) = unused()
+        override suspend fun restoreFromTrash(taskId: Long) = unused()
         override suspend fun updateTask(task: Task) = unused()
         override suspend fun deleteTask(task: Task) = unused()
         override suspend fun deleteTaskCompletely(task: Task) = unused()
+        override suspend fun purgeTask(task: Task) = unused()
+        override suspend fun purgeExpiredTrash(nowEpochMillis: Long) = unused()
         override suspend fun updateTaskCompletion(id: Long, isCompleted: Boolean) = unused()
         override suspend fun updateTaskArchived(id: Long, isArchived: Boolean) = unused()
         override suspend fun reorderTasks(orderedIds: List<Long>) = unused()
-        override suspend fun nextManualOrder(date: LocalDate) = unused()
+        override suspend fun nextManualOrder(date: LocalDate?) = unused()
         override suspend fun replaceAllTasks(tasks: List<Task>) = unused()
         override suspend fun getTaskDatesInRange(startDate: LocalDate, endDate: LocalDate) = unused()
         override suspend fun getEventDatesInRange(startDate: LocalDate, endDate: LocalDate) = unused()

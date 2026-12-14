@@ -88,6 +88,21 @@ class UserOwnedStorageSyncTransport @Inject constructor(
         context.contentResolver.takePersistableUriPermission(uri, flags)
     }
 
+    /** S8: kalıcı izin ve yazılabilirlik; dosya I/O yapmadan. */
+    fun hasUsableFolderAccess(treeUriString: String?): Boolean {
+        val raw = treeUriString?.trim().orEmpty()
+        if (raw.isEmpty()) return false
+        val uri = raw.toUri()
+        val hasPersisted = context.contentResolver.persistedUriPermissions.any { permission ->
+            permission.uri == uri &&
+                permission.isReadPermission &&
+                permission.isWritePermission
+        }
+        if (!hasPersisted) return false
+        val tree = DocumentFile.fromTreeUri(context, uri) ?: return false
+        return tree.exists() && tree.canWrite()
+    }
+
     private suspend fun folderUri(): String? =
         userPreferencesRepository.preferencesFlow.first().syncFolderUri
 }

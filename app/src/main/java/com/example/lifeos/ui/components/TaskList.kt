@@ -15,11 +15,14 @@ import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,6 +46,9 @@ import com.example.lifeos.R
 import com.example.lifeos.domain.model.Category
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.ui.TaskShareHelper
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 
 @Composable
 fun TaskList(
@@ -59,6 +65,7 @@ fun TaskList(
     onTaskStarred: (Long) -> Unit = {},
     onTaskFocus: (Task) -> Unit = {},
     onTaskPostponeThisEvening: (Task) -> Unit = {},
+    onTaskCopyToDate: (Task, LocalDate) -> Unit = { _, _ -> },
     onSubTaskCompleted: (Long, String, Boolean) -> Unit = { _, _, _ -> },
     selectionMode: Boolean = false,
     selectedTaskIds: Set<Long> = emptySet(),
@@ -71,6 +78,7 @@ fun TaskList(
 ) {
     var showDeleteDialog by remember { mutableStateOf(value = false) }
     var taskToDelete by remember { mutableStateOf<Task?>(null) }
+    var taskToCopy by remember { mutableStateOf<Task?>(null) }
     val shareContext = LocalContext.current
     val density = LocalDensity.current
     val itemHeightPx = with(density) { 88.dp.toPx() }
@@ -253,6 +261,7 @@ fun TaskList(
                                         onPostponeThisEvening = {
                                             onTaskPostponeThisEvening(task)
                                         },
+                                        onCopyClick = { taskToCopy = task },
                                         onSkipOccurrence = { onTaskSkipped(task) },
                                         onSubTaskCheckedChange = { subTaskId, isChecked ->
                                             onSubTaskCompleted(
@@ -288,6 +297,51 @@ fun TaskList(
     } else {
         Column(modifier = modifier.fillMaxWidth()) {
             content()
+        }
+    }
+
+    val copyingTask = taskToCopy
+    if (copyingTask != null) {
+        val initialDate = copyingTask.date ?: LocalDate.now()
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = initialDate
+                .atStartOfDay(ZoneOffset.UTC)
+                .toInstant()
+                .toEpochMilli(),
+        )
+        DatePickerDialog(
+            onDismissRequest = { taskToCopy = null },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val millis = datePickerState.selectedDateMillis
+                        if (millis != null) {
+                            val date = Instant.ofEpochMilli(millis)
+                                .atZone(ZoneOffset.UTC)
+                                .toLocalDate()
+                            onTaskCopyToDate(copyingTask, date)
+                        }
+                        taskToCopy = null
+                    },
+                ) {
+                    Text(stringResource(R.string.ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { taskToCopy = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        ) {
+            DatePicker(
+                state = datePickerState,
+                title = {
+                    Text(
+                        text = stringResource(R.string.copy_task_date_title),
+                        modifier = Modifier.padding(start = 24.dp, top = 16.dp),
+                    )
+                },
+            )
         }
     }
 

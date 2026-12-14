@@ -2,6 +2,8 @@ package com.example.lifeos.domain.usecase
 
 import com.example.lifeos.domain.LifeLinkRules
 import com.example.lifeos.domain.ReminderOffsets
+import com.example.lifeos.domain.TaskTagRules
+import com.example.lifeos.domain.UndatedInboxRules
 import com.example.lifeos.domain.model.ContextTags
 import com.example.lifeos.domain.model.ContextTriggerType
 import com.example.lifeos.domain.model.GtdStatus
@@ -18,7 +20,7 @@ data class UpdateTaskParams(
     val existing: Task,
     val title: String,
     val description: String,
-    val date: LocalDate = existing.date,
+    val date: LocalDate? = existing.date,
     val isRepeating: Boolean,
     val repeatInterval: Int,
     val repeatType: RepeatType,
@@ -27,6 +29,7 @@ data class UpdateTaskParams(
     val remindBeforeOffsets: List<Int>,
     val categoryId: Long,
     val isStarred: Boolean = false,
+    val isPrivate: Boolean = false,
     val kind: LifeItemKind = LifeItemKind.TASK,
     val estimatedMinutes: Int? = null,
     val habitTargetPerDay: Int = 1,
@@ -36,6 +39,7 @@ data class UpdateTaskParams(
     val doseWindowMinutes: Int? = null,
     val contextTrigger: ContextTriggerType = ContextTriggerType.NONE,
     val contextTag: String? = null,
+    val tags: List<String> = emptyList(),
     val placeKey: String? = null,
     val placeLabel: String? = null,
     val latitude: Double? = null,
@@ -79,22 +83,34 @@ class UpdateTaskUseCase @Inject constructor(
         val isWifiReminder = isReminder && (contextTrigger == ContextTriggerType.WIFI)
         val isBluetoothReminder = isReminder && (contextTrigger == ContextTriggerType.BLUETOOTH)
         val isContextReminder = isLocationReminder || isWifiReminder || isBluetoothReminder
-        val repeating = params.isRepeating && !isHabit && !isNote && !isContextReminder
+        val resolvedDate = UndatedInboxRules.resolvePersistedDate(
+            kind = params.kind,
+            requestedDate = params.date,
+            hasContextTrigger = isContextReminder,
+            fallbackDate = params.existing.date ?: LocalDate.now(),
+        )
+        val repeating = UndatedInboxRules.canRepeat(
+            date = resolvedDate,
+            requestedRepeating = params.isRepeating && !isHabit && !isNote && !isContextReminder,
+        )
         var updated = params.existing.copy(
             title = params.title,
             description = params.description,
-            date = params.date,
+            date = resolvedDate,
             isRepeating = repeating,
             repeatInterval = if (repeating) params.repeatInterval else 0,
             repeatType = if (repeating) params.repeatType else RepeatType.NONE,
             notificationTime = params.notificationTime,
-            hasNotification = when {
-                isNote || isContextReminder -> false
-                else -> params.hasNotification
-            },
+            hasNotification = UndatedInboxRules.shouldEnableNotification(
+                kind = params.kind,
+                date = resolvedDate,
+                requestedHasNotification = params.hasNotification,
+                isContextReminder = isContextReminder,
+            ),
             remindBeforeOffsets = ReminderOffsets.normalize(params.remindBeforeOffsets),
             categoryId = params.categoryId,
             isStarred = params.isStarred,
+            isPrivate = params.isPrivate,
             kind = params.kind,
             estimatedMinutes = if (isNote) null else params.estimatedMinutes,
             habitTargetPerDay = params.habitTargetPerDay.coerceAtLeast(1),
@@ -116,6 +132,7 @@ class UpdateTaskUseCase @Inject constructor(
             },
             contextTrigger = contextTrigger,
             contextTag = ContextTags.normalize(params.contextTag),
+            tags = TaskTagRules.normalizeList(params.tags),
             placeKey = if (isLocationReminder) params.placeKey else null,
             placeLabel = if (isLocationReminder) params.placeLabel else null,
             latitude = if (isLocationReminder) params.latitude else null,
@@ -159,10 +176,11 @@ class UpdateTaskUseCase @Inject constructor(
         taskRepository.updateTask(updated)
 
         val isSeriesAnchor = repeating && (updated.seriesId == updated.id)
-        val newOccurrences = if (isSeriesAnchor) {
+        val until = updated.date?.plusMonths(3)
+        val newOccurrences = if (isSeriesAnchor && until != null) {
             ensureRepeatingTasks.materializeUpcoming(
                 anchor = updated,
-                until = updated.date.plusMonths(3),
+                until = until,
             )
         } else {
             emptyList()

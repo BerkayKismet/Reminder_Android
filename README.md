@@ -12,17 +12,27 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 | [AGENTS.md](AGENTS.md) | Proje mimarisi, kod sözleşmeleri ve IDE/ajan çalışma kuralları |
 | [docs/YASAM_ISLETIM_SISTEMI_PLAN.md](docs/YASAM_ISLETIM_SISTEMI_PLAN.md) | Sıradaki işler ve ürün kapsamı |
 
-Çekirdek + H–P + **Faz Q** (Q1–Q5) tamam. Room **6** (güncel şema; migration yok, destructive recreate), yedek **v17**.
+Çekirdek + H–P + **Faz Q** (Q1–Q5) tamam. Room **11** (güncel şema; migration yok, destructive recreate), yedek **v22**. S1–S3, S5–S10, **T1**–**T11**, **X2**–**X3** eklendi.
 
 ## Özellikler
 
 ### Yaşam öğeleri
 - **Görev / etkinlik / hatırlatma / not / alışkanlık** (`LifeItemKind`); formda tür seçici
-- Alt görevler, yıldız, arşiv, tahmini süre (`estimatedMinutes`), enerji etiketi (`contextTag`)
-- **Yarına bırak** (liste ⋮ / swipe / hub); seçimde bugüne/yarına taşı; formda Bugün / Yarın / Hafta sonu tarih chip’leri
+- Alt görevler, yıldız, **özel içerik** (`isPrivate`), arşiv, tahmini süre (`estimatedMinutes`), enerji etiketi (`contextTag`)
+- **Tarihsiz gelen kutusu** (T1): yalnız başlıkla veya formda **Tarihsiz** chip ile kayıt; gecikenlere, zaman bloklarına ve saatli alarmlara girmez. Bugün hub’dan bugüne/yarına planlanınca aynı kayıt seçilen güne taşınır. Hızlı eklemede tarih/saat ipucu yoksa tarih uydurulmaz
+- **Yarına bırak** (liste ⋮ / swipe / hub); seçimde bugüne/yarına taşı; formda Tarihsiz / Bugün / Yarın / Hafta sonu tarih chip’leri
 - Tamamlama snackbar **Geri al** (sil undo ile aynı dil)
+- **Çöp kutusu** (S1): silinen görevler 30 gün soft-delete; alt görevler ve ekler korunur. Çöpte bildirim yok; geri getirince yalnızca gelecek alarmlar kurulur. Daha fazla → Çöp kutusu; süresi dolanlar açılışta temizlenir
+- **Yerel taslak** (S2): görev formu ve günlük yazarken uygulama kapanırsa taslak DataStore’da kalır; tekrar açınca geri yüklenir. Vazgeçilen taslak Room kaydının üzerine yazılmaz
+- **Yazma hatasından dönüş** (S3): kaydetme başarısız olursa form/taslak açık kalır; aynı girdiyi yeniden denemek çift kayıt oluşturmaz (pending fingerprint → update). Güncelleme iptal edilen alarmları geri yükler
 - Tekrarlayan öğeler; birden fazla hatırlatma offset’i; **Bu seferi atla** (seriyi silmeden; tombstone `isSkipped`)
 - Hızlı ekleme (doğal dil + sesli: `yarın 15:00 doktor`, `alışkanlık su`, `eve gelince süt`, `@anne ara`)
+- **Türkçe hızlı ekleme** (T4): `Her salı ve perşembe 18.30 yüzme 45 dk` için günler, saat ve süre kaydetmeden chip olarak görünür; istemediğin ipucuna dokununca ifade başlıkta kalır. Süre `estimatedMinutes`, “her …” haftalık tekrara yazılır (çoklu gün serisinin tam materyalizasyonu U8)
+- **Çok satırlı ekleme** (T2): yapıştırılan satırlar ayrı işler veya tek kontrol listesi olarak önizlenir; boş satırlar atlanır, hatalı satır metni kaybetmeden düzeltilir
+- **Android paylaşımından yakala** (T3): başka uygulamadan metin, bağlantı veya dosya gönderince düzenlenebilir görev taslağı açılır; dosya okunamazsa metin/başlıkla devam edilebilir
+- **Kayıt kopyalama** (T5): liste ⋮ → Kopyala… ile yeni tarih seçilir; alt görevler gelir, tamamlanma / eski seri / erteleme geçmişi taşınmaz
+- **Çoklu etiketler** (T6): forma “telefon” ve “okul” gibi etiketler eklenir; filtrede ikisini seçince yalnız ikisine de sahip kayıtlar kalır (AND). Etiketleri birleştirince aynı kayıttaki çakışmalar tekilleşir, yeni kayıt oluşmaz
+- **Kayıtlı görünümler** (T7): yer, süre üst sınırı, açık/etiket/alan vb. filtreyi adlandırıp sabitleyebilirsin (ör. “Evde, ≤15 dk, açık”). Anlık kopya değil; yeni eşleşen işler seçili görünümde otomatik görünür. DataStore’da kalır (Room/yedek şeması değişmez)
 - **Günlük** (`journal_entries`); Bugün hub’da “bugünün günlüğü”; FAB’dan da
 - **Ekler** (`attachments`): app files kopyası; görev/kişi/varlık/proje FK; yedekte dosya içeriği
 - Paylaşılan liste **alışveriş / checklist** şablonları
@@ -36,7 +46,10 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 - **Projeler** (`projects` + `tasks.projectId`); form ve Bugün/Alanlar filtre
 - **Hedefler** (`goals`: metrik, dönem, `categoryId`, isteğe bağlı `projectId` / `linkedHabitId`); ilerleme habit log veya proje görevlerinden
 - Alanlar dashboard: açık proje, hedef ilerleme, haftalık yük
-- Üst çubuktan tek global arama. Görev, kişi, varlık, proje, hedef ve alan sonuçları seçilen kaydı açar. Geri dönünce arama sorgusu korunur. Ayarlar, Yedek ve Yerler komutları Plan filtresinden bağımsız çalışır.
+- Üst çubuktan tek global arama. Görev, kişi, varlık, proje, hedef, alan, **yer**, **liste**, **alt görev** ve **ek** sonuçları tür etiketiyle görünür; seçilen kayıt (veya ekin bağlı olduğu kayıt) açılır (T8). İlk 12 sonucun ötesindeki eşleşmeler **Daha fazla** ile açılır. Geri dönünce arama sorgusu korunur. Ayarlar, Yedek ve Yerler komutları Plan filtresinden bağımsız çalışır.
+- **Yazım toleransı** (T9): `cagri` sorgusu «Çağrı»yı bulur (Türkçe aksan / ı–i katlama); Plan ve global aramada tam eşleşmeler katlanmış eşleşmelerden önce gelir. Sonuç yokken açık daraltan filtreler **Filtreleri kaldır** ile tek hamlede temizlenir (arama metni kalır).
+- **Toplu düzenleme** (T10): çoklu seçimde seçilen işleri istediğin tarihe, alana veya projeye taşıyabilirsin. Kısmi hatada yalnızca başarısız olanlar seçimde kalır; aynı işlemle yeniden deneyebilirsin.
+- **Şablon kitaplığı** (T11): Daha fazla → Şablon kitaplığı (veya formdaki Şablonları yönet / arama komutu). Ad, başlık ve açıklamayı düzenleyebilir, çoğaltabilir ve yukarı/aşağı sıralayabilirsin. Şablonu silmek ondan üretilmiş görevleri silmez (şablonlar DataStore’da; görevlere FK yok).
 - Haftalık **life review** sihirbazı
 
 ### Bugün, Plan, Alanlar
@@ -46,7 +59,7 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 - Takvimde etkinlik ve **doğum günü** işaretleri
 - **Alanlar** yaşam alanı omurgası; **Daha fazla** hub (İnsanlar, Varlıklar, Finans, Projeler, Yerler, paylaşılan listeler, yedek, ayarlar)
 - FAB **Oluştur** menüsü: görev / alışkanlık / etkinlik / hatırlatma / not / kişi / varlık / proje / hedef / günlük
-- Odak sayacı duraklatılabilir ve sürdürülebilir. Ekran değişiminde ve uygulama yeniden açıldığında oturum korunur. Bugün’deki **Odağa dön** seçeneği kayıtlı oturumu açar. Haftalık içgörü (yargılamayan dil).
+- Odak sayacı duraklatılabilir ve sürdürülebilir. Ekran değişiminde ve uygulama yeniden açıldığında oturum korunur. Bugün’deki **Odağa dön** seçeneği kayıtlı oturumu açar. **Odak geçmişi** (X2): tamamlanan veya yarım oturum süresini göreve işleyebilir (`loggedMinutes`) veya atabilirsin; işlenen süre tahminle yan yana görünür. **Çalışma/mola döngüsü** (X3): çalışma süresi, kısa mola ve tur sayısını seçebilirsin (N tur = N çalışma + N−1 mola); **Molayı atla** görevi tamamlamaz, sonraki çalışmaya geçer. Haftalık içgörü (yargılamayan dil).
 - İnsanlar ve Varlıklar (bağ + bakım / fatura hatırlatması; **Contacts import** + birleştirme / geri alma)
 - Paylaşılan listeler (sahip/üye, davet süresi/yenileme; ince **aile panosu**; sosyal feed yok)
   - Aile panosu: açık işler + **son tamamlananlar**; **son sync zamanı** + “push yok, klasör/WebDAV” netliği (yerel kopya)
@@ -74,9 +87,14 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 
 ### Veri, yedek ve süreklilik
 - Room + DataStore; internet gerekmez. Şema değişince yerel DB yeniden oluşur — süreklilik yedek/sync ile
-- JSON yedek **v17** (`habitTargetPerWeek` + `isSkipped`; Contacts lookup/batch + shared list membership/expiry) ve .ics içe/dışa aktarma
-- Opt-in şifreli yedek (PBKDF2 + AES-GCM zarf). Düz ve şifreli JSON dosyalarında geri yüklemeden önce yedek tarihi, kayıt ve ek sayıları ile değiştirilecek veri türleri gösterilir. Geri yükleme açık onayla başlar.
+- JSON yedek **v22** (`loggedMinutes` / X2; v21 `tags` korunur) ve .ics içe/dışa aktarma
+- Opt-in şifreli yedek (PBKDF2 + AES-GCM zarf). **Yedeği denetle** (S5): geri yüklemeden önce sürüm, tarih, kayıt/ek sayıları ve ek bütünlüğü (eksik/bozuk içerik) görünür; yanlış parola veya bozuk dosyada tekrar deneyebilir veya başka dosya seçebilirsin. Geri yükleme açık onayla başlar.
+- **Sürümlü yedekler** (S6): seçilen SAF klasöründe tarihli şifreli kopyalar listelenir; yeni kopya yazıldıktan sonra okunup doğrulanır. Doğrulama başarısızsa yalnızca yeni dosya silinir, son sağlam kopya korunur.
 - Opt-in sync: **SAF DocumentTree** veya **WebDAV** (varsayılan kapalı). WorkManager, uzak hedef boşsa veya kopya bu cihazın son gönderdiği ya da onaylayarak aldığı kopyaysa şifreli yedek gönderir. Diğer uzak kopyalar manuel inceleme bekler. Uzak kopyayı yerelde geri yüklemek için önizleme ve onay gerekir.
+- **Eşitleme farkı** (S7): parola sonrası önizlemede kayıt sayıları eşit olsa da değişen başlıklar ile yalnız bir taraftaki görev/kişi/kategori/liste kayıtları görünür. İncelemeyi kapatınca iki kopya korunur; otomatik gönderim uzak değişikliği ezmez.
+- **Bağlantıyı onar** (S8): SAF klasör izni kalkınca veya WebDAV erişimi kesilince son başarılı işlem ile hata zamanı ayrı görünür. Klasörü yeniden seçince veya hedefi kontrol edince erişim tekrar doğrulanır.
+- **Depolama yönetimi** (S9): ekler boyuta ve bağlı kayda göre listelenir. Temizlik öncesi silinecek kullanılmayan dosyalar görünür; kullanımda olan ekler otomatik silinmez. Veri yönetimi ve aramadan açılır.
+- **Gizli içerik** (S10): kayıt özel işaretlenince bildirim ve widget’ta başlık/detay gizlenir; özel içerik ekrandayken veya uygulama kilitliyken son uygulamalar önizlemesi kapanır (`FLAG_SECURE`). Uygulama kilidi açıkken bildirim/kısayoldan özel kayda erişmek için önce kilit açılır.
 - **Android Auto Backup** kuralları (Room + DataStore; sync secrets hariç)
 - Tema, dinamik renk, quiet hours, uygulama kilidi (biyometri)
 
@@ -102,7 +120,7 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 - **Gelişmiş yaşam araçları** (varsayılan kapalı): fiş OCR, gider, Health adım, ilaç doz
 - Finans panosu **fatura** dilinde; OCR/gider gelişmiş flag ile
 - Yedek ekranı 3 adımlık rehber; aile panosu sync/push sınırını açık yazar
-- QuickAdd **örnek chip’leri** + parse **ne anlaşıldı** chip/snackbar (sessiz yanlış tarih yok); üst barda **arama**
+- QuickAdd **örnek chip’leri** + parse **ne anlaşıldı** chip/snackbar (T4: gün/saat/süre; chip ile geri alma; sessiz yanlış tarih yok); üst barda **arama**
 - Daha fazla’da **yedek** öne alındı; Bugün’de 14 günden eski/yok hatırlatması
 - Glance widget: görev **ve** alışkanlık kutudan tamamlanır
 

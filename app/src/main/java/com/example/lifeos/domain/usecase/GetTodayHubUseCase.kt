@@ -5,6 +5,7 @@ import com.example.lifeos.domain.HabitWeekProgress
 import com.example.lifeos.domain.MaintenanceDueCalculator
 import com.example.lifeos.domain.TaskStatsCalculator
 import com.example.lifeos.domain.TodayLoadCalculator
+import com.example.lifeos.domain.UndatedInboxRules
 import com.example.lifeos.domain.model.Asset
 import com.example.lifeos.domain.model.HabitCompletion
 import com.example.lifeos.domain.model.JournalEntry
@@ -31,19 +32,24 @@ class GetTodayHubUseCase @Inject constructor(
     private val journalRepository: JournalRepository,
 ) {
     fun observe(today: LocalDate = LocalDate.now()): Flow<TodayHub> {
+        val inboxFlows = combine(
+            taskRepository.observeInboxNotes(),
+            taskRepository.observeUndatedInbox(),
+        ) { notes, undated -> notes to undated }
         val timedAndNotes = combine(
             taskRepository.getTasksByDate(today),
             taskRepository.getOverdueTasks(before = today),
             habitRepository.observeActiveHabits(),
             habitRepository.observeAllCompletions(),
-            taskRepository.observeInboxNotes(),
-        ) { todayItems, overdue, habits, completions, notes ->
+            inboxFlows,
+        ) { todayItems, overdue, habits, completions, inbox ->
             TodayHubInputs(
                 todayItems = todayItems,
                 overdue = overdue,
                 habits = habits,
                 completions = completions,
-                notes = notes,
+                notes = inbox.first,
+                undated = inbox.second,
             )
         }
         val peopleAssetsJournal = combine(
@@ -57,7 +63,7 @@ class GetTodayHubUseCase @Inject constructor(
             timedAndNotes,
             taskRepository.observeContextReminders(),
             peopleAssetsJournal,
-        ) { (todayItems, overdue, habits, completions, notes), contextReminders, (people, assets, journal) ->
+        ) { (todayItems, overdue, habits, completions, notes, undated), contextReminders, (people, assets, journal) ->
             val todayCompletionByHabit = completions
                 .asSequence()
                 .filter { completion -> completion.date == today }
@@ -80,6 +86,7 @@ class GetTodayHubUseCase @Inject constructor(
                 },
                 todayTasks = timedItems.filter { it.kind == LifeItemKind.TASK },
                 todayEvents = timedItems.filter { it.kind == LifeItemKind.EVENT },
+                undatedInbox = undated.filter(UndatedInboxRules::belongsInUndatedInbox),
                 inboxNotes = notes.filter { !it.isArchived },
                 habits = habits.map { habit ->
                     val target = habit.habitTargetPerDay.coerceAtLeast(1)
@@ -116,6 +123,7 @@ class GetTodayHubUseCase @Inject constructor(
         val habits: List<Task>,
         val completions: List<HabitCompletion>,
         val notes: List<Task>,
+        val undated: List<Task>,
     )
 
     private data class PeopleAssetsJournal(

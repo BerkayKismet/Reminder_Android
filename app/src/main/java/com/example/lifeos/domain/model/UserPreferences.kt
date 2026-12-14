@@ -39,6 +39,8 @@ data class UserPreferences(
     val syncCarrier: SyncCarrier = SyncCarrier.SAF,
     /** G1b: SAF DocumentTree URI (string). Opt-in + SAF seçili değilse kullanılmaz. */
     val syncFolderUri: String? = null,
+    /** S6: tarihli şifreli yedek kopyalarının tutulduğu SAF DocumentTree URI. */
+    val versionedBackupFolderUri: String? = null,
     /** Faz N: WebDAV taban URL (ör. https://host/remote.php/dav/files/user/yasam/). */
     val webDavUrl: String? = null,
     /** WebDAV kullanıcı adı; parola EncryptedSharedPreferences’ta. */
@@ -47,6 +49,8 @@ data class UserPreferences(
     val autoSyncInterval: AutoSyncInterval = AutoSyncInterval.OFF,
     /** Son başarılı G1 sync (push/pull/auto); null = henüz yok. Aile panosu için. */
     val lastG1SyncAtEpochMillis: Long? = null,
+    /** S8: son eşitleme erişim hatası; başarı zamanından ayrı tutulur. */
+    val lastSyncErrorAtEpochMillis: Long? = null,
     /** Cihaz takvimi (CalendarContract) opt-in. Kapalıyken okuma/yazma yok. */
     val calendarSyncEnabled: Boolean = false,
     val calendarConflictPolicy: CalendarConflictPolicy = CalendarConflictPolicy.LAST_WRITE,

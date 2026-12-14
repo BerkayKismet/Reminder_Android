@@ -11,7 +11,8 @@ data class Task(
     val id: Long = 0,
     val title: String,
     val description: String = "",
-    val date: LocalDate,
+    /** Null = tarihsiz gelen kutusu (T1); geciken / blok / saatli alarm dışı. */
+    val date: LocalDate? = null,
     val isCompleted: Boolean = false,
     val isRepeating: Boolean = false,
     val repeatInterval: Int = 0,
@@ -26,6 +27,8 @@ data class Task(
     val remindBeforeOffsets: List<Int> = listOf(0),
     val categoryId: Long,
     val isStarred: Boolean = false,
+    /** S10: dış yüzeylerde (bildirim/widget/recents) gizlenen özel kayıt. */
+    val isPrivate: Boolean = false,
     val isArchived: Boolean = false,
     /** Kullanıcı sürükle-bırak sırası; küçük değer üstte. */
     val manualOrder: Int = 0,
@@ -37,6 +40,8 @@ data class Task(
     val kind: LifeItemKind = LifeItemKind.TASK,
     /** Tahmini süre (dakika); odak / time-boxing fazı için. */
     val estimatedMinutes: Int? = null,
+    /** Odak oturumlarından işlenen toplam süre (dakika); X2. */
+    val loggedMinutes: Int = 0,
     /** Bildirim erteleme / tarih kaydırma sayısı (içgörü; yargılamayan dil). */
     val rescheduleCount: Int = 0,
     /** Alışkanlık günlük hedef sayısı. */
@@ -58,6 +63,8 @@ data class Task(
     val contextTrigger: ContextTriggerType = ContextTriggerType.NONE,
     /** Enerji / bağlam etiketi ([ContextTags]). */
     val contextTag: String? = null,
+    /** T6 serbest çoklu etiketler (AND süzme / birleştirme). */
+    val tags: List<String> = emptyList(),
     /** Kayıtlı yer anahtarı: home / work / custom_*. */
     val placeKey: String? = null,
     val placeLabel: String? = null,
@@ -81,7 +88,12 @@ data class Task(
     /** Bu görev tamamlanmadan önce bitmesi gereken görev (tek FK). */
     val blockedByTaskId: Long? = null,
     val subtasks: List<SubTask> = emptyList(),
+    /** Soft-delete zamanı (epoch ms); null = aktif kayıt. */
+    val deletedAt: Long? = null,
 ) {
+    val isInTrash: Boolean
+        get() = deletedAt != null
+
     val hasContextTrigger: Boolean
         get() = contextTrigger != ContextTriggerType.NONE
     val hasLocationContextTrigger: Boolean

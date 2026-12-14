@@ -7,6 +7,7 @@ import com.example.lifeos.domain.backup.BackupRestorePreview
 import com.example.lifeos.domain.backup.PreparedBackup
 import com.example.lifeos.domain.backup.BackupPassphraseRequiredException
 import com.example.lifeos.domain.backup.BackupWrongPassphraseException
+import com.example.lifeos.domain.backup.VersionedBackupCopy
 import com.example.lifeos.domain.repository.BackupRepository
 import com.example.lifeos.domain.repository.CategoryRepository
 import com.example.lifeos.domain.repository.UserPreferencesRepository
@@ -21,13 +22,22 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class BackupImportUiState(
     val encryptedUri: String? = null,
     val wrongPassphrase: Boolean = false,
     val preview: BackupRestorePreview? = null,
+    val busy: Boolean = false,
+)
+
+data class VersionedBackupUiState(
+    val folderUri: String? = null,
+    val copies: List<VersionedBackupCopy> = emptyList(),
     val busy: Boolean = false,
 )
 
@@ -42,9 +52,29 @@ class BackupViewModel @Inject constructor(
 
     private val importState = MutableStateFlow(BackupImportUiState())
     val importUiState: StateFlow<BackupImportUiState> = importState.asStateFlow()
+
+    private val versionedState = MutableStateFlow(VersionedBackupUiState())
+    val versionedUiState: StateFlow<VersionedBackupUiState> = versionedState.asStateFlow()
+
     private var preparedBackup: PreparedBackup? = null
     private var previewJob: Job? = null
     private var restoring = false
+
+    init {
+        viewModelScope.launch {
+            userPreferencesRepository.preferencesFlow
+                .map { it.versionedBackupFolderUri }
+                .distinctUntilChanged()
+                .collect { folderUri ->
+                    versionedState.update { it.copy(folderUri = folderUri) }
+                    if (folderUri.isNullOrBlank()) {
+                        versionedState.update { it.copy(copies = emptyList(), busy = false) }
+                    } else {
+                        refreshVersionedBackups(folderUri)
+                    }
+                }
+        }
+    }
 
     fun onAction(action: BackupUserAction) {
         when (action) {
@@ -56,6 +86,65 @@ class BackupViewModel @Inject constructor(
             is BackupUserAction.PrepareBackupRestore -> prepareRestore(action.uri, action.passphrase)
             BackupUserAction.ConfirmBackupRestore -> confirmRestore()
             BackupUserAction.CancelBackupRestore -> cancelPreview()
+            is BackupUserAction.SetVersionedBackupFolder -> setVersionedFolder(action.uri)
+            BackupUserAction.ClearVersionedBackupFolder -> clearVersionedFolder()
+            BackupUserAction.RefreshVersionedBackups -> {
+                val folder = versionedState.value.folderUri ?: return
+                launch { refreshVersionedBackups(folder) }
+            }
+            is BackupUserAction.CreateVersionedBackup -> createVersionedBackup(action.passphrase)
+        }
+    }
+
+    private fun setVersionedFolder(uri: Uri) {
+        launch {
+            val uriString = uri.toString()
+            runCatching {
+                backupRepository.takeVersionedBackupFolderPermission(uriString)
+                userPreferencesRepository.setVersionedBackupFolderUri(uriString)
+            }.onFailure {
+                show(TaskUserMessage.BackupFailed)
+            }
+        }
+    }
+
+    private fun clearVersionedFolder() {
+        launch {
+            userPreferencesRepository.setVersionedBackupFolderUri(null)
+        }
+    }
+
+    private suspend fun refreshVersionedBackups(folderUri: String) {
+        versionedState.update { it.copy(busy = true) }
+        runCatching {
+            backupRepository.listVersionedBackups(folderUri)
+        }.onSuccess { copies ->
+            versionedState.update { it.copy(copies = copies, busy = false) }
+        }.onFailure {
+            versionedState.update { it.copy(busy = false) }
+            show(TaskUserMessage.BackupFailed)
+        }
+    }
+
+    private fun createVersionedBackup(passphrase: String) {
+        val folder = versionedState.value.folderUri ?: return
+        if (versionedState.value.busy) return
+        launch {
+            versionedState.update { it.copy(busy = true) }
+            runCatching {
+                backupRepository.exportVerifiedVersionedEncrypted(
+                    folderUriString = folder,
+                    passphrase = passphrase.toCharArray(),
+                )
+            }.onSuccess {
+                markBackupSucceeded()
+                refreshVersionedBackups(folder)
+                show(TaskUserMessage.BackupExportSuccess)
+            }.onFailure {
+                versionedState.update { it.copy(busy = false) }
+                // Önceki kopyalar korunur; kullanıcıya başarısızlığı bildir.
+                show(TaskUserMessage.BackupFailed)
+            }
         }
     }
 

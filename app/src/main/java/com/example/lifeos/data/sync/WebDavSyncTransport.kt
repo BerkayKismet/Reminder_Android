@@ -3,6 +3,8 @@ package com.example.lifeos.data.sync
 import android.util.Base64
 import com.example.lifeos.domain.backup.BackupFormats
 import com.example.lifeos.domain.repository.UserPreferencesRepository
+import com.example.lifeos.domain.sync.SyncConnectionIssue
+import com.example.lifeos.domain.sync.SyncConnectionProbeResult
 import com.example.lifeos.domain.sync.SyncPullResult
 import com.example.lifeos.domain.sync.SyncResult
 import com.example.lifeos.domain.sync.SyncSnapshot
@@ -76,6 +78,30 @@ class WebDavSyncTransport @Inject constructor(
             }
         } catch (error: Exception) {
             SyncPullResult.Failed(error.message ?: "WebDAV pull failed")
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    /** S8: kimlik bilgisi + hafif GET; 404 hedefe erişilebilir sayılır. */
+    suspend fun probeAccess(): SyncConnectionProbeResult = withContext(Dispatchers.IO) {
+        if (!isReady()) return@withContext SyncConnectionProbeResult.NotConfigured
+        val connection = openConnection("GET")
+            ?: return@withContext SyncConnectionProbeResult.Broken(
+                SyncConnectionIssue.WEBDAV_UNREACHABLE,
+            )
+        try {
+            when (connection.responseCode) {
+                HttpURLConnection.HTTP_NOT_FOUND,
+                in 200..299,
+                -> SyncConnectionProbeResult.Ok
+                HttpURLConnection.HTTP_UNAUTHORIZED,
+                HttpURLConnection.HTTP_FORBIDDEN,
+                -> SyncConnectionProbeResult.Broken(SyncConnectionIssue.WEBDAV_UNREACHABLE)
+                else -> SyncConnectionProbeResult.Broken(SyncConnectionIssue.WEBDAV_UNREACHABLE)
+            }
+        } catch (_: Exception) {
+            SyncConnectionProbeResult.Broken(SyncConnectionIssue.WEBDAV_UNREACHABLE)
         } finally {
             connection.disconnect()
         }

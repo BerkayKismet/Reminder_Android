@@ -53,6 +53,18 @@ class AttachmentFileStore @Inject constructor(
         rootDir.listFiles()?.forEach { it.delete() }
     }
 
+    suspend fun listFiles(): List<StoredFile> = withContext(Dispatchers.IO) {
+        rootDir.listFiles()
+            ?.filter { it.isFile }
+            ?.map { file ->
+                StoredFile(
+                    relativePath = "$ATTACHMENTS_DIR/${file.name}",
+                    sizeBytes = file.length().coerceAtLeast(0L),
+                )
+            }
+            .orEmpty()
+    }
+
     data class StoredFile(
         val relativePath: String,
         val sizeBytes: Long,

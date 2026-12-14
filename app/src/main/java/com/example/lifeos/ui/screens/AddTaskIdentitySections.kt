@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.lifeos.R
+import com.example.lifeos.domain.TaskTagRules
 import com.example.lifeos.domain.model.ContextTags
 import com.example.lifeos.domain.model.ContextTriggerType
 import com.example.lifeos.domain.model.LifeItemKind
@@ -42,6 +43,7 @@ import com.example.lifeos.domain.model.UserPreferences
 internal fun AddTaskTemplateRow(
     templates: List<TaskTemplate>,
     onApply: (TaskTemplate) -> Unit,
+    onManage: (() -> Unit)? = null,
 ) {
     Text(
         text = stringResource(R.string.templates_label),
@@ -59,6 +61,15 @@ internal fun AddTaskTemplateRow(
                 onClick = { onApply(template) },
                 label = { Text(template.name) },
             )
+        }
+        if (onManage != null) {
+            item(key = "manage_templates") {
+                FilterChip(
+                    selected = false,
+                    onClick = onManage,
+                    label = { Text(stringResource(R.string.templates_manage)) },
+                )
+            }
         }
     }
 }
@@ -253,6 +264,67 @@ internal fun AddTaskEffortSection(state: AddTaskEditorState) {
             onClick = { state.contextTag = ContextTags.ENERGY_HIGH },
             label = { Text(stringResource(R.string.energy_high)) },
         )
+    }
+}
+
+@Composable
+internal fun AddTaskTagsSection(state: AddTaskEditorState) {
+    Text(
+        text = stringResource(R.string.tags_label),
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier.padding(bottom = 8.dp),
+    )
+    if (state.tags.isNotEmpty()) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(bottom = 8.dp),
+        ) {
+            state.tags.forEach { tag ->
+                FilterChip(
+                    selected = true,
+                    onClick = {
+                        state.tags = TaskTagRules.remove(state.tags, tag)
+                    },
+                    label = { Text(tag) },
+                    trailingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(R.string.cancel),
+                        )
+                    },
+                )
+            }
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        OutlinedTextField(
+            value = state.tagDraft,
+            onValueChange = { state.tagDraft = it },
+            label = { Text(stringResource(R.string.tags_hint)) },
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(
+            onClick = {
+                state.tags = TaskTagRules.add(state.tags, state.tagDraft)
+                state.tagDraft = ""
+            },
+            enabled = state.tagDraft.isNotBlank() &&
+                state.tags.size < TaskTagRules.MAX_TAGS_PER_TASK,
+        ) {
+            Icon(
+                imageVector = Icons.Default.Add,
+                contentDescription = stringResource(R.string.tags_add),
+            )
+        }
     }
 }
 

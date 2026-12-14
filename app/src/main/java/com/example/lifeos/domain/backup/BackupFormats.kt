@@ -7,12 +7,16 @@ package com.example.lifeos.domain.backup
  * Şifreli zarf (G0): [ENCRYPTED_FORMAT] + [ENCRYPTED_FORMAT_VERSION]; iç gövde yine [VERSION].
  */
 object BackupFormats {
-    /** v17: habitTargetPerWeek + isSkipped (Faz Q4) */
-    const val VERSION = 17
+    /** v22: tasks.loggedMinutes (X2); v21 tags korunur */
+    const val VERSION = 22
 
     const val MIME_TYPE = "application/json"
     const val DEFAULT_FILE_NAME = "yasam-isletim-sistemi-backup.json"
     const val ENCRYPTED_FILE_NAME = "yasam-isletim-sistemi-backup.enc.json"
+    /**
+     * S6 tarihli kopya adları [VersionedBackupRules] ile üretilir
+     * (`yasam-backup-yyyyMMdd-HHmmss.enc.json`).
+     */
     /** G1b: kullanıcı deposundaki sync anlık görüntü dosyası */
     const val SYNC_FILE_NAME = "yasam-isletim-sistemi-sync.enc.json"
 

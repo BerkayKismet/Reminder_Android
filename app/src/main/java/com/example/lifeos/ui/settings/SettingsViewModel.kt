@@ -11,6 +11,9 @@ import com.example.lifeos.domain.model.SyncCarrier
 import com.example.lifeos.domain.repository.UserPreferencesRepository
 import com.example.lifeos.domain.sync.EncryptedSnapshotSync
 import com.example.lifeos.domain.sync.PreparedSyncPull
+import com.example.lifeos.domain.sync.SyncConnectionProbe
+import com.example.lifeos.domain.sync.SyncConnectionProbeResult
+import com.example.lifeos.domain.sync.SyncConnectionRules
 import com.example.lifeos.domain.sync.SyncResult
 import com.example.lifeos.domain.sync.SyncSettingsGateway
 import com.example.lifeos.domain.usecase.CalendarSyncResult
@@ -39,6 +42,7 @@ class SettingsViewModel @Inject constructor(
     private val userPreferencesRepository: UserPreferencesRepository,
     private val snapshotSync: EncryptedSnapshotSync,
     private val syncSettings: SyncSettingsGateway,
+    private val syncConnectionProbe: SyncConnectionProbe,
     private val dailyDigestScheduler: DailyDigestScheduler,
     private val syncDeviceCalendarUseCase: SyncDeviceCalendarUseCase,
     private val contextReminderSync: ContextReminderSync,
@@ -56,6 +60,10 @@ class SettingsViewModel @Inject constructor(
 
     private var pendingPull: PreparedSyncPull.Ready? = null
     private var pullJob: Job? = null
+
+    init {
+        refreshSyncConnection(notifyUser = false)
+    }
 
     fun onMessageShown() {
         userMessageCenter.consume()
@@ -92,6 +100,7 @@ class SettingsViewModel @Inject constructor(
             is SettingsUserAction.SyncPullEncrypted -> syncPullEncrypted(action.passphrase)
             SettingsUserAction.ConfirmSyncPull -> confirmSyncPull()
             SettingsUserAction.CancelSyncPullPreview -> cancelSyncPullPreview()
+            SettingsUserAction.CheckSyncConnection -> refreshSyncConnection(notifyUser = true)
             is SettingsUserAction.SetQuietHoursEnabled ->
                 launch { userPreferencesRepository.setQuietHoursEnabled(action.enabled) }
             is SettingsUserAction.SetQuietHoursStart ->
@@ -148,6 +157,7 @@ class SettingsViewModel @Inject constructor(
         launch {
             userPreferencesRepository.setSyncOptInEnabled(enabled)
             syncSettings.rescheduleAutoSync()
+            refreshSyncConnection(notifyUser = false)
         }
     }
 
@@ -155,6 +165,7 @@ class SettingsViewModel @Inject constructor(
         launch {
             userPreferencesRepository.setSyncCarrier(carrier)
             syncSettings.rescheduleAutoSync()
+            refreshSyncConnection(notifyUser = false)
         }
     }
 
@@ -165,6 +176,8 @@ class SettingsViewModel @Inject constructor(
             }
             userPreferencesRepository.setSyncFolderUri(uri)
             syncSettings.rescheduleAutoSync()
+            // S8: erişim yenilenince hedef tekrar kontrol edilir.
+            refreshSyncConnection(notifyUser = uri != null)
         }
     }
 
@@ -172,6 +185,7 @@ class SettingsViewModel @Inject constructor(
         launch {
             userPreferencesRepository.setWebDavUrl(url?.trim()?.takeIf { it.isNotEmpty() })
             syncSettings.rescheduleAutoSync()
+            refreshSyncConnection(notifyUser = false)
         }
     }
 
@@ -181,6 +195,7 @@ class SettingsViewModel @Inject constructor(
                 username?.trim()?.takeIf { it.isNotEmpty() },
             )
             syncSettings.rescheduleAutoSync()
+            refreshSyncConnection(notifyUser = false)
         }
     }
 
@@ -195,6 +210,7 @@ class SettingsViewModel @Inject constructor(
             _uiState.update { it.copy(hasWebDavPassword = true) }
             syncSettings.rescheduleAutoSync()
             showUserMessage(TaskUserMessage.WebDavPasswordSaved)
+            refreshSyncConnection(notifyUser = true)
         }
     }
 
@@ -204,6 +220,42 @@ class SettingsViewModel @Inject constructor(
             _uiState.update { it.copy(hasWebDavPassword = false) }
             syncSettings.rescheduleAutoSync()
             showUserMessage(TaskUserMessage.WebDavPasswordCleared)
+            refreshSyncConnection(notifyUser = false)
+        }
+    }
+
+    private fun refreshSyncConnection(notifyUser: Boolean) {
+        launch {
+            _uiState.update { it.copy(syncConnectionChecking = true) }
+            val prefs = userPreferencesRepository.preferencesFlow.first()
+            val probe = syncConnectionProbe.probe()
+            val stamps = SyncConnectionRules.timestampsAfterProbe(
+                lastSuccessAtEpochMillis = prefs.lastG1SyncAtEpochMillis,
+                lastErrorAtEpochMillis = prefs.lastSyncErrorAtEpochMillis,
+                probe = probe,
+                nowEpochMillis = System.currentTimeMillis(),
+            )
+            userPreferencesRepository.setLastSyncErrorAtEpochMillis(stamps.lastErrorAtEpochMillis)
+            val view = SyncConnectionRules.view(
+                probe = probe,
+                lastSuccessAtEpochMillis = stamps.lastSuccessAtEpochMillis,
+                lastErrorAtEpochMillis = stamps.lastErrorAtEpochMillis,
+            )
+            _uiState.update {
+                it.copy(
+                    syncConnection = view,
+                    syncConnectionChecking = false,
+                )
+            }
+            if (notifyUser) {
+                when (probe) {
+                    SyncConnectionProbeResult.Ok ->
+                        showUserMessage(TaskUserMessage.SyncConnectionOk)
+                    is SyncConnectionProbeResult.Broken ->
+                        showUserMessage(TaskUserMessage.SyncConnectionBroken)
+                    SyncConnectionProbeResult.NotConfigured -> Unit
+                }
+            }
         }
     }
 
@@ -245,8 +297,14 @@ class SettingsViewModel @Inject constructor(
                     is SyncResult.Failed -> TaskUserMessage.SyncFailed
                 }
                 showUserMessage(message)
+                if (message == TaskUserMessage.SyncFailed ||
+                    message == TaskUserMessage.SyncPushSuccess
+                ) {
+                    refreshSyncConnection(notifyUser = false)
+                }
             } catch (error: Exception) {
                 showSyncError(error)
+                refreshSyncConnection(notifyUser = false)
             } finally {
                 secret.fill('\u0000')
             }
@@ -261,7 +319,10 @@ class SettingsViewModel @Inject constructor(
                 when (val result = snapshotSync.preparePull(secret)) {
                     PreparedSyncPull.Skipped -> showUserMessage(TaskUserMessage.SyncSkipped)
                     PreparedSyncPull.Empty -> showUserMessage(TaskUserMessage.SyncEmpty)
-                    PreparedSyncPull.Failed -> showUserMessage(TaskUserMessage.SyncFailed)
+                    PreparedSyncPull.Failed -> {
+                        showUserMessage(TaskUserMessage.SyncFailed)
+                        refreshSyncConnection(notifyUser = false)
+                    }
                     is PreparedSyncPull.Ready -> {
                         pendingPull = result
                         _uiState.update { it.copy(syncConflictPreview = result.preview) }
@@ -269,6 +330,7 @@ class SettingsViewModel @Inject constructor(
                 }
             } catch (error: Exception) {
                 showSyncError(error)
+                refreshSyncConnection(notifyUser = false)
             } finally {
                 secret.fill('\u0000')
             }

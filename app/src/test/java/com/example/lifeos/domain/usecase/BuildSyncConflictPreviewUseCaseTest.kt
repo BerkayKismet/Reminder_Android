@@ -9,11 +9,14 @@ import com.example.lifeos.domain.model.SharedList
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.repository.CategoryRepository
 import com.example.lifeos.domain.sync.SyncConflictResolver
+import com.example.lifeos.domain.sync.SyncDiffEntry
+import com.example.lifeos.domain.sync.SyncDiffKind
 import com.example.lifeos.domain.sync.SyncSnapshot
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
@@ -33,19 +36,7 @@ class BuildSyncConflictPreviewUseCaseTest {
         )
         val useCase = BuildSyncConflictPreviewUseCase(tasks, people, lists, categories)
 
-        val (
-            remoteCreatedAtEpochMs,
-            remoteContentVersion,
-            localTaskCount,
-            remoteTaskCount,
-            localPeopleCount,
-            remotePeopleCount,
-            localSharedListCount,
-            remoteSharedListCount,
-            localCategoryCount,
-            remoteCategoryCount,
-            policy,
-        ) = useCase(
+        val preview = useCase(
             remote = SyncSnapshot(
                 payloadUtf8 = "{}",
                 contentVersion = 16,
@@ -61,17 +52,56 @@ class BuildSyncConflictPreviewUseCaseTest {
             """.trimIndent(),
         )
 
-        assertEquals(1_700_000_000_000L, remoteCreatedAtEpochMs)
-        assertEquals(16, remoteContentVersion)
-        assertEquals(2, localTaskCount)
-        assertEquals(3, remoteTaskCount)
-        assertEquals(1, localPeopleCount)
-        assertEquals(2, remotePeopleCount)
-        assertEquals(1, localSharedListCount)
-        assertEquals(1, remoteSharedListCount)
-        assertEquals(1, localCategoryCount)
-        assertEquals(4, remoteCategoryCount)
-        assertEquals(SyncConflictResolver.DefaultPolicy, policy)
+        assertEquals(1_700_000_000_000L, preview.remoteCreatedAtEpochMs)
+        assertEquals(16, preview.remoteContentVersion)
+        assertEquals(2, preview.localTaskCount)
+        assertEquals(3, preview.remoteTaskCount)
+        assertEquals(1, preview.localPeopleCount)
+        assertEquals(2, preview.remotePeopleCount)
+        assertEquals(1, preview.localSharedListCount)
+        assertEquals(1, preview.remoteSharedListCount)
+        assertEquals(1, preview.localCategoryCount)
+        assertEquals(4, preview.remoteCategoryCount)
+        assertEquals(SyncConflictResolver.DefaultPolicy, preview.policy)
+        assertTrue(preview.recordDiffs.any { it is SyncDiffEntry.LocalOnly && it.kind == SyncDiffKind.TASK })
+    }
+
+    @Test
+    fun equalCountsStillListChangedTitles() = runBlocking {
+        val tasks = FakeTaskRepository()
+        tasks.insertTask(
+            Task(id = 5, title = "Yerel başlık", date = LocalDate.of(2026, 3, 10), categoryId = 1),
+        )
+        val useCase = BuildSyncConflictPreviewUseCase(
+            tasks,
+            FakePersonRepository(),
+            FakeSharedListRepository(),
+            FakeCategoryRepository(emptyList()),
+        )
+
+        val preview = useCase(
+            remote = SyncSnapshot(
+                payloadUtf8 = "x",
+                contentVersion = 18,
+                createdAtEpochMs = 42L,
+            ),
+            plainJson = """{"tasks":[{"id":5,"title":"Uzak başlık"}]}""",
+        )
+
+        assertEquals(1, preview.localTaskCount)
+        assertEquals(1, preview.remoteTaskCount)
+        assertTrue(preview.countsEqualButTitlesDiffer)
+        assertEquals(
+            listOf(
+                SyncDiffEntry.ChangedTitle(
+                    kind = SyncDiffKind.TASK,
+                    id = 5,
+                    localTitle = "Yerel başlık",
+                    remoteTitle = "Uzak başlık",
+                ),
+            ),
+            preview.recordDiffs,
+        )
     }
 
     @Test
@@ -83,19 +113,7 @@ class BuildSyncConflictPreviewUseCaseTest {
             FakeCategoryRepository(emptyList()),
         )
 
-        val (
-            remoteCreatedAtEpochMs,
-            remoteContentVersion,
-            localTaskCount,
-            remoteTaskCount,
-            localPeopleCount,
-            remotePeopleCount,
-            localSharedListCount,
-            remoteSharedListCount,
-            localCategoryCount,
-            remoteCategoryCount,
-            policy,
-        ) = useCase(
+        val preview = useCase(
             remote = SyncSnapshot(
                 payloadUtf8 = "x",
                 contentVersion = 1,
@@ -104,17 +122,18 @@ class BuildSyncConflictPreviewUseCaseTest {
             plainJson = "not-json",
         )
 
-        assertEquals(0L, remoteCreatedAtEpochMs)
-        assertEquals(1, remoteContentVersion)
-        assertEquals(0, localTaskCount)
-        assertEquals(0, remoteTaskCount)
-        assertEquals(0, localPeopleCount)
-        assertEquals(0, remotePeopleCount)
-        assertEquals(0, localSharedListCount)
-        assertEquals(0, remoteSharedListCount)
-        assertEquals(0, localCategoryCount)
-        assertEquals(0, remoteCategoryCount)
-        assertEquals(SyncConflictResolver.DefaultPolicy, policy)
+        assertEquals(0L, preview.remoteCreatedAtEpochMs)
+        assertEquals(1, preview.remoteContentVersion)
+        assertEquals(0, preview.localTaskCount)
+        assertEquals(0, preview.remoteTaskCount)
+        assertEquals(0, preview.localPeopleCount)
+        assertEquals(0, preview.remotePeopleCount)
+        assertEquals(0, preview.localSharedListCount)
+        assertEquals(0, preview.remoteSharedListCount)
+        assertEquals(0, preview.localCategoryCount)
+        assertEquals(0, preview.remoteCategoryCount)
+        assertEquals(SyncConflictResolver.DefaultPolicy, preview.policy)
+        assertTrue(preview.recordDiffs.isEmpty())
     }
 
     private class FakeCategoryRepository(

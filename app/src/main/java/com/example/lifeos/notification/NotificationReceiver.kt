@@ -9,6 +9,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.example.lifeos.MainActivity
 import com.example.lifeos.R
 import com.example.lifeos.domain.DailyDigestBriefing
+import com.example.lifeos.domain.PrivateContentRules
 import com.example.lifeos.domain.QuietHoursCalculator
 import com.example.lifeos.domain.repository.TaskRepository
 import com.example.lifeos.domain.repository.UserPreferencesRepository
@@ -142,11 +143,14 @@ class NotificationReceiver : BroadcastReceiver() {
                     start = preferences.quietHoursStart,
                     end = preferences.quietHoursEnd,
                 )
+                val privatePlaceholder = context.getString(R.string.private_notification_title)
+                val safeTitle = PrivateContentRules.externalTitle(task, privatePlaceholder)
+                val safeDescription = PrivateContentRules.externalDescription(task)
                 if (deferredMillis > (System.currentTimeMillis() + 1_000L)) {
                     alarmScheduler.scheduleAtMillis(
                         taskId = taskId,
-                        taskItem = task.title,
-                        description = task.description,
+                        taskItem = safeTitle,
+                        description = safeDescription,
                         triggerMillis = deferredMillis,
                         reminderIndex = reminderIndex,
                     )
@@ -156,8 +160,8 @@ class NotificationReceiver : BroadcastReceiver() {
                 NotificationChannels.ensureTaskRemindersChannel(context)
                 showNotification(
                     context = context,
-                    taskItem = task.title,
-                    description = task.description,
+                    taskItem = safeTitle,
+                    description = safeDescription,
                     taskId = taskId,
                     reminderIndex = reminderIndex,
                 )
@@ -168,7 +172,10 @@ class NotificationReceiver : BroadcastReceiver() {
     private suspend fun showDailyDigest(context: Context) {
         NotificationChannels.ensureDailyDigestChannel(context)
         val hub = getTodayHubUseCase.observe(LocalDate.now()).first()
-        val briefing = DailyDigestBriefing.from(hub)
+        val briefing = DailyDigestBriefing.from(
+            hub = hub,
+            privatePlaceholder = context.getString(R.string.private_digest_line),
+        )
         if (briefing.isEmpty) return
 
         val contentIntent = Intent(context, MainActivity::class.java).apply {

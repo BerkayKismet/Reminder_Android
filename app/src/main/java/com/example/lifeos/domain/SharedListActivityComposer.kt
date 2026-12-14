@@ -5,6 +5,7 @@ import com.example.lifeos.domain.model.FamilyBoardItem
 import com.example.lifeos.domain.model.SharedList
 import com.example.lifeos.domain.model.SharedListActivity
 import com.example.lifeos.domain.model.Task
+import java.time.LocalDate
 
 /**
  * Paylaşılan liste aktivite özeti — push yok; yerel görev durumundan türetilir.
@@ -26,10 +27,8 @@ object SharedListActivityComposer {
                 .filter { !it.isCompleted && !it.isArchived }
                 .map { task -> FamilyBoardItem(task = task, sharedList = list) }
         }.sortedWith(
-            compareBy(
-                { it.task.date },
-                { it.task.title.lowercase() },
-            ),
+            compareBy<FamilyBoardItem> { it.task.date ?: LocalDate.MAX }
+                .thenBy { it.task.title.lowercase() },
         )
 
         val recentCompleted = activeLists.flatMap { list ->

@@ -9,8 +9,8 @@ data class FocusQuietHoursNote(
 )
 
 /**
- * Odak oturumu kuralları: tek taahhüt + süre.
- * Sessiz saatler bildirim kanalını zaten erteler; odak sırasında da aynı kural geçerlidir.
+ * Odak oturumu kuralları: hangi öğede odak açılır ve çalışma süresi nasıl seçilir.
+ * Döngü (mola / tur) için [FocusCycleRules]. Sessiz saatler bildirim kanalını zaten erteler.
  */
 object FocusSessionRules {
     val PRESET_MINUTES: List<Int> = listOf(15, 25, 45, 60)

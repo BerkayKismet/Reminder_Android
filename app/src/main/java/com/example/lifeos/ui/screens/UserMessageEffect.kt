@@ -27,7 +27,16 @@ internal fun UserMessageEffect(
     val occurrenceSkippedMessage = stringResource(R.string.occurrence_skipped)
     val taskCompletedMessage = stringResource(R.string.task_completed)
     val taskRestoredMessage = stringResource(R.string.task_restored)
+    val taskCopiedMessage = stringResource(R.string.task_copied)
+    val taskCopyFailedMessage = stringResource(R.string.task_copy_failed)
+    val tagsMergeFailedMessage = stringResource(R.string.tags_merge_failed)
+    val savedViewSavedMessage = stringResource(R.string.saved_view_saved)
+    val savedViewSaveFailedMessage = stringResource(R.string.saved_view_save_failed)
+    val savedViewDeletedMessage = stringResource(R.string.saved_view_deleted)
     val templateSavedMessage = stringResource(R.string.template_saved)
+    val templateSaveFailedMessage = stringResource(R.string.template_save_failed)
+    val templateDuplicatedMessage = stringResource(R.string.template_duplicated)
+    val templateDeletedMessage = stringResource(R.string.template_deleted)
     val undoLabel = stringResource(R.string.undo)
     val backupExportSuccess = stringResource(R.string.backup_export_success)
     val icsExportSuccess = stringResource(R.string.backup_export_ics_success)
@@ -39,6 +48,8 @@ internal fun UserMessageEffect(
     val syncSkipped = stringResource(R.string.sync_skipped)
     val syncEmpty = stringResource(R.string.sync_empty)
     val syncFailed = stringResource(R.string.sync_failed)
+    val syncConnectionOk = stringResource(R.string.sync_connection_ok)
+    val syncConnectionBroken = stringResource(R.string.sync_connection_broken)
     val autoSyncPassphraseSaved =
         stringResource(R.string.settings_auto_sync_passphrase_saved)
     val autoSyncPassphraseCleared =
@@ -69,6 +80,10 @@ internal fun UserMessageEffect(
     val journalSaveFailedMessage = stringResource(R.string.journal_save_failed)
     val attachmentAddedMessage = stringResource(R.string.attachment_added)
     val attachmentAddFailedMessage = stringResource(R.string.attachment_add_failed)
+    val shareAttachmentUnreadableMessage =
+        stringResource(R.string.share_capture_attachment_unreadable)
+    val storageInspectFailedMessage = stringResource(R.string.storage_inspect_failed)
+    val storageCleanupFailedMessage = stringResource(R.string.storage_cleanup_failed)
     val sharedListCreatedMessage = stringResource(R.string.shared_list_created)
     val sharedListCreateFailedMessage = stringResource(R.string.shared_list_create_failed)
     val sharedListJoinedMessage = stringResource(R.string.shared_list_joined)
@@ -152,6 +167,17 @@ internal fun UserMessageEffect(
                                 )
                             }
                         }
+                        is TaskUserMessage.MultilineAddCreated -> {
+                            if (message.asChecklist) {
+                                resources.getString(R.string.multiline_add_created_checklist)
+                            } else {
+                                resources.getQuantityString(
+                                    R.plurals.multiline_add_created_tasks,
+                                    message.createdCount,
+                                    message.createdCount,
+                                )
+                            }
+                        }
                         TaskUserMessage.TaskAddFailed -> taskFailedMessage
                         TaskUserMessage.TaskUpdated -> taskUpdatedMessage
                         TaskUserMessage.TaskUpdateFailed -> taskUpdateFailedMessage
@@ -167,7 +193,33 @@ internal fun UserMessageEffect(
                                 )
                             }
                         }
+                        is TaskUserMessage.BulkEditMoved -> resources.getQuantityString(
+                            R.plurals.bulk_edit_moved,
+                            message.count,
+                            message.count,
+                        )
+                        is TaskUserMessage.BulkEditPartial -> resources.getString(
+                            R.string.bulk_edit_partial,
+                            message.succeededCount,
+                            message.failedCount,
+                        )
+                        TaskUserMessage.BulkEditFailed ->
+                            resources.getString(R.string.bulk_edit_failed)
+                        TaskUserMessage.TaskCopied -> taskCopiedMessage
+                        TaskUserMessage.TaskCopyFailed -> taskCopyFailedMessage
+                        is TaskUserMessage.TagsMerged -> resources.getString(
+                            R.string.tags_merged,
+                            message.affectedCount,
+                            message.into,
+                        )
+                        TaskUserMessage.TagsMergeFailed -> tagsMergeFailedMessage
+                        TaskUserMessage.SavedViewSaved -> savedViewSavedMessage
+                        TaskUserMessage.SavedViewSaveFailed -> savedViewSaveFailedMessage
+                        TaskUserMessage.SavedViewDeleted -> savedViewDeletedMessage
                         TaskUserMessage.TemplateSaved -> templateSavedMessage
+            TaskUserMessage.TemplateSaveFailed -> templateSaveFailedMessage
+            TaskUserMessage.TemplateDuplicated -> templateDuplicatedMessage
+            TaskUserMessage.TemplateDeleted -> templateDeletedMessage
                         TaskUserMessage.BackupExportSuccess -> backupExportSuccess
                         TaskUserMessage.IcsExportSuccess -> icsExportSuccess
                         is TaskUserMessage.IcsImportSuccess ->
@@ -183,12 +235,31 @@ internal fun UserMessageEffect(
                         )
                         TaskUserMessage.BackupFailed -> backupFailed
                         TaskUserMessage.FocusSaveFailed -> focusSaveFailed
+                        is TaskUserMessage.FocusTimeLogged -> {
+                            val estimate = message.estimatedMinutes?.takeIf { it > 0 }
+                            if (estimate != null) {
+                                resources.getString(
+                                    R.string.focus_time_logged_vs_estimate,
+                                    message.sessionMinutes,
+                                    message.totalLoggedMinutes,
+                                    estimate,
+                                )
+                            } else {
+                                resources.getString(
+                                    R.string.focus_time_logged,
+                                    message.sessionMinutes,
+                                    message.totalLoggedMinutes,
+                                )
+                            }
+                        }
                         TaskUserMessage.BackupWrongPassphrase -> backupWrongPassphrase
                         TaskUserMessage.SyncPushSuccess -> syncPushSuccess
                         TaskUserMessage.SyncPullSuccess -> syncPullSuccess
                         TaskUserMessage.SyncSkipped -> syncSkipped
                         TaskUserMessage.SyncEmpty -> syncEmpty
                         TaskUserMessage.SyncFailed -> syncFailed
+                        TaskUserMessage.SyncConnectionOk -> syncConnectionOk
+                        TaskUserMessage.SyncConnectionBroken -> syncConnectionBroken
                         TaskUserMessage.AutoSyncPassphraseSaved -> autoSyncPassphraseSaved
                         TaskUserMessage.AutoSyncPassphraseCleared -> autoSyncPassphraseCleared
                         TaskUserMessage.WebDavPasswordSaved -> webDavPasswordSaved
@@ -228,6 +299,16 @@ internal fun UserMessageEffect(
                         TaskUserMessage.JournalSaveFailed -> journalSaveFailedMessage
                         TaskUserMessage.AttachmentAdded -> attachmentAddedMessage
                         TaskUserMessage.AttachmentAddFailed -> attachmentAddFailedMessage
+                        TaskUserMessage.ShareAttachmentUnreadable ->
+                            shareAttachmentUnreadableMessage
+                        TaskUserMessage.StorageInspectFailed -> storageInspectFailedMessage
+                        TaskUserMessage.StorageCleanupFailed -> storageCleanupFailedMessage
+                        is TaskUserMessage.StorageCleanupSuccess ->
+                            resources.getQuantityString(
+                                R.plurals.storage_cleanup_success,
+                                message.deletedCount,
+                                message.deletedCount,
+                            )
                         TaskUserMessage.SharedListCreated -> sharedListCreatedMessage
                         TaskUserMessage.SharedListCreateFailed -> sharedListCreateFailedMessage
                         TaskUserMessage.SharedListJoined -> sharedListJoinedMessage

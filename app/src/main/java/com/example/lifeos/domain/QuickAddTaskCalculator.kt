@@ -14,7 +14,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 
 /**
- * Hızlı ekleme metnini [AddTaskParams] haline getirir.
+ * Hızlı ekleme metnini [AddTaskParams] haline getirir (T4: günler, süre, tekrar).
  * Boş başlık veya seçilebilir kategori yoksa null.
  */
 object QuickAddTaskCalculator {
@@ -27,16 +27,18 @@ object QuickAddTaskCalculator {
         people: List<Person>,
         places: List<Place>,
         now: LocalDateTime,
+        ignoredKinds: Set<QuickAddCueKind> = emptySet(),
     ): AddTaskParams? {
         val trimmed = rawTitle.trim()
         if (trimmed.isEmpty()) return null
 
-        val parsed = QuickAddTextParser.parse(trimmed, today = now.toLocalDate())
+        val parsed = QuickAddTextParser.parse(
+            trimmed,
+            today = now.toLocalDate(),
+            ignoredKinds = ignoredKinds,
+        )
         val resolvedTitle = parsed.title.ifBlank { trimmed }
         val relativeTarget = parsed.relativeHours?.let { now.plusHours(it) }
-        val resolvedDate = relativeTarget?.toLocalDate()
-            ?: parsed.date
-            ?: selectedDate
         val resolvedTime = relativeTarget?.toLocalTime()
             ?: parsed.time
             ?: explicitNotificationTime
@@ -47,6 +49,15 @@ object QuickAddTaskCalculator {
         val isContextReminder = (kind == LifeItemKind.REMINDER) &&
             (parsed.contextTrigger != null) &&
             (parsed.contextTrigger != ContextTriggerType.NONE)
+        // T1: tarih/saat ipucu yoksa tarih uydurma; yalnız başlık → gelen kutusu.
+        val resolvedDate = relativeTarget?.toLocalDate()
+            ?: parsed.date
+            ?: when {
+                explicitTime || kind == LifeItemKind.EVENT || kind == LifeItemKind.HABIT ->
+                    selectedDate
+                isContextReminder -> null
+                else -> null
+            }
 
         val categoryId = preferences.defaultCategoryId
             ?.takeIf { id -> categories.any { it.id == id } }
@@ -74,15 +85,24 @@ object QuickAddTaskCalculator {
             else -> null
         }
 
+        val recurring = parsed.isRecurring &&
+            parsed.weekDays.isNotEmpty() &&
+            resolvedDate != null &&
+            kind != LifeItemKind.NOTE &&
+            kind != LifeItemKind.HABIT &&
+            !isContextReminder
+
         return AddTaskParams(
             title = resolvedTitle,
             description = "",
             date = resolvedDate,
-            isRepeating = false,
-            repeatInterval = 0,
-            repeatType = RepeatType.NONE,
+            isRepeating = recurring,
+            repeatInterval = if (recurring) 1 else 0,
+            repeatType = if (recurring) RepeatType.WEEKLY else RepeatType.NONE,
             notificationTime = time,
-            hasNotification = !isContextReminder && kind != LifeItemKind.NOTE,
+            hasNotification = !isContextReminder &&
+                kind != LifeItemKind.NOTE &&
+                resolvedDate != null,
             remindBeforeOffsets = if (explicitTime) {
                 listOf(0)
             } else {
@@ -91,6 +111,7 @@ object QuickAddTaskCalculator {
             categoryId = categoryId,
             isStarred = false,
             kind = kind,
+            estimatedMinutes = parsed.durationMinutes,
             contextTrigger = parsed.contextTrigger ?: ContextTriggerType.NONE,
             placeKey = parsed.placeKey,
             placeLabel = placeLabel,

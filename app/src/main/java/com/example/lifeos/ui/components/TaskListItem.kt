@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.example.lifeos.R
+import com.example.lifeos.domain.TaskCopyRules
 import com.example.lifeos.domain.TaskDueStatus
 import com.example.lifeos.domain.model.Category
 import com.example.lifeos.domain.model.LifeItemKind
@@ -81,6 +82,7 @@ fun SwipeToDeleteTaskItem(
     onFocusClick: () -> Unit = {},
     onShareClick: () -> Unit = {},
     onPostponeThisEvening: () -> Unit = {},
+    onCopyClick: () -> Unit = {},
     onSkipOccurrence: () -> Unit = {},
     onSubTaskCheckedChange: (String, Boolean) -> Unit = { _, _ -> },
 ) {
@@ -197,6 +199,7 @@ fun SwipeToDeleteTaskItem(
                     onFocusClick = onFocusClick,
                     onShareClick = onShareClick,
                     onPostponeThisEvening = onPostponeThisEvening,
+                    onCopyClick = onCopyClick,
                     onSkipOccurrence = onSkipOccurrence,
                     onSubTaskCheckedChange = onSubTaskCheckedChange,
                 )
@@ -290,6 +293,7 @@ internal fun TaskItemContent(
     onFocusClick: () -> Unit = {},
     onShareClick: () -> Unit = {},
     onPostponeThisEvening: () -> Unit = {},
+    onCopyClick: () -> Unit = {},
     onSkipOccurrence: () -> Unit = {},
     onSubTaskCheckedChange: (String, Boolean) -> Unit = { _, _ -> },
 ) {
@@ -317,8 +321,23 @@ internal fun TaskItemContent(
             add(stringResource(R.string.kind_event))
         }
         category?.name?.let(::add)
-        task.estimatedMinutes?.takeIf { it > 0 }?.let {
-            add(stringResource(R.string.estimated_minutes_chip, it))
+        if (task.tags.isNotEmpty()) {
+            add(task.tags.joinToString(" · "))
+        }
+        val estimateMinutes = task.estimatedMinutes?.takeIf { it > 0 }
+        when {
+            task.loggedMinutes > 0 && estimateMinutes != null ->
+                add(
+                    stringResource(
+                        R.string.focus_compare,
+                        task.loggedMinutes,
+                        estimateMinutes,
+                    ),
+                )
+            task.loggedMinutes > 0 ->
+                add(stringResource(R.string.focus_logged_only, task.loggedMinutes))
+            estimateMinutes != null ->
+                add(stringResource(R.string.estimated_minutes_chip, estimateMinutes))
         }
         if (task.personId != null) {
             add(stringResource(R.string.people_menu))
@@ -495,6 +514,15 @@ internal fun TaskItemContent(
                         onPostponeThisEvening()
                     },
                 )
+                if (TaskCopyRules.canCopy(task)) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.copy_task)) },
+                        onClick = {
+                            showMenu = false
+                            onCopyClick()
+                        },
+                    )
+                }
                 if (task.isRepeating || (task.seriesId != null)) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.skip_this_occurrence)) },

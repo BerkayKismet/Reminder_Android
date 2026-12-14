@@ -7,8 +7,11 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.example.lifeos.R
 import com.example.lifeos.domain.NotificationTriggerCalculator
+import com.example.lifeos.domain.PrivateContentRules
 import com.example.lifeos.domain.ReminderOffsets
+import com.example.lifeos.domain.UndatedInboxRules
 import com.example.lifeos.domain.model.Task
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.ZoneId
@@ -30,9 +33,10 @@ class TaskAlarmScheduler @Inject constructor(
     private val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
     fun scheduleNotification(task: Task): AlarmScheduleResult {
-        if (!task.hasNotification || task.isCompleted || task.isArchived) {
+        if (!UndatedInboxRules.canScheduleTimedAlarm(task)) {
             return AlarmScheduleResult.Skipped
         }
+        val date = task.date ?: return AlarmScheduleResult.Skipped
         if (!hasNotificationPermission()) return AlarmScheduleResult.SkippedNoPermission
 
         cancelNotification(task.id)
@@ -41,9 +45,12 @@ class TaskAlarmScheduler @Inject constructor(
         var scheduledAny = false
         var sawPast = false
 
+        val privatePlaceholder = context.getString(R.string.private_notification_title)
+        val taskItem = PrivateContentRules.externalTitle(task, privatePlaceholder)
+        val description = PrivateContentRules.externalDescription(task)
         offsets.forEachIndexed { index, minutes ->
             val triggerMillis = NotificationTriggerCalculator.toEpochMilli(
-                date = task.date,
+                date = date,
                 notificationTime = task.notificationTime,
                 remindBeforeMinutes = minutes,
                 zoneId = ZoneId.systemDefault(),
@@ -51,8 +58,8 @@ class TaskAlarmScheduler @Inject constructor(
             when (
                 scheduleAt(
                     taskId = task.id,
-                    taskItem = task.title,
-                    description = task.description,
+                    taskItem = taskItem,
+                    description = description,
                     triggerMillis = triggerMillis,
                     reminderIndex = index,
                 )

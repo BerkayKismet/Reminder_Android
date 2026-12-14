@@ -73,10 +73,12 @@ class DefaultUserPreferencesRepository @Inject constructor(
             syncOptInEnabled = prefs[Keys.SYNC_OPT_IN_ENABLED] ?: false,
             syncCarrier = SyncCarrier.fromStorage(prefs[Keys.SYNC_CARRIER]),
             syncFolderUri = prefs[Keys.SYNC_FOLDER_URI],
+            versionedBackupFolderUri = prefs[Keys.VERSIONED_BACKUP_FOLDER_URI],
             webDavUrl = prefs[Keys.WEBDAV_URL],
             webDavUsername = prefs[Keys.WEBDAV_USERNAME],
             autoSyncInterval = AutoSyncInterval.fromStorage(prefs[Keys.AUTO_SYNC_INTERVAL]),
             lastG1SyncAtEpochMillis = prefs[Keys.LAST_G1_SYNC_AT]?.takeIf { it > 0L },
+            lastSyncErrorAtEpochMillis = prefs[Keys.LAST_SYNC_ERROR_AT]?.takeIf { it > 0L },
             calendarSyncEnabled = prefs[Keys.CALENDAR_SYNC_ENABLED] ?: false,
             calendarConflictPolicy = CalendarConflictPolicy.fromStorage(
                 prefs[Keys.CALENDAR_CONFLICT_POLICY],
@@ -189,6 +191,16 @@ class DefaultUserPreferencesRepository @Inject constructor(
         }
     }
 
+    override suspend fun setVersionedBackupFolderUri(uri: String?) {
+        context.dataStore.edit { prefs ->
+            if (uri.isNullOrBlank()) {
+                prefs.remove(Keys.VERSIONED_BACKUP_FOLDER_URI)
+            } else {
+                prefs[Keys.VERSIONED_BACKUP_FOLDER_URI] = uri
+            }
+        }
+    }
+
     override suspend fun setWebDavUrl(url: String?) {
         context.dataStore.edit { prefs ->
             if (url.isNullOrBlank()) {
@@ -223,6 +235,16 @@ class DefaultUserPreferencesRepository @Inject constructor(
         }
     }
 
+    override suspend fun setLastSyncErrorAtEpochMillis(epochMillis: Long?) {
+        context.dataStore.edit { prefs ->
+            if ((epochMillis == null) || (epochMillis <= 0L)) {
+                prefs.remove(Keys.LAST_SYNC_ERROR_AT)
+            } else {
+                prefs[Keys.LAST_SYNC_ERROR_AT] = epochMillis
+            }
+        }
+    }
+
     override suspend fun readSyncCheckpoint(): String? =
         context.dataStore.data.first()[Keys.SYNC_CHECKPOINT]
 
@@ -230,6 +252,7 @@ class DefaultUserPreferencesRepository @Inject constructor(
         context.dataStore.edit { prefs ->
             prefs[Keys.SYNC_CHECKPOINT] = fingerprint
             prefs[Keys.LAST_G1_SYNC_AT] = epochMillis
+            prefs.remove(Keys.LAST_SYNC_ERROR_AT)
         }
     }
 
@@ -387,10 +410,13 @@ class DefaultUserPreferencesRepository @Inject constructor(
         val SYNC_OPT_IN_ENABLED = booleanPreferencesKey("sync_opt_in_enabled")
         val SYNC_CARRIER = stringPreferencesKey("sync_carrier")
         val SYNC_FOLDER_URI = stringPreferencesKey("sync_folder_uri")
+        val VERSIONED_BACKUP_FOLDER_URI =
+            stringPreferencesKey("versioned_backup_folder_uri")
         val WEBDAV_URL = stringPreferencesKey("webdav_url")
         val WEBDAV_USERNAME = stringPreferencesKey("webdav_username")
         val AUTO_SYNC_INTERVAL = stringPreferencesKey("auto_sync_interval")
         val LAST_G1_SYNC_AT = longPreferencesKey("last_g1_sync_at")
+        val LAST_SYNC_ERROR_AT = longPreferencesKey("last_sync_error_at")
         val SYNC_CHECKPOINT = stringPreferencesKey("sync_checkpoint")
         val CALENDAR_SYNC_ENABLED = booleanPreferencesKey("calendar_sync_enabled")
         val CALENDAR_CONFLICT_POLICY = stringPreferencesKey("calendar_conflict_policy")

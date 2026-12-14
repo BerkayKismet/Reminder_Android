@@ -35,6 +35,23 @@ class TodayWidgetComposerTest {
     }
 
     @Test
+    fun excludesPrivateTasksAndHabits() {
+        val items = TodayWidgetComposer.compose(
+            dayTasks = listOf(
+                task(1, "Açık", LifeItemKind.TASK),
+                task(2, "Gizli", LifeItemKind.TASK, isPrivate = true),
+                task(3, "Toplantı", LifeItemKind.EVENT),
+            ),
+            habits = listOf(
+                task(10, "Su", LifeItemKind.HABIT),
+                task(11, "Özel habit", LifeItemKind.HABIT, isPrivate = true),
+            ),
+            completions = emptyList(),
+        )
+        assertEquals(listOf(10L, 1L, 3L), items.map { it.id })
+    }
+
+    @Test
     fun incompleteHabitsSortBeforeCompletedTasks() {
         val items = TodayWidgetComposer.compose(
             dayTasks = listOf(task(1, "Bitti", LifeItemKind.TASK, completed = true)),
@@ -50,6 +67,7 @@ class TodayWidgetComposerTest {
         kind: LifeItemKind,
         completed: Boolean = false,
         target: Int = 1,
+        isPrivate: Boolean = false,
     ) = Task(
         id = id,
         title = title,
@@ -59,5 +77,6 @@ class TodayWidgetComposerTest {
         isCompleted = completed,
         habitTargetPerDay = target,
         hasNotification = true,
+        isPrivate = isPrivate,
     )
 }

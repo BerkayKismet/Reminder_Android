@@ -5,6 +5,7 @@ import com.example.lifeos.data.mapper.toDomain
 import com.example.lifeos.data.mapper.toEntity
 import com.example.lifeos.domain.model.Attachment
 import com.example.lifeos.domain.repository.AttachmentRepository
+import com.example.lifeos.domain.storage.DiskFileRef
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -27,6 +28,9 @@ class DefaultAttachmentRepository @Inject constructor(
 
     override fun observeForProject(projectId: Long): Flow<List<Attachment>> =
         attachmentDao.observeForProject(projectId).map { list -> list.map { it.toDomain() } }
+
+    override fun observeAllAttachments(): Flow<List<Attachment>> =
+        attachmentDao.observeAllAttachments().map { list -> list.map { it.toDomain() } }
 
     override suspend fun getAllAttachments(): List<Attachment> =
         attachmentDao.getAllAttachments().map { it.toDomain() }
@@ -107,4 +111,7 @@ class DefaultAttachmentRepository @Inject constructor(
     override suspend fun deleteFile(relativePath: String) {
         fileStore.delete(relativePath)
     }
+
+    override suspend fun listDiskFiles(): List<DiskFileRef> =
+        fileStore.listFiles().map { DiskFileRef(it.relativePath, it.sizeBytes) }
 }

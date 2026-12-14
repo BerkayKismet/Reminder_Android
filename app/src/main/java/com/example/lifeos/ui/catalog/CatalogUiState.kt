@@ -4,6 +4,7 @@ import com.example.lifeos.domain.CommandPaletteItem
 import com.example.lifeos.domain.GlobalSearchHit
 import com.example.lifeos.domain.GlobalSearchMatcher
 import com.example.lifeos.domain.model.Asset
+import com.example.lifeos.domain.model.Attachment
 import com.example.lifeos.domain.model.Category
 import com.example.lifeos.domain.model.FamilyBoard
 import com.example.lifeos.domain.model.Goal
@@ -29,6 +30,8 @@ data class CatalogUiState(
     val places: List<Place> = emptyList(),
     val goals: List<Goal> = emptyList(),
     val habitCompletions: List<HabitCompletion> = emptyList(),
+    /** T8: ek adlarıyla global arama. */
+    val attachments: List<Attachment> = emptyList(),
     val familyBoard: FamilyBoard = FamilyBoard(),
     val lastImportBatchId: String? = null,
     val mergeCandidates: List<ContactsMergeCandidate> = emptyList(),
@@ -47,6 +50,9 @@ data class CatalogUiState(
             assets = assets,
             projects = projects,
             goals = goals,
+            places = places,
+            sharedLists = sharedLists,
+            attachments = attachments,
             categories = categories,
             commands = commands,
         )

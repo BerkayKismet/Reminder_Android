@@ -40,7 +40,10 @@ object WeeklyInsightCalculator {
                 !it.isArchived &&
                 !it.isSkipped
         }
-        val completed = timed.count { it.isCompleted && it.date <= today }
+        val completed = timed.count { task ->
+            val date = task.date ?: return@count false
+            task.isCompleted && date <= today
+        }
         val open = timed.count { !it.isCompleted }
         val overdue = overdueTasks.count {
             !it.isCompleted &&

@@ -1,9 +1,13 @@
 package com.example.lifeos.ui
 
+import com.example.lifeos.domain.MultilineAddMode
+import com.example.lifeos.domain.ShareCaptureInput
 import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.RoutineSlot
+import com.example.lifeos.domain.model.SavedView
 import com.example.lifeos.domain.model.Task
+import com.example.lifeos.domain.model.TaskEditorDraft
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
@@ -29,11 +33,18 @@ sealed interface TaskUserAction {
     data class SetHomeTab(val tab: HomeTab) : TaskUserAction
     data class SetPlanPane(val pane: PlanPane) : TaskUserAction
     data class SearchQueryChanged(val query: String) : TaskUserAction
+    /** T9: sonuç yokken daraltan filtreleri tek hamlede kaldır. */
+    data object ClearNarrowingFilters : TaskUserAction
     data object OpenLifeReview : TaskUserAction
     data object CloseLifeReview : TaskUserAction
 
     data class ToggleCategoryFilter(val categoryId: Long) : TaskUserAction
     data object ClearCategoryFilter : TaskUserAction
+    /** T6: etiket filtresi (çoklu seçim = AND). */
+    data class ToggleTagFilter(val tag: String) : TaskUserAction
+    data object ClearTagFilter : TaskUserAction
+    /** T6: [from] etiketini [into] ile birleştir; kayıt çoğalmaz. */
+    data class MergeTags(val from: String, val into: String) : TaskUserAction
     data class SetProjectFilter(val projectId: Long?) : TaskUserAction
     data class SetGtdStatusFilter(val status: GtdStatus?) : TaskUserAction
     data object ToggleStarredFilter : TaskUserAction
@@ -41,8 +52,19 @@ sealed interface TaskUserAction {
     data class SetSortOrder(val order: TaskSortOrder) : TaskUserAction
     data object ToggleHideCompleted : TaskUserAction
     data class SetItemKindFilter(val kind: LifeItemKind?) : TaskUserAction
+    /** T7: yer filtresi (tekrar tıklanınca temizlenir). */
+    data class SetPlaceKeyFilter(val placeKey: String?) : TaskUserAction
+    /** T7: süre üst sınırı; aynı değere tekrar tıklanınca temizlenir. */
+    data class SetMaxEstimatedMinutesFilter(val minutes: Int?) : TaskUserAction
+    /** T7: mevcut filtreleri adlandırıp sabitle. */
+    data class SaveCurrentView(val name: String) : TaskUserAction
+    data class ApplySavedView(val view: SavedView) : TaskUserAction
+    data class DeleteSavedView(val viewId: String) : TaskUserAction
+    data object ClearSavedViewSelection : TaskUserAction
 
     data object ShowTaskEditor : TaskUserAction
+    /** T3: sistem paylaşımından düzenlenebilir taslak. */
+    data class CaptureIncomingShare(val input: ShareCaptureInput) : TaskUserAction
     data class ExpandQuickAdd(val draft: QuickAddDraft) : TaskUserAction
     data class ShowTaskEditorForKind(val kind: LifeItemKind) : TaskUserAction
     data class ShowEditTaskDialog(val task: Task) : TaskUserAction
@@ -50,11 +72,23 @@ sealed interface TaskUserAction {
     data class PromoteNoteToTask(val noteId: Long) : TaskUserAction
     data class ApplyRoutine(val slot: RoutineSlot) : TaskUserAction
     data object HideTaskEditor : TaskUserAction
+    data class SaveTaskDraft(val draft: TaskEditorDraft) : TaskUserAction
+    data object DiscardTaskDraft : TaskUserAction
+    data object ResumeTaskDraft : TaskUserAction
     data class AddTask(val form: AddTaskForm) : TaskUserAction
     data class UpdateTask(val form: AddTaskForm) : TaskUserAction
     data class SaveTaskTemplate(val name: String, val form: AddTaskForm) : TaskUserAction
     data class QuickAddTask(
         val title: String,
+        val date: LocalDate,
+        val notificationTime: LocalTime?,
+        /** T4: chip ile geri alınan ipucu türleri ([QuickAddCueKind] adları). */
+        val ignoredCueKinds: Set<String> = emptySet(),
+    ) : TaskUserAction
+    /** T2: önizlenen çok satırlı eklemeyi kaydet. */
+    data class ConfirmMultilineAdd(
+        val lines: List<String>,
+        val mode: MultilineAddMode,
         val date: LocalDate,
         val notificationTime: LocalTime?,
     ) : TaskUserAction
@@ -71,6 +105,11 @@ sealed interface TaskUserAction {
         val isCompleted: Boolean,
         val forceBlocked: Boolean = false,
     ) : TaskUserAction
+    /** X2: odak oturumu süresini göreve işle. */
+    data class LogFocusMinutes(
+        val taskId: Long,
+        val minutes: Int,
+    ) : TaskUserAction
     data object CancelBlockedCompletion : TaskUserAction
     data object ConfirmBlockedCompletion : TaskUserAction
     data class ToggleTaskStarred(val taskId: Long) : TaskUserAction
@@ -86,6 +125,12 @@ sealed interface TaskUserAction {
     data object UndoDelete : TaskUserAction
     data object DiscardUndoDelete : TaskUserAction
 
+    /** T5: kaydı yeni tarihe alt görevleriyle kopyala (kaynak değişmez). */
+    data class CopyTaskToDate(
+        val taskId: Long,
+        val targetDate: LocalDate,
+    ) : TaskUserAction
+
     /** Tek jest: görevi yarına / bugüne / +N güne kaydır (form açılmaz). */
     data class RescheduleTask(
         val taskId: Long,
@@ -97,6 +142,12 @@ sealed interface TaskUserAction {
     data object RescheduleSelectedToToday : TaskUserAction
     data object RescheduleSelectedToTomorrow : TaskUserAction
     data object RescheduleSelectedToThisEvening : TaskUserAction
+    /** T10: seçilenleri istediğin tarihe taşı. */
+    data class MoveSelectedToDate(val targetDate: LocalDate) : TaskUserAction
+    /** T10: seçilenleri alana (kategoriye) taşı. */
+    data class MoveSelectedToCategory(val categoryId: Long) : TaskUserAction
+    /** T10: seçilenleri projeye taşı; null = proje bağını kaldır. */
+    data class MoveSelectedToProject(val projectId: Long?) : TaskUserAction
 
     data class EnterSelectionMode(val taskId: Long? = null) : TaskUserAction
     data object ExitSelectionMode : TaskUserAction

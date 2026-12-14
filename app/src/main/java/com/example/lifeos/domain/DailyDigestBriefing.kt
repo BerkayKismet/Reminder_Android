@@ -19,7 +19,10 @@ data class DailyDigestBriefing(
         get() = totalFocusCount == 0
 
     companion object {
-        fun from(hub: TodayHub): DailyDigestBriefing {
+        fun from(
+            hub: TodayHub,
+            privatePlaceholder: String = "",
+        ): DailyDigestBriefing {
             val openTasks = hub.overdueTasks.filter { !it.isCompleted } +
                 hub.todayTasks.filter { !it.isCompleted }
             val openEvents = hub.todayEvents.filter { !it.isCompleted }
@@ -27,9 +30,33 @@ data class DailyDigestBriefing(
             val notes = hub.inboxNotes
 
             val lines = buildList {
-                openTasks.forEach { add(it.title) }
-                openEvents.forEach { add(it.title) }
-                pendingHabits.forEach { add(it.habit.title) }
+                openTasks.forEach {
+                    add(
+                        PrivateContentRules.digestLine(
+                            title = it.title,
+                            isPrivate = it.isPrivate,
+                            privatePlaceholder = privatePlaceholder,
+                        ),
+                    )
+                }
+                openEvents.forEach {
+                    add(
+                        PrivateContentRules.digestLine(
+                            title = it.title,
+                            isPrivate = it.isPrivate,
+                            privatePlaceholder = privatePlaceholder,
+                        ),
+                    )
+                }
+                pendingHabits.forEach {
+                    add(
+                        PrivateContentRules.digestLine(
+                            title = it.habit.title,
+                            isPrivate = it.habit.isPrivate,
+                            privatePlaceholder = privatePlaceholder,
+                        ),
+                    )
+                }
                 notes.forEach { add(it.title) }
             }
 

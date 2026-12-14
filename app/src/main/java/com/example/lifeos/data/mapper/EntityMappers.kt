@@ -13,6 +13,7 @@ import com.example.lifeos.data.local.entity.ProjectEntity
 import com.example.lifeos.data.local.entity.SharedListEntity
 import com.example.lifeos.data.local.entity.TaskEntity
 import com.example.lifeos.domain.ReminderOffsets
+import com.example.lifeos.domain.TaskTagRules
 import com.example.lifeos.domain.model.Asset
 import com.example.lifeos.domain.model.Attachment
 import com.example.lifeos.domain.model.Category
@@ -43,11 +44,13 @@ fun TaskEntity.toDomain(): Task {
         remindBeforeOffsets = offsets,
         categoryId = categoryId,
         isStarred = isStarred,
+        isPrivate = isPrivate,
         isArchived = isArchived,
         manualOrder = manualOrder,
         seriesId = seriesId,
         kind = kind,
         estimatedMinutes = estimatedMinutes,
+        loggedMinutes = loggedMinutes.coerceAtLeast(0),
         rescheduleCount = rescheduleCount.coerceAtLeast(0),
         habitTargetPerDay = habitTargetPerDay.coerceAtLeast(1),
         habitTargetPerWeek = habitTargetPerWeek.coerceIn(0, 7),
@@ -57,6 +60,7 @@ fun TaskEntity.toDomain(): Task {
         doseWindowMinutes = doseWindowMinutes?.coerceIn(5, 24 * 60),
         contextTrigger = contextTrigger,
         contextTag = contextTag,
+        tags = TaskTagRules.normalizeList(tags),
         placeKey = placeKey,
         placeLabel = placeLabel,
         latitude = latitude,
@@ -71,6 +75,7 @@ fun TaskEntity.toDomain(): Task {
         gtdStatus = gtdStatus,
         blockedByTaskId = blockedByTaskId,
         subtasks = subtasks,
+        deletedAt = deletedAt,
     )
 }
 
@@ -91,11 +96,13 @@ fun Task.toEntity(): TaskEntity {
         remindBeforeOffsets = offsets,
         categoryId = categoryId,
         isStarred = isStarred,
+        isPrivate = isPrivate,
         isArchived = isArchived,
         manualOrder = manualOrder,
         seriesId = seriesId,
         kind = kind,
         estimatedMinutes = estimatedMinutes,
+        loggedMinutes = loggedMinutes.coerceAtLeast(0),
         rescheduleCount = rescheduleCount.coerceAtLeast(0),
         habitTargetPerDay = habitTargetPerDay.coerceAtLeast(1),
         habitTargetPerWeek = habitTargetPerWeek.coerceIn(0, 7),
@@ -105,6 +112,7 @@ fun Task.toEntity(): TaskEntity {
         doseWindowMinutes = doseWindowMinutes?.coerceIn(5, 24 * 60),
         contextTrigger = contextTrigger,
         contextTag = contextTag,
+        tags = TaskTagRules.normalizeList(tags),
         placeKey = placeKey,
         placeLabel = placeLabel,
         latitude = latitude,
@@ -119,6 +127,7 @@ fun Task.toEntity(): TaskEntity {
         gtdStatus = gtdStatus,
         blockedByTaskId = blockedByTaskId,
         subtasks = subtasks,
+        deletedAt = deletedAt,
     )
 }
 

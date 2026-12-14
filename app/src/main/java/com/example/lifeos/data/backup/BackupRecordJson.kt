@@ -1,5 +1,7 @@
 package com.example.lifeos.data.backup
 
+import com.example.lifeos.domain.backup.BackupAttachmentContentRules
+import com.example.lifeos.domain.backup.BackupAttachmentContentStatus
 import com.example.lifeos.domain.model.Attachment
 import com.example.lifeos.domain.model.ExpenseLog
 import com.example.lifeos.domain.model.HabitCompletion
@@ -12,6 +14,9 @@ import org.json.JSONObject
 internal class AttachmentPayload(
     val attachment: Attachment,
     val contentBytes: ByteArray?,
+    val contentStatus: BackupAttachmentContentStatus =
+        if (contentBytes != null) BackupAttachmentContentStatus.PRESENT
+        else BackupAttachmentContentStatus.MISSING,
 )
 
 internal object BackupRecordJson {
@@ -64,10 +69,11 @@ internal object BackupRecordJson {
                 val displayName = obj.optString("displayName").trim()
                 val relativePath = obj.optString("relativePath").trim()
                 if (displayName.isEmpty() || relativePath.isEmpty()) continue
-                val contentRaw = obj.optString("contentBase64").trim()
-                val contentBytes = contentRaw.takeIf { it.isNotEmpty() }?.let { raw ->
-                    runCatching { Base64.getDecoder().decode(raw) }.getOrNull()
-                }
+                val classified = BackupAttachmentContentRules.classify(
+                    obj.optString("contentBase64"),
+                )
+                val contentBytes = classified.bytes
+                val contentStatus = classified.status
                 add(
                     AttachmentPayload(
                         attachment = Attachment(
@@ -95,6 +101,7 @@ internal object BackupRecordJson {
                             createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
                         ),
                         contentBytes = contentBytes,
+                        contentStatus = contentStatus,
                     ),
                 )
             }

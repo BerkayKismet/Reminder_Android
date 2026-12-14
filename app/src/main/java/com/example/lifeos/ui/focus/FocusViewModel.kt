@@ -2,7 +2,8 @@ package com.example.lifeos.ui.focus
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.lifeos.domain.FocusSessionRules
+import com.example.lifeos.domain.FocusCycleAdvance
+import com.example.lifeos.domain.FocusCycleRules
 import com.example.lifeos.domain.model.FocusSession
 import com.example.lifeos.domain.repository.FocusSessionRepository
 import com.example.lifeos.ui.TaskUserMessage
@@ -30,12 +31,22 @@ class FocusViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FocusUiState())
 
-    fun start(taskId: Long, minutes: Int) = update { current ->
+    fun start(
+        taskId: Long,
+        workMinutes: Int,
+        breakMinutes: Int = FocusCycleRules.DEFAULT_BREAK_MINUTES,
+        rounds: Int = FocusCycleRules.DEFAULT_ROUNDS,
+    ) = update { current ->
         if (current?.taskId == taskId) {
             current
         } else {
-            val duration = FocusSessionRules.resolveDurationMinutes(minutes, null) * 60_000L
-            FocusSession(taskId, duration).resume(System.currentTimeMillis())
+            FocusCycleRules.createSession(
+                taskId = taskId,
+                workMinutes = workMinutes,
+                breakMinutes = breakMinutes,
+                rounds = rounds,
+                nowMillis = System.currentTimeMillis(),
+            )
         }
     }
 
@@ -52,6 +63,26 @@ class FocusViewModel @Inject constructor(
     }
 
     fun stop(taskId: Long) = update { current -> current?.takeUnless { it.taskId == taskId } }
+
+    /** Faz süresi bitti: mola / sonraki tur / tüm turlar bitti. */
+    fun advancePhase(taskId: Long) = update { current ->
+        if (current?.taskId != taskId) return@update current
+        when (val next = FocusCycleRules.advanceAfterPhaseEnd(current, System.currentTimeMillis())) {
+            is FocusCycleAdvance.Continue -> next.session
+            is FocusCycleAdvance.AllDone -> next.session
+            is FocusCycleAdvance.Unchanged -> next.session
+        }
+    }
+
+    /** Molayı atla — görevi tamamlamaz. */
+    fun skipBreak(taskId: Long) = update { current ->
+        if (current?.taskId != taskId) return@update current
+        when (val next = FocusCycleRules.skipBreak(current, System.currentTimeMillis())) {
+            is FocusCycleAdvance.Continue -> next.session
+            is FocusCycleAdvance.AllDone -> next.session
+            is FocusCycleAdvance.Unchanged -> next.session
+        }
+    }
 
     private fun update(transform: (FocusSession?) -> FocusSession?) {
         viewModelScope.launch {

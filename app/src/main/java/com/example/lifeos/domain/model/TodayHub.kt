@@ -28,6 +28,8 @@ data class TodayHub(
     val overdueTasks: List<Task> = emptyList(),
     val todayTasks: List<Task> = emptyList(),
     val todayEvents: List<Task> = emptyList(),
+    /** T1: yalnız başlıkla kaydedilmiş tarihsiz görevler. */
+    val undatedInbox: List<Task> = emptyList(),
     val inboxNotes: List<Task> = emptyList(),
     val habits: List<TodayHabitStatus> = emptyList(),
     val contextReminders: List<Task> = emptyList(),

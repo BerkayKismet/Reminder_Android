@@ -1,8 +1,10 @@
 package com.example.lifeos.domain.usecase
 
 import com.example.lifeos.domain.FakeTaskRepository
+import com.example.lifeos.domain.TrashRules
 import com.example.lifeos.domain.model.Goal
 import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.domain.model.SubTask
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.repository.GoalRepository
 import kotlinx.coroutines.flow.Flow
@@ -10,6 +12,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -38,7 +41,8 @@ class DeleteTaskUseCaseTest {
         assertEquals(listOf(occurrence.id), cancelled)
         val stored = tasks.getTaskById(occurrence.id)!!
         assertTrue(stored.isSkipped)
-        assertTrue(tasks.hasOccurrence(10L, occurrence.date))
+        assertFalse(stored.isInTrash)
+        assertTrue(tasks.hasOccurrence(10L, requireNotNull(occurrence.date)))
     }
 
     @Test
@@ -81,7 +85,7 @@ class DeleteTaskUseCaseTest {
     }
 
     @Test
-    fun skipOccurrence_oneOffDeletesRow() = runBlocking {
+    fun skipOccurrence_oneOffMovesToTrash() = runBlocking {
         val tasks = FakeTaskRepository()
         val goals = FakeGoalRepository()
         val task = tasks.insertTask(
@@ -96,12 +100,13 @@ class DeleteTaskUseCaseTest {
 
         useCase.skipOccurrence(task)
 
-        assertNull(tasks.getTaskById(task.id))
-        assertFalse(tasks.tasks.any { it.id == task.id })
+        val stored = tasks.getTaskById(task.id)!!
+        assertTrue(stored.isInTrash)
+        assertTrue(tasks.getTasksByDateSync(requireNotNull(task.date)).isEmpty())
     }
 
     @Test
-    fun deleteOccurrence_removesTaskAndReturnsId() = runBlocking {
+    fun deleteOccurrence_softDeletesAndKeepsSubtasks() = runBlocking {
         val tasks = FakeTaskRepository()
         val goals = FakeGoalRepository()
         val task = tasks.insertTask(
@@ -110,6 +115,7 @@ class DeleteTaskUseCaseTest {
                 date = LocalDate.of(2026, 3, 10),
                 categoryId = 1L,
                 kind = LifeItemKind.TASK,
+                subtasks = listOf(SubTask(title = "Adım")),
             ),
         )
         val useCase = DeleteTaskUseCase(tasks, goals)
@@ -117,11 +123,37 @@ class DeleteTaskUseCaseTest {
         val cancelled = useCase.deleteOccurrence(task)
 
         assertEquals(listOf(task.id), cancelled)
-        assertNull(tasks.getTaskById(task.id))
+        val trashed = tasks.getTaskById(task.id)!!
+        assertTrue(trashed.isInTrash)
+        assertEquals(1, trashed.subtasks.size)
+        assertTrue(tasks.getTasksByDateSync(requireNotNull(task.date)).isEmpty())
     }
 
     @Test
-    fun deleteCompletely_removesSeries() = runBlocking {
+    fun restoreFromTrash_clearsDeletedAtAndKeepsSubtasks() = runBlocking {
+        val tasks = FakeTaskRepository()
+        val goals = FakeGoalRepository()
+        val task = tasks.insertTask(
+            Task(
+                title = "Tek",
+                date = LocalDate.of(2026, 3, 10),
+                categoryId = 1L,
+                kind = LifeItemKind.TASK,
+                subtasks = listOf(SubTask(title = "Adım")),
+            ),
+        )
+        val useCase = DeleteTaskUseCase(tasks, goals)
+        useCase.deleteOccurrence(task)
+
+        val restored = useCase.restoreFromTrash(task.id)!!
+
+        assertFalse(restored.isInTrash)
+        assertEquals(1, restored.subtasks.size)
+        assertEquals(1, tasks.getTasksByDateSync(requireNotNull(task.date)).size)
+    }
+
+    @Test
+    fun deleteCompletely_softDeletesSeries() = runBlocking {
         val tasks = FakeTaskRepository()
         val goals = FakeGoalRepository()
         val anchor = tasks.insertTask(
@@ -149,11 +181,12 @@ class DeleteTaskUseCaseTest {
         val cancelled = useCase.deleteCompletely(tasks.getTaskById(anchor.id)!!)
 
         assertTrue(cancelled.containsAll(listOf(anchor.id, occurrence.id)))
-        assertTrue(tasks.tasks.isEmpty())
+        assertTrue(tasks.tasks.all { it.isInTrash })
+        assertEquals(2, tasks.getTrashedTasks().size)
     }
 
     @Test
-    fun deleteHabit_clearsGoalHabitLinks() = runBlocking {
+    fun purgeFromTrash_hardDeletesAndClearsGoalHabitLinks() = runBlocking {
         val tasks = FakeTaskRepository()
         val goals = FakeGoalRepository()
         val habit = tasks.insertTask(
@@ -172,10 +205,43 @@ class DeleteTaskUseCaseTest {
             ),
         )
         val useCase = DeleteTaskUseCase(tasks, goals)
-
         useCase.deleteOccurrence(habit)
+        assertNotNull(goals.getGoalById(1L)?.linkedHabitId)
 
+        useCase.purgeFromTrash(tasks.getTaskById(habit.id)!!)
+
+        assertNull(tasks.getTaskById(habit.id))
         assertNull(goals.getGoalById(1L)?.linkedHabitId)
+    }
+
+    @Test
+    fun purgeExpired_removesOnlyOldTrash() = runBlocking {
+        val tasks = FakeTaskRepository()
+        val goals = FakeGoalRepository()
+        val old = tasks.insertTask(
+            Task(
+                title = "Eski",
+                date = LocalDate.of(2026, 1, 1),
+                categoryId = 1L,
+                deletedAt = 1_000L,
+            ),
+        )
+        val recent = tasks.insertTask(
+            Task(
+                title = "Yeni",
+                date = LocalDate.of(2026, 3, 10),
+                categoryId = 1L,
+                deletedAt = System.currentTimeMillis(),
+            ),
+        )
+        val useCase = DeleteTaskUseCase(tasks, goals)
+        val now = 1_000L + TrashRules.retentionMillis() + 1L
+
+        val purged = useCase.purgeExpired(now)
+
+        assertEquals(1, purged)
+        assertNull(tasks.getTaskById(old.id))
+        assertNotNull(tasks.getTaskById(recent.id))
     }
 
     private class FakeGoalRepository : GoalRepository {

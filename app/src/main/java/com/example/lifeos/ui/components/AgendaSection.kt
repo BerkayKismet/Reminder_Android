@@ -36,13 +36,16 @@ fun AgendaSection(
     onTaskLongClick: (Task) -> Unit = {},
     onTaskStarred: (Long) -> Unit = {},
     onTaskPostponeThisEvening: (Task) -> Unit = {},
+    onTaskCopyToDate: (Task, LocalDate) -> Unit = { _, _ -> },
     onSubTaskCompleted: (Long, String, Boolean) -> Unit = { _, _, _ -> },
     selectionMode: Boolean = false,
     selectedTaskIds: Set<Long> = emptySet(),
     onSelectionToggle: (Long) -> Unit = {},
 ) {
     val grouped = remember(tasks) {
-        tasks.groupBy { it.date }.toSortedMap()
+        tasks.mapNotNull { task -> task.date?.let { it to task } }
+            .groupBy({ it.first }, { it.second })
+            .toSortedMap()
     }
     val dateFormatter = remember {
         DateTimeFormatter.ofPattern("EEEE, d MMM", Locale.forLanguageTag("tr"))
@@ -93,6 +96,7 @@ fun AgendaSection(
                             onTaskLongClick = onTaskLongClick,
                             onTaskStarred = onTaskStarred,
                             onTaskPostponeThisEvening = onTaskPostponeThisEvening,
+                            onTaskCopyToDate = onTaskCopyToDate,
                             onSubTaskCompleted = onSubTaskCompleted,
                             selectionMode = selectionMode,
                             selectedTaskIds = selectedTaskIds,
@@ -126,6 +130,7 @@ fun AgendaSection(
                                 onTaskLongClick = onTaskLongClick,
                                 onTaskStarred = onTaskStarred,
                                 onTaskPostponeThisEvening = onTaskPostponeThisEvening,
+                                onTaskCopyToDate = onTaskCopyToDate,
                                 onSubTaskCompleted = onSubTaskCompleted,
                                 selectionMode = selectionMode,
                                 selectedTaskIds = selectedTaskIds,

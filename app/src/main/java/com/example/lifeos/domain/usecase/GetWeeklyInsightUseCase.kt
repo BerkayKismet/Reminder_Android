@@ -13,13 +13,15 @@ class GetWeeklyInsightUseCase @Inject constructor(
     suspend operator fun invoke(today: LocalDate = LocalDate.now()): WeeklyInsight {
         val weekStart = today.minusDays(6)
         val all = taskRepository.getAllTasks()
-        val weekTasks = all.filter {
-            !it.isArchived &&
-                !it.date.isBefore(weekStart) &&
-                !it.date.isAfter(today)
+        val weekTasks = all.filter { task ->
+            val date = task.date ?: return@filter false
+            !task.isArchived &&
+                !date.isBefore(weekStart) &&
+                !date.isAfter(today)
         }
-        val overdueTasks = all.filter {
-            !it.isCompleted && !it.isArchived && it.date.isBefore(today)
+        val overdueTasks = all.filter { task ->
+            val date = task.date ?: return@filter false
+            !task.isCompleted && !task.isArchived && date.isBefore(today)
         }
         val stats = getTaskStatsUseCase(today)
         return WeeklyInsightCalculator.summarize(

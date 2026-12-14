@@ -60,4 +60,26 @@ class DailyDigestBriefingTest {
         assertFalse(briefing.isEmpty)
         assertEquals(listOf("Late", "Today", "Meeting", "Water", "Idea"), briefing.lines)
     }
+
+    @Test
+    fun redactsPrivateTaskTitlesInLines() {
+        val hub = TodayHub(
+            todayTasks = listOf(
+                Task(
+                    title = "Gizli",
+                    date = LocalDate.of(2026, 3, 9),
+                    categoryId = 1L,
+                    isPrivate = true,
+                ),
+                Task(
+                    title = "Açık",
+                    date = LocalDate.of(2026, 3, 9),
+                    categoryId = 1L,
+                ),
+            ),
+        )
+        val briefing = DailyDigestBriefing.from(hub, privatePlaceholder = "Özel kayıt")
+        assertEquals(2, briefing.openTaskCount)
+        assertEquals(listOf("Özel kayıt", "Açık"), briefing.lines)
+    }
 }

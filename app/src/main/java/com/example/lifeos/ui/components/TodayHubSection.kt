@@ -77,6 +77,8 @@ fun TodayHubSection(
     modifier: Modifier = Modifier,
     onPostponeTomorrow: (Task) -> Unit = {},
     onPostponeThisEvening: (Task) -> Unit = {},
+    onPlanUndatedToday: (Task) -> Unit = {},
+    onPlanUndatedTomorrow: (Task) -> Unit = {},
     onRescheduleOverdueToToday: () -> Unit = {},
     onRescheduleOverdueToTomorrow: () -> Unit = {},
     onMarkPersonContacted: (Long) -> Unit = {},
@@ -106,6 +108,7 @@ fun TodayHubSection(
     val suggestion = NowSuggestionRules.suggest(hub)
     val suggestedTask = suggestion as? NowSuggestion.OpenTask
     val hasOpenWork = hub.overdueTasks.isNotEmpty() ||
+        hub.undatedInbox.isNotEmpty() ||
         hub.todayTasks.any { !it.isCompleted } ||
         hub.todayEvents.any { !it.isCompleted } ||
         hub.habits.any { !it.isDoneForToday }
@@ -197,6 +200,15 @@ fun TodayHubSection(
             onTaskClick = onTaskClick,
             onPostponeTomorrow = onPostponeTomorrow,
             onPostponeThisEvening = onPostponeThisEvening,
+        )
+
+        TodayUndatedInboxSection(
+            tasks = hub.undatedInbox,
+            categories = categories,
+            onTaskCompleted = onTaskCompleted,
+            onTaskClick = onTaskClick,
+            onPlanToday = onPlanUndatedToday,
+            onPlanTomorrow = onPlanUndatedTomorrow,
         )
 
         if (showSecondary) {
@@ -650,6 +662,65 @@ private fun TodayTasksAndEventsSection(
                     onCompleted = { onTaskCompleted(task.id, !task.isCompleted) },
                     onClick = { onTaskClick(task) },
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TodayUndatedInboxSection(
+    tasks: List<Task>,
+    categories: List<Category>,
+    onTaskCompleted: (Long, Boolean) -> Unit,
+    onTaskClick: (Task) -> Unit,
+    onPlanToday: (Task) -> Unit,
+    onPlanTomorrow: (Task) -> Unit,
+) {
+    if (tasks.isEmpty()) return
+    TodayHubBlock(
+        title = stringResource(R.string.undated_inbox_section) + " · ${tasks.size}",
+    ) {
+        tasks.forEach { task ->
+            val category = categories.find { it.id == task.categoryId }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable { onTaskClick(task) }
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(
+                    checked = task.isCompleted,
+                    onCheckedChange = { onTaskCompleted(task.id, it) },
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = task.title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    category?.let {
+                        Text(
+                            text = it.name,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.undated_inbox_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = { onPlanToday(task) }) {
+                        Text(stringResource(R.string.undated_plan_today))
+                    }
+                    TextButton(onClick = { onPlanTomorrow(task) }) {
+                        Text(stringResource(R.string.undated_plan_tomorrow))
+                    }
+                }
             }
         }
     }
@@ -1167,9 +1238,11 @@ private fun TodayTaskRow(
                 },
             )
             val date = if (showDate) {
-                val formatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
-                    .withLocale(LocalConfiguration.current.locales[0])
-                task.date.format(formatter)
+                task.date?.let { value ->
+                    val formatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+                        .withLocale(LocalConfiguration.current.locales[0])
+                    value.format(formatter)
+                }
             } else {
                 null
             }

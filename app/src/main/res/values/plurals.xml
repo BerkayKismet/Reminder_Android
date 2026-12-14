@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="trash_days_remaining">
+        <item quantity="zero">Bugün kalıcı silinir</item>
+        <item quantity="one">%d gün kaldı</item>
+        <item quantity="other">%d gün kaldı</item>
+    </plurals>
+    <plurals name="storage_cleanup_success">
+        <item quantity="zero">Silinecek dosya yoktu</item>
+        <item quantity="one">%d kullanılmayan dosya silindi</item>
+        <item quantity="other">%d kullanılmayan dosya silindi</item>
+    </plurals>
+    <plurals name="multiline_add_ready_count">
+        <item quantity="zero">Eklenecek satır yok</item>
+        <item quantity="one">%d satır hazır</item>
+        <item quantity="other">%d satır hazır</item>
+    </plurals>
+    <plurals name="multiline_add_created_tasks">
+        <item quantity="one">%d iş eklendi</item>
+        <item quantity="other">%d iş eklendi</item>
+    </plurals>
+</resources>

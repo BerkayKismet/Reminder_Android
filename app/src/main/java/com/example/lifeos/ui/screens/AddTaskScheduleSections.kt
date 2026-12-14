@@ -67,6 +67,17 @@ internal fun AddTaskDateSection(
     ) {
         item {
             FilterChip(
+                selected = state.taskDate == null,
+                onClick = {
+                    state.taskDate = null
+                    state.hasNotification = false
+                    state.isRepeating = false
+                },
+                label = { Text(stringResource(R.string.date_chip_undated)) },
+            )
+        }
+        item {
+            FilterChip(
                 selected = state.taskDate == today,
                 onClick = { state.taskDate = today },
                 label = { Text(stringResource(R.string.date_chip_today)) },
@@ -90,7 +101,8 @@ internal fun AddTaskDateSection(
         }
         item {
             FilterChip(
-                selected = state.taskDate != today &&
+                selected = state.taskDate != null &&
+                    state.taskDate != today &&
                     state.taskDate != tomorrow &&
                     state.taskDate != weekend,
                 onClick = onPickOtherDate,
@@ -99,7 +111,8 @@ internal fun AddTaskDateSection(
         }
     }
     Text(
-        text = state.taskDate.format(DateTimeFormatter.ofPattern("d MMM yyyy")),
+        text = state.taskDate?.format(DateTimeFormatter.ofPattern("d MMM yyyy"))
+            ?: stringResource(R.string.undated_inbox_hint),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(bottom = 12.dp),
@@ -123,11 +136,18 @@ internal fun AddTaskNotificationSection(
             fontSize = 16.sp,
         )
         Switch(
-            checked = state.hasNotification,
-            onCheckedChange = { state.hasNotification = it },
+            checked = state.hasNotification && state.taskDate != null,
+            onCheckedChange = { enabled ->
+                if (state.taskDate == null) {
+                    state.hasNotification = false
+                } else {
+                    state.hasNotification = enabled
+                }
+            },
+            enabled = state.taskDate != null,
         )
     }
-    if (state.hasNotification) {
+    if (state.hasNotification && state.taskDate != null) {
         AddTaskNotificationDetails(state = state, onPickTime = onPickTime)
     }
 }

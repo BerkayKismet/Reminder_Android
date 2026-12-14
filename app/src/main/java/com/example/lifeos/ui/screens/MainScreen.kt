@@ -37,6 +37,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,10 +71,17 @@ import com.example.lifeos.ui.journal.JournalViewModel
 import com.example.lifeos.ui.settings.SettingsViewModel
 import com.example.lifeos.ui.components.ArchiveFilterRow
 import com.example.lifeos.ui.components.CategoryFilterRow
+import com.example.lifeos.ui.components.DurationFilterRow
 import com.example.lifeos.ui.components.GtdFilterRow
+import com.example.lifeos.ui.components.MergeTagsDialog
+import com.example.lifeos.ui.components.PlaceFilterRow
+import com.example.lifeos.ui.components.SaveSavedViewDialog
+import com.example.lifeos.ui.components.SavedViewsRow
+import com.example.lifeos.ui.components.TagFilterRow
 import com.example.lifeos.ui.components.LifeAreasSection
 import com.example.lifeos.ui.components.LifeReviewDialog
 import com.example.lifeos.ui.components.ProjectFilterRow
+import com.example.lifeos.domain.SavedViewRules
 import com.example.lifeos.domain.AssistantSuggestionRules
 import com.example.lifeos.domain.BackupFreshness
 import com.example.lifeos.domain.EveningWindDownRules
@@ -111,11 +119,22 @@ fun MainScreen(
     val settingsMessage by settingsViewModel.userMessage.collectAsStateWithLifecycle()
     val settingsUi by settingsViewModel.uiState.collectAsStateWithLifecycle()
     val backupImport by backupViewModel.importUiState.collectAsStateWithLifecycle()
+    val versionedBackup by backupViewModel.versionedUiState.collectAsStateWithLifecycle()
     val focusState by focusViewModel.uiState.collectAsStateWithLifecycle()
     val financeBoard by financeViewModel.board.collectAsStateWithLifecycle()
     val pendingReceiptDraft by financeViewModel.pendingReceiptDraft.collectAsStateWithLifecycle()
-    val showJournalEditor by journalViewModel.showEditor.collectAsStateWithLifecycle()
+    val journalUi by journalViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(uiState.todayHub.todayJournal?.id, uiState.todayHub.todayJournal?.body) {
+        journalViewModel.onAction(
+            JournalUserAction.Prepare(
+                entryId = uiState.todayHub.todayJournal?.id ?: 0L,
+                entryDate = LocalDate.now(),
+                savedBody = uiState.todayHub.todayJournal?.body.orEmpty(),
+            ),
+        )
+    }
 
     ReminderNavHost(
         uiState = uiState,
@@ -125,17 +144,22 @@ fun MainScreen(
         onSettingsAction = settingsViewModel::onAction,
         onBackupAction = backupViewModel::onAction,
         backupImport = backupImport,
+        versionedBackup = versionedBackup,
         focusState = focusState,
         onFocusStart = focusViewModel::start,
         onFocusPause = focusViewModel::pause,
         onFocusResume = focusViewModel::resume,
         onFocusStop = focusViewModel::stop,
+        onFocusAdvancePhase = focusViewModel::advancePhase,
+        onFocusSkipBreak = focusViewModel::skipBreak,
         onCatalogAction = catalogViewModel::onAction,
         onFinanceAction = financeViewModel::onAction,
         financeBoard = financeBoard,
         pendingReceiptDraft = pendingReceiptDraft,
         onJournalAction = journalViewModel::onAction,
-        showJournalEditor = showJournalEditor,
+        showJournalEditor = journalUi.showEditor,
+        journalBody = journalUi.body,
+        journalDraftRestored = journalUi.draftRestored,
         settingsMessage = settingsMessage,
         settingsUi = settingsUi,
         onSettingsMessageShown = settingsViewModel::onMessageShown,
@@ -153,6 +177,8 @@ fun HomeScreen(
     onCatalogAction: (CatalogUserAction) -> Unit,
     onJournalAction: (JournalUserAction) -> Unit,
     showJournalEditor: Boolean,
+    journalBody: String = "",
+    journalDraftRestored: Boolean = false,
     snackbarHostState: SnackbarHostState,
     navigation: HomeScreenNavigation,
     modifier: Modifier = Modifier,
@@ -180,11 +206,26 @@ fun HomeScreen(
 
     val activeFilterCount =
         uiState.selectedCategoryFilter.size +
+            uiState.selectedTagFilter.size +
             (if (uiState.selectedProjectFilter != null) 1 else 0) +
             (if (uiState.gtdStatusFilter != null) 1 else 0) +
             (if (uiState.showStarredOnly) 1 else 0) +
             (if (uiState.showArchivedOnly) 1 else 0) +
-            (if (uiState.hideCompleted) 1 else 0)
+            (if (uiState.hideCompleted) 1 else 0) +
+            (if (uiState.placeKeyFilter != null) 1 else 0) +
+            (if (uiState.maxEstimatedMinutesFilter != null) 1 else 0)
+    val canSaveCurrentView = SavedViewRules.hasCriteria(
+        categoryIds = uiState.selectedCategoryFilter,
+        tags = uiState.selectedTagFilter,
+        projectId = uiState.selectedProjectFilter,
+        gtdStatus = uiState.gtdStatusFilter,
+        showStarredOnly = uiState.showStarredOnly,
+        showArchivedOnly = uiState.showArchivedOnly,
+        openOnly = uiState.hideCompleted,
+        placeKey = uiState.placeKeyFilter,
+        maxEstimatedMinutes = uiState.maxEstimatedMinutesFilter,
+        itemKind = uiState.itemKindFilter,
+    )
     val todayLabel = remember {
         LocalDate.now()
             .format(DateTimeFormatter.ofPattern("d MMM · EEE", Locale.forLanguageTag("tr")))
@@ -237,20 +278,28 @@ fun HomeScreen(
         (emptyToday || !uiState.preferences.onboardingCompleted || showStarterExamples)
 
     if (showJournalEditor) {
-        var journalBody by remember(uiState.todayHub.todayJournal?.id) {
-            mutableStateOf(uiState.todayHub.todayJournal?.body.orEmpty())
-        }
         AlertDialog(
             onDismissRequest = { onJournalAction(JournalUserAction.Hide) },
             title = { Text(stringResource(R.string.journal_editor_title)) },
             text = {
-                OutlinedTextField(
-                    value = journalBody,
-                    onValueChange = { journalBody = it },
-                    label = { Text(stringResource(R.string.journal_body_label)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 4,
-                )
+                Column {
+                    if (journalDraftRestored) {
+                        Text(
+                            text = stringResource(R.string.draft_restored_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    OutlinedTextField(
+                        value = journalBody,
+                        onValueChange = {
+                            onJournalAction(JournalUserAction.BodyChanged(it))
+                        },
+                        label = { Text(stringResource(R.string.journal_body_label)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 4,
+                    )
+                }
             },
             confirmButton = {
                 Button(
@@ -341,6 +390,8 @@ fun HomeScreen(
                 SelectionActionBar(
                     selectedCount = uiState.selectedTaskIds.size,
                     showArchivedOnly = uiState.showArchivedOnly,
+                    categories = catalog.categories,
+                    projects = catalog.projects.filterNot { it.isArchived },
                     onSelectAll = { onAction(TaskUserAction.SelectAllVisibleTasks) },
                     onClearSelection = { onAction(TaskUserAction.ClearTaskSelection) },
                     onCompleteSelected = { onAction(TaskUserAction.CompleteSelectedTasks) },
@@ -352,6 +403,15 @@ fun HomeScreen(
                     },
                     onMoveSelectedToThisEvening = {
                         onAction(TaskUserAction.RescheduleSelectedToThisEvening)
+                    },
+                    onMoveSelectedToDate = { date ->
+                        onAction(TaskUserAction.MoveSelectedToDate(date))
+                    },
+                    onMoveSelectedToCategory = { categoryId ->
+                        onAction(TaskUserAction.MoveSelectedToCategory(categoryId))
+                    },
+                    onMoveSelectedToProject = { projectId ->
+                        onAction(TaskUserAction.MoveSelectedToProject(projectId))
                     },
                     onArchiveSelected = { onAction(TaskUserAction.ArchiveSelectedTasks) },
                     onUnarchiveSelected = { onAction(TaskUserAction.UnarchiveSelectedTasks) },
@@ -565,8 +625,35 @@ fun HomeScreen(
                     filtersExpanded = filtersExpanded,
                     activeFilterCount = activeFilterCount,
                     onToggleFilters = { filtersExpanded = !filtersExpanded },
+                    showClearNarrowingFilters = uiState.searchQuery.isNotBlank() &&
+                        uiState.hasNarrowingFilters &&
+                        uiState.filteredTasks.isEmpty() &&
+                        uiState.filteredUpcomingTasks.isEmpty() &&
+                        uiState.filteredOverdueTasks.isEmpty(),
+                    onClearNarrowingFilters = {
+                        onAction(TaskUserAction.ClearNarrowingFilters)
+                    },
                     modifier = Modifier.padding(horizontal = 20.dp),
                 ) {
+                    var showMergeTags by remember { mutableStateOf(false) }
+                    var showSaveView by remember { mutableStateOf(false) }
+                    SavedViewsRow(
+                        views = uiState.savedViews,
+                        activeViewId = uiState.activeSavedViewId,
+                        canSaveCurrent = canSaveCurrentView,
+                        onSaveClick = { showSaveView = true },
+                        onApply = { onAction(TaskUserAction.ApplySavedView(it)) },
+                        onDelete = { onAction(TaskUserAction.DeleteSavedView(it)) },
+                    )
+                    if (showSaveView) {
+                        SaveSavedViewDialog(
+                            onDismiss = { showSaveView = false },
+                            onConfirm = { name ->
+                                showSaveView = false
+                                onAction(TaskUserAction.SaveCurrentView(name))
+                            },
+                        )
+                    }
                     CategoryFilterRow(
                         categories = catalog.categories,
                         selectedCategories = uiState.selectedCategoryFilter,
@@ -577,6 +664,36 @@ fun HomeScreen(
                     ) {
                         onAction(TaskUserAction.ClearCategoryFilter)
                     }
+                    TagFilterRow(
+                        availableTags = uiState.availableTags,
+                        selectedTags = uiState.selectedTagFilter,
+                        onTagToggled = { onAction(TaskUserAction.ToggleTagFilter(it)) },
+                        onClearFilter = { onAction(TaskUserAction.ClearTagFilter) },
+                        onMergeClick = { showMergeTags = true },
+                    )
+                    if (showMergeTags) {
+                        MergeTagsDialog(
+                            availableTags = uiState.availableTags,
+                            onDismiss = { showMergeTags = false },
+                            onConfirm = { from, into ->
+                                showMergeTags = false
+                                onAction(TaskUserAction.MergeTags(from, into))
+                            },
+                        )
+                    }
+                    PlaceFilterRow(
+                        places = catalog.places.filterNot { it.isArchived },
+                        selectedPlaceKey = uiState.placeKeyFilter,
+                        onPlaceSelected = {
+                            onAction(TaskUserAction.SetPlaceKeyFilter(it))
+                        },
+                    )
+                    DurationFilterRow(
+                        selectedMaxMinutes = uiState.maxEstimatedMinutesFilter,
+                        onSelected = {
+                            onAction(TaskUserAction.SetMaxEstimatedMinutesFilter(it))
+                        },
+                    )
                     if (!simpleMode) {
                         GtdFilterRow(
                             selected = uiState.gtdStatusFilter,
@@ -623,10 +740,21 @@ fun HomeScreen(
                     }
                     QuickAddBar(
                         onExpand = { onAction(TaskUserAction.ExpandQuickAdd(it)) },
-                        onQuickAdd = { title, date, time ->
+                        onQuickAdd = { title, date, time, ignoredCueKinds ->
                             onAction(
                                 TaskUserAction.QuickAddTask(
                                     title = title,
+                                    date = date,
+                                    notificationTime = time,
+                                    ignoredCueKinds = ignoredCueKinds,
+                                ),
+                            )
+                        },
+                        onMultilineAdd = { lines, mode, date, time ->
+                            onAction(
+                                TaskUserAction.ConfirmMultilineAdd(
+                                    lines = lines,
+                                    mode = mode,
                                     date = date,
                                     notificationTime = time,
                                 ),
@@ -693,6 +821,22 @@ fun HomeScreen(
                             },
                             onPostponeThisEvening = { task ->
                                 onAction(TaskUserAction.RescheduleTaskThisEvening(task.id))
+                            },
+                            onPlanUndatedToday = { task ->
+                                onAction(
+                                    TaskUserAction.RescheduleTask(
+                                        taskId = task.id,
+                                        targetDate = LocalDate.now(),
+                                    ),
+                                )
+                            },
+                            onPlanUndatedTomorrow = { task ->
+                                onAction(
+                                    TaskUserAction.RescheduleTask(
+                                        taskId = task.id,
+                                        targetDate = LocalDate.now().plusDays(1),
+                                    ),
+                                )
                             },
                             onRescheduleOverdueToToday = {
                                 onAction(TaskUserAction.RescheduleOverdueToToday)

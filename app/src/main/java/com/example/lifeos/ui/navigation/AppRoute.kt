@@ -32,6 +32,15 @@ data object SettingsRoute : AppRoute
 data object BackupRoute : AppRoute
 
 @Serializable
+data object TrashRoute : AppRoute
+
+@Serializable
+data object TemplatesRoute : AppRoute
+
+@Serializable
+data object StorageRoute : AppRoute
+
+@Serializable
 data class CategoriesRoute(val recordId: Long? = null) : AppRoute
 
 @Serializable

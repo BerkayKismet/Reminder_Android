@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.example.lifeos.R
 import com.example.lifeos.domain.GlobalSearchHit
 import com.example.lifeos.domain.GlobalSearchHitType
+import com.example.lifeos.domain.GlobalSearchMatcher
 
 @Composable
 fun SearchScreen(
@@ -35,7 +36,14 @@ fun SearchScreen(
     onHit: (GlobalSearchHit) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
+    var showAllHits by rememberSaveable(query) { mutableStateOf(false) }
     val hits = search(query)
+    val visibleHits = if (showAllHits) {
+        hits
+    } else {
+        hits.take(GlobalSearchMatcher.INITIAL_VISIBLE_HITS)
+    }
+    val hasMoreHits = hits.size > GlobalSearchMatcher.INITIAL_VISIBLE_HITS && !showAllHits
     Scaffold(
         topBar = {
             TopAppBar(
@@ -63,22 +71,62 @@ fun SearchScreen(
                 Text(stringResource(R.string.global_search_empty), Modifier.padding(16.dp))
             }
             LazyColumn {
-                items(hits, key = { "${it.type}:${it.id}" }) { hit ->
+                items(visibleHits, key = { "${it.type}:${it.id}:${it.title}" }) { hit ->
                     TextButton(
                         onClick = { onHit(hit) },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
-                            if (hit.subtitle != null && hit.type != GlobalSearchHitType.COMMAND) {
-                                "${hit.title} · ${hit.subtitle}"
-                            } else {
-                                hit.title
-                            },
+                            text = hitLabel(hit),
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
+                if (hasMoreHits) {
+                    item(key = "show-more") {
+                        TextButton(
+                            onClick = { showAllHits = true },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                stringResource(
+                                    R.string.global_search_show_more,
+                                    hits.size - GlobalSearchMatcher.INITIAL_VISIBLE_HITS,
+                                ),
+                            )
+                        }
+                    }
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun hitLabel(hit: GlobalSearchHit): String {
+    val typeLabel = when (hit.type) {
+        GlobalSearchHitType.PLACE -> stringResource(R.string.global_search_type_place)
+        GlobalSearchHitType.SHARED_LIST -> stringResource(R.string.global_search_type_list)
+        GlobalSearchHitType.SUBTASK -> stringResource(R.string.global_search_type_subtask)
+        GlobalSearchHitType.ATTACHMENT -> stringResource(R.string.global_search_type_attachment)
+        GlobalSearchHitType.COMMAND -> null
+        GlobalSearchHitType.TASK,
+        GlobalSearchHitType.PERSON,
+        GlobalSearchHitType.ASSET,
+        GlobalSearchHitType.PROJECT,
+        GlobalSearchHitType.GOAL,
+        GlobalSearchHitType.CATEGORY,
+        -> null
+    }
+    return buildString {
+        if (typeLabel != null) {
+            append(typeLabel)
+            append(" · ")
+        }
+        append(hit.title)
+        if (hit.subtitle != null && hit.type != GlobalSearchHitType.COMMAND) {
+            append(" · ")
+            append(hit.subtitle)
         }
     }
 }

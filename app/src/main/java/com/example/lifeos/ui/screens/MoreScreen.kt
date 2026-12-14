@@ -20,6 +20,8 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Groups
@@ -69,6 +71,8 @@ fun MoreScreen(
     )
     val tools = mapOf(
         MoreTool.BACKUP to MoreToolItem(R.string.data_management_title, Icons.Outlined.CloudUpload, navigation.onOpenBackup),
+        MoreTool.TRASH to MoreToolItem(R.string.trash_menu, Icons.Outlined.DeleteOutline, navigation.onOpenTrash),
+        MoreTool.TEMPLATES to MoreToolItem(R.string.templates_menu, Icons.Outlined.Description, navigation.onOpenTemplates),
         MoreTool.SHARED_LISTS to MoreToolItem(R.string.shared_lists_menu, Icons.Outlined.Groups, navigation.onOpenSharedLists),
         MoreTool.PEOPLE to MoreToolItem(R.string.people_menu, Icons.Outlined.PeopleOutline, navigation.onOpenPeople),
         MoreTool.PLACES to MoreToolItem(R.string.places_menu, Icons.Outlined.Place, navigation.onOpenPlaces),

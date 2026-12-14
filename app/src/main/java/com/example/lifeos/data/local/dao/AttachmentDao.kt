@@ -23,6 +23,9 @@ interface AttachmentDao {
     fun observeForProject(projectId: Long): Flow<List<AttachmentEntity>>
 
     @Query("SELECT * FROM attachments ORDER BY createdAt DESC")
+    fun observeAllAttachments(): Flow<List<AttachmentEntity>>
+
+    @Query("SELECT * FROM attachments ORDER BY createdAt DESC")
     suspend fun getAllAttachments(): List<AttachmentEntity>
 
     @Query("SELECT * FROM attachments WHERE id = :id LIMIT 1")

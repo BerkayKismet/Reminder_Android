@@ -65,6 +65,8 @@ class AddAttachmentUseCaseTest {
         override fun observeForProject(projectId: Long): Flow<List<Attachment>> =
             flowOf(attachments.filter { it.projectId == projectId })
 
+        override fun observeAllAttachments(): Flow<List<Attachment>> = flowOf(attachments.toList())
+
         override suspend fun getAllAttachments(): List<Attachment> = attachments.toList()
 
         override suspend fun getAttachmentById(id: Long): Attachment? =
@@ -129,5 +131,7 @@ class AddAttachmentUseCaseTest {
         override suspend fun writeBytesAtRelativePath(relativePath: String, bytes: ByteArray) = Unit
 
         override suspend fun deleteFile(relativePath: String) = Unit
+
+        override suspend fun listDiskFiles() = emptyList<com.example.lifeos.domain.storage.DiskFileRef>()
     }
 }

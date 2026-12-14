@@ -11,6 +11,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.FilterChip
@@ -294,5 +297,46 @@ internal fun AddTaskStarRow(
             modifier = Modifier.weight(1f),
             fontSize = 16.sp,
         )
+    }
+}
+
+@Composable
+internal fun AddTaskPrivateRow(
+    isPrivate: Boolean,
+    onToggle: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(onClick = onToggle)
+            .padding(vertical = 4.dp)
+            .padding(bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onToggle) {
+            Icon(
+                imageVector = if (isPrivate) Icons.Filled.Lock else Icons.Filled.LockOpen,
+                contentDescription = stringResource(R.string.private_task_cd),
+                tint = if (isPrivate) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(
+                    if (isPrivate) R.string.private_task else R.string.private_task_off,
+                ),
+                fontSize = 16.sp,
+            )
+            Text(
+                text = stringResource(R.string.private_task_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }

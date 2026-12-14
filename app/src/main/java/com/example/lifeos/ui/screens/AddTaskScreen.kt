@@ -33,6 +33,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +44,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.lifeos.R
 import com.example.lifeos.domain.model.Asset
 import com.example.lifeos.domain.model.Attachment
@@ -53,11 +57,14 @@ import com.example.lifeos.domain.model.Place
 import com.example.lifeos.domain.model.Project
 import com.example.lifeos.domain.model.SharedList
 import com.example.lifeos.domain.model.Task
+import com.example.lifeos.domain.model.TaskEditorDraft
 import com.example.lifeos.domain.model.TaskTemplate
 import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.ui.AddTaskForm
 import com.example.lifeos.ui.QuickAddDraft
+import com.example.lifeos.ui.ShareCaptureEditorDraft
 import com.example.lifeos.domain.QuickAddTaskCalculator
+import com.example.lifeos.domain.parseIgnoredCueKinds
 import java.time.LocalDateTime
 import java.time.Instant
 import java.time.LocalDate
@@ -78,9 +85,12 @@ fun AddTaskScreen(
     linkableTasks: List<Task> = emptyList(),
     templates: List<TaskTemplate> = emptyList(),
     onSaveTemplate: (String, AddTaskForm) -> Unit = { _, _ -> },
+    onManageTemplates: () -> Unit = {},
     onManageCategories: () -> Unit = {},
     editingTask: Task? = null,
     quickAddDraft: QuickAddDraft? = null,
+    shareCaptureDraft: ShareCaptureEditorDraft? = null,
+    restoredDraft: TaskEditorDraft? = null,
     preferredKind: LifeItemKind = LifeItemKind.TASK,
     preferences: UserPreferences = UserPreferences(),
     initialDate: LocalDate = LocalDate.now(),
@@ -90,9 +100,21 @@ fun AddTaskScreen(
     attachments: List<Attachment> = emptyList(),
     onAddAttachment: (Uri, String?, String?) -> Unit = { _, _, _ -> },
     onDeleteAttachment: (Long) -> Unit = {},
+    onSaveDraft: (TaskEditorDraft) -> Unit = {},
+    onDiscardDraft: () -> Unit = {},
 ) {
     val isEditing = editingTask != null
-    val state = remember(editingTask?.id, quickAddDraft) {
+    var draftBannerVisible by rememberSaveable(editingTask?.id, restoredDraft?.updatedAtEpochMillis) {
+        mutableStateOf(restoredDraft != null && quickAddDraft == null && shareCaptureDraft == null)
+    }
+    val state = remember(
+        editingTask?.id,
+        quickAddDraft,
+        shareCaptureDraft?.title,
+        shareCaptureDraft?.description,
+        shareCaptureDraft?.stagedAttachments?.size,
+        restoredDraft?.updatedAtEpochMillis,
+    ) {
         createAddTaskEditorState(
             editingTask = editingTask,
             preferredKind = preferredKind,
@@ -102,10 +124,25 @@ fun AddTaskScreen(
             categories = categories,
             initialDate = initialDate,
         ).apply {
+            if (restoredDraft != null && quickAddDraft == null && shareCaptureDraft == null) {
+                applyDraft(restoredDraft)
+            }
+            shareCaptureDraft?.let { draft ->
+                taskItem = draft.title
+                description = draft.description
+            }
             quickAddDraft?.let { draft ->
+                val ignored = parseIgnoredCueKinds(draft.ignoredCueKinds)
                 val planned = QuickAddTaskCalculator.plan(
-                    draft.text, draft.date, draft.notificationTime, preferences,
-                    categories, people, places, LocalDateTime.now(),
+                    rawTitle = draft.text,
+                    selectedDate = draft.date,
+                    explicitNotificationTime = draft.notificationTime,
+                    preferences = preferences,
+                    categories = categories,
+                    people = people,
+                    places = places,
+                    now = LocalDateTime.now(),
+                    ignoredKinds = ignored,
                 )
                 taskItem = planned?.title ?: draft.text
                 taskDate = planned?.date ?: draft.date
@@ -119,12 +156,35 @@ fun AddTaskScreen(
                     selectedPersonId = it.personId
                     hasNotification = it.hasNotification
                     remindBeforeOffsets = it.remindBeforeOffsets.toSet()
+                    it.estimatedMinutes?.let { minutes ->
+                        estimatedMinutesText = minutes.toString()
+                    }
+                    if (it.isRepeating) {
+                        isRepeating = true
+                        repeatType = it.repeatType
+                        customInterval = it.repeatInterval.coerceAtLeast(1).toString()
+                    }
                 }
             }
         }
     }
     LaunchedEffect(editingTask?.id, preferredKind) {
-        if (quickAddDraft == null) state.itemKind = editingTask?.kind ?: preferredKind
+        if (quickAddDraft == null && restoredDraft == null && shareCaptureDraft == null) {
+            state.itemKind = editingTask?.kind ?: preferredKind
+        }
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, state, editingTask?.id) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                onSaveDraft(state.toDraftSnapshot(editingTask?.id))
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            onSaveDraft(state.toDraftSnapshot(editingTask?.id))
+        }
     }
 
     val showTimePicker = remember { mutableStateOf(value = false) }
@@ -136,7 +196,7 @@ fun AddTaskScreen(
         initialMinute = state.notificationTime.minute,
     )
     val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = state.taskDate
+        initialSelectedDateMillis = (state.taskDate ?: LocalDate.now())
             .atStartOfDay(ZoneOffset.UTC)
             .toInstant()
             .toEpochMilli(),
@@ -204,6 +264,62 @@ fun AddTaskScreen(
                         )
                     }
                 },
+                actions = {
+                    if (draftBannerVisible) {
+                        TextButton(
+                            onClick = {
+                                onDiscardDraft()
+                                draftBannerVisible = false
+                                // Reset to original record / empty form without writing Room.
+                                val reset = createAddTaskEditorState(
+                                    editingTask = editingTask,
+                                    preferredKind = preferredKind,
+                                    defaultNotificationTime = defaultNotificationTime,
+                                    defaultRemindBeforeMinutes = defaultRemindBeforeMinutes,
+                                    defaultCategoryId = defaultCategoryId,
+                                    categories = categories,
+                                    initialDate = initialDate,
+                                )
+                                state.itemKind = reset.itemKind
+                                state.taskDate = reset.taskDate
+                                state.taskItem = reset.taskItem
+                                state.description = reset.description
+                                state.subtasks = reset.subtasks
+                                state.selectedCategoryId = reset.selectedCategoryId
+                                state.hasNotification = reset.hasNotification
+                                state.notificationTime = reset.notificationTime
+                                state.isRepeating = reset.isRepeating
+                                state.repeatType = reset.repeatType
+                                state.customInterval = reset.customInterval
+                                state.remindBeforeOffsets = reset.remindBeforeOffsets
+                                state.isStarred = reset.isStarred
+                                state.isPrivate = reset.isPrivate
+                                state.gtdStatus = reset.gtdStatus
+                                state.estimatedMinutesText = reset.estimatedMinutesText
+                                state.habitTargetPerDay = reset.habitTargetPerDay
+                                state.habitTargetPerWeek = reset.habitTargetPerWeek
+                                state.isMedication = reset.isMedication
+                                state.doseLabel = reset.doseLabel
+                                state.doseWindowMinutesText = reset.doseWindowMinutesText
+                                state.contextTrigger = reset.contextTrigger
+                                state.placeKey = reset.placeKey
+                                state.contextTag = reset.contextTag
+                                state.tags = reset.tags
+                                state.tagDraft = ""
+                                state.wifiSsid = reset.wifiSsid
+                                state.bluetoothName = reset.bluetoothName
+                                state.selectedPersonId = reset.selectedPersonId
+                                state.selectedAssetId = reset.selectedAssetId
+                                state.selectedSharedListId = reset.selectedSharedListId
+                                state.selectedProjectId = reset.selectedProjectId
+                                state.blockedByTaskId = reset.blockedByTaskId
+                                state.newSubtaskTitle = ""
+                            },
+                        ) {
+                            Text(stringResource(R.string.draft_discard))
+                        }
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                 ),
@@ -215,6 +331,8 @@ fun AddTaskScreen(
             state = state,
             isEditing = isEditing,
             editingTaskId = editingTask?.id,
+            shareCaptureHint = shareCaptureDraft != null,
+            pendingShareAttachmentCount = shareCaptureDraft?.stagedAttachments?.size ?: 0,
             categories = categories,
             people = people,
             assets = assets,
@@ -227,6 +345,7 @@ fun AddTaskScreen(
             defaultCategoryId = defaultCategoryId,
             attachments = attachments,
             onBack = onBack,
+            onManageTemplates = onManageTemplates,
             onManageCategories = onManageCategories,
             onAddAttachment = onAddAttachment,
             onDeleteAttachment = onDeleteAttachment,
@@ -303,6 +422,8 @@ private fun AddTaskEditorForm(
     state: AddTaskEditorState,
     isEditing: Boolean,
     editingTaskId: Long?,
+    shareCaptureHint: Boolean,
+    pendingShareAttachmentCount: Int,
     categories: List<Category>,
     people: List<Person>,
     assets: List<Asset>,
@@ -315,6 +436,7 @@ private fun AddTaskEditorForm(
     defaultCategoryId: Long?,
     attachments: List<Attachment>,
     onBack: () -> Unit,
+    onManageTemplates: () -> Unit,
     onManageCategories: () -> Unit,
     onAddAttachment: (Uri, String?, String?) -> Unit,
     onDeleteAttachment: (Long) -> Unit,
@@ -341,12 +463,33 @@ private fun AddTaskEditorForm(
                 focusManager.clearFocus()
             },
     ) {
+        if (shareCaptureHint) {
+            Text(
+                text = stringResource(R.string.share_capture_editor_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (pendingShareAttachmentCount > 0) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = stringResource(
+                        R.string.share_capture_pending_attachments,
+                        pendingShareAttachmentCount,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+        }
         if (showAdvanced && !isEditing && templates.isNotEmpty()) {
             AddTaskTemplateRow(
                 templates = templates,
-            ) { template ->
-                state.applyTemplate(template, categories, defaultCategoryId)
-            }
+                onApply = { template ->
+                    state.applyTemplate(template, categories, defaultCategoryId)
+                },
+                onManage = onManageTemplates,
+            )
         }
         if (!simpleMode || showAdvanced || isEditing || (state.itemKind != LifeItemKind.TASK)) {
             AddTaskKindSection(state = state, isEditing = isEditing)
@@ -370,6 +513,7 @@ private fun AddTaskEditorForm(
             AddTaskNotificationSection(state = state, onPickTime = onPickTime)
             if (showAdvanced) AddTaskRepeatSection(state = state)
         }
+        AddTaskTagsSection(state = state)
         TextButton(
             onClick = { showAdvanced = !showAdvanced },
             modifier = Modifier
@@ -414,6 +558,9 @@ private fun AddTaskEditorForm(
             AddTaskStarRow(
                 isStarred = state.isStarred,
             ) { state.isStarred = !state.isStarred }
+            AddTaskPrivateRow(
+                isPrivate = state.isPrivate,
+            ) { state.isPrivate = !state.isPrivate }
             if (isEditing) {
                 AddTaskAttachmentsSection(
                     attachments = attachments,

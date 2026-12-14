@@ -1,6 +1,7 @@
 package com.example.lifeos.domain.usecase
 
 import com.example.lifeos.domain.model.FinanceBoard
+import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.repository.CategoryRepository
 import com.example.lifeos.domain.repository.ExpenseRepository
@@ -37,7 +38,8 @@ class GetFinanceBoardUseCase @Inject constructor(
                     financeId != null &&
                     task.categoryId == financeId
             }.sortedWith(
-                compareBy({ it.date }, { it.title.lowercase() }),
+                compareBy<Task> { it.date ?: LocalDate.MAX }
+                    .thenBy { it.title.lowercase() },
             )
             FinanceBoard(
                 financeCategoryId = financeId,

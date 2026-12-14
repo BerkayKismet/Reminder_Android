@@ -148,11 +148,15 @@ class WifiContextMonitor @Inject constructor(
                 // Do not sleep through quiet hours; fire via AlarmManager at window end.
                 alarmScheduler.scheduleAtMillis(
                     taskId = task.id,
-                    taskItem = task.title,
-                    description = ContextReminderBodies.whyLine(
+                    taskItem = PrivateNotificationCopy.title(context, task),
+                    description = PrivateNotificationCopy.contextBody(
                         context = context,
                         task = task,
-                        wifiSsid = ssid,
+                        publicBody = ContextReminderBodies.whyLine(
+                            context = context,
+                            task = task,
+                            wifiSsid = ssid,
+                        ),
                     ),
                     triggerMillis = deferredMillis,
                     reminderIndex = TaskAlarmScheduler.CONTEXT_DEFER_REMINDER_INDEX,
@@ -176,14 +180,19 @@ class WifiContextMonitor @Inject constructor(
             contentIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val body = ContextReminderBodies.whyLine(
+        val title = PrivateNotificationCopy.title(context, task)
+        val body = PrivateNotificationCopy.contextBody(
             context = context,
             task = task,
-            wifiSsid = ssid,
+            publicBody = ContextReminderBodies.whyLine(
+                context = context,
+                task = task,
+                wifiSsid = ssid,
+            ),
         )
         val notification = NotificationCompat.Builder(context, NotificationChannels.TASK_REMINDERS_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(task.title)
+            .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)

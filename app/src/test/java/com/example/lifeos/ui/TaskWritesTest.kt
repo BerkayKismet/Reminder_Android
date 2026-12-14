@@ -3,6 +3,7 @@ package com.example.lifeos.ui
 import com.example.lifeos.domain.FakePersonRepository
 import com.example.lifeos.domain.FakeTaskRepository
 import com.example.lifeos.domain.FakeUserPreferencesRepository
+import com.example.lifeos.domain.MultilineAddMode
 import com.example.lifeos.domain.attachment.AttachmentBytes
 import com.example.lifeos.domain.attachment.ContentAttachmentReader
 import com.example.lifeos.domain.model.Attachment
@@ -12,6 +13,7 @@ import com.example.lifeos.domain.model.HabitCompletion
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Place
 import com.example.lifeos.domain.model.RepeatType
+import com.example.lifeos.domain.model.SubTask
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.model.TaskTemplate
 import com.example.lifeos.domain.model.UserPreferences
@@ -25,6 +27,7 @@ import com.example.lifeos.domain.usecase.AddAttachmentUseCase
 import com.example.lifeos.domain.usecase.AddTaskUseCase
 import com.example.lifeos.domain.usecase.ApplyRoutineTemplateUseCase
 import com.example.lifeos.domain.usecase.DeleteTaskUseCase
+import com.example.lifeos.domain.usecase.CopyTaskUseCase
 import com.example.lifeos.domain.usecase.EnsureRepeatingTasksUseCase
 import com.example.lifeos.domain.usecase.PromoteNoteToTaskUseCase
 import com.example.lifeos.domain.usecase.RescheduleTaskDateUseCase
@@ -39,6 +42,8 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -66,6 +71,50 @@ class TaskWritesTest {
     }
 
     @Test
+    fun multilineAdd_separateTasksCreatesOnePerLine() = runBlocking {
+        val (tasks, writes, _) = harness()
+
+        val outcome = writes.multilineAdd(
+            lines = listOf("süt", "", "ekmek", "  yumurta  "),
+            mode = MultilineAddMode.SEPARATE_TASKS,
+            date = date,
+            notificationTime = null,
+            selectedDate = date,
+        )
+
+        val message = outcome.message as TaskUserMessage.MultilineAddCreated
+        assertEquals(3, message.createdCount)
+        assertTrue(!message.asChecklist)
+        assertEquals(
+            listOf("süt", "ekmek", "yumurta"),
+            tasks.tasks.map { it.title },
+        )
+        assertTrue(tasks.tasks.all { it.date == null })
+        assertTrue(tasks.tasks.all { it.subtasks.isEmpty() })
+    }
+
+    @Test
+    fun multilineAdd_checklistUsesFirstLineAsTitle() = runBlocking {
+        val (tasks, writes, _) = harness()
+
+        val outcome = writes.multilineAdd(
+            lines = listOf("Alışveriş", "süt", "ekmek"),
+            mode = MultilineAddMode.CHECKLIST,
+            date = date,
+            notificationTime = null,
+            selectedDate = date,
+        )
+
+        val message = outcome.message as TaskUserMessage.MultilineAddCreated
+        assertEquals(1, message.createdCount)
+        assertTrue(message.asChecklist)
+        assertEquals(1, tasks.tasks.size)
+        val task = tasks.tasks.single()
+        assertEquals("Alışveriş", task.title)
+        assertEquals(listOf("süt", "ekmek"), task.subtasks.map { it.title })
+    }
+
+    @Test
     fun reschedule_movesDateIncrementsCountAndReschedulesAlarm() = runBlocking {
         val (tasks, writes, schedule) = harness()
         val task = tasks.insertTask(
@@ -84,6 +133,46 @@ class TaskWritesTest {
         assertEquals(1, tasks.getTaskById(task.id)?.rescheduleCount)
         assertEquals(listOf(task.id), schedule.cancelled)
         assertTrue(schedule.scheduled.any { it.id == task.id })
+    }
+
+    @Test
+    fun copyToDate_keepsSourceAndSelectsTargetDate() = runBlocking {
+        val (tasks, writes, schedule) = harness()
+        val source = tasks.insertTask(
+            Task(
+                title = "Kopyala",
+                date = date,
+                isCompleted = true,
+                categoryId = 1L,
+                hasNotification = true,
+                rescheduleCount = 2,
+                seriesId = 5L,
+                subtasks = listOf(
+                    SubTask(
+                        id = "s1",
+                        title = "Adım",
+                        isCompleted = true,
+                    ),
+                ),
+            ),
+        )
+        val target = date.plusDays(7)
+
+        val outcome = writes.copyToDate(source.id, target)
+
+        assertEquals(TaskUserMessage.TaskCopied, outcome.message)
+        assertEquals(target, outcome.selectDate)
+        assertNotNull(outcome.createdTaskId)
+        val copied = tasks.getTaskById(outcome.createdTaskId!!)
+        assertNotNull(copied)
+        assertEquals(target, copied!!.date)
+        assertFalse(copied.isCompleted)
+        assertNull(copied.seriesId)
+        assertEquals(0, copied.rescheduleCount)
+        assertEquals(listOf("Adım"), copied.subtasks.map { it.title })
+        assertTrue(copied.subtasks.none { it.isCompleted })
+        assertTrue(tasks.getTaskById(source.id)!!.isCompleted)
+        assertTrue(schedule.scheduled.any { it.id == copied.id })
     }
 
     @Test
@@ -128,17 +217,19 @@ class TaskWritesTest {
         val deleted = writes.delete(task)
         assertTrue(deleted.message is TaskUserMessage.TaskDeleted)
         assertTrue(deleted.reloadDates)
-        assertNull(tasks.getTaskById(task.id))
+        assertTrue(tasks.getTaskById(task.id)!!.isInTrash)
         assertEquals(listOf(task.id), schedule.cancelled)
 
         val restored = writes.undo()
         assertEquals(TaskUserMessage.TaskRestored, restored.message)
-        assertEquals(task.title, tasks.getTaskById(task.id)?.title)
+        val afterUndo = tasks.getTaskById(task.id)!!
+        assertEquals(task.title, afterUndo.title)
+        assertTrue(!afterUndo.isInTrash)
         assertEquals(listOf(task.id), schedule.rescheduled.map { it.id })
     }
 
     @Test
-    fun discardUndo_clearsPendingRestore() = runBlocking {
+    fun discardUndo_leavesTaskInTrash() = runBlocking {
         val (tasks, writes, schedule) = harness()
         val task = tasks.insertTask(
             Task(title = "Temp", date = date, categoryId = 1L),
@@ -150,7 +241,7 @@ class TaskWritesTest {
 
         val outcome = writes.undo()
         assertEquals(TaskWriteOutcome(), outcome)
-        assertNull(tasks.getTaskById(task.id))
+        assertTrue(tasks.getTaskById(task.id)!!.isInTrash)
     }
 
     @Test
@@ -178,6 +269,107 @@ class TaskWritesTest {
         assertTrue(outcome.refreshWidget)
         assertEquals(0, tasks.getTaskById(second.id)!!.manualOrder)
         assertEquals(1, tasks.getTaskById(first.id)!!.manualOrder)
+    }
+
+    @Test
+    fun rescheduleMany_movesDateAndExitsSelection() = runBlocking {
+        val (tasks, writes, schedule) = harness()
+        val first = tasks.insertTask(
+            Task(title = "A", date = date, categoryId = 1L, hasNotification = true),
+        )
+        val second = tasks.insertTask(
+            Task(title = "B", date = date, categoryId = 1L, hasNotification = true),
+        )
+        val target = date.plusDays(3)
+
+        val outcome = writes.rescheduleMany(setOf(first.id, second.id), target)
+
+        assertTrue(outcome.message is TaskUserMessage.BulkEditMoved)
+        assertTrue(outcome.exitSelection)
+        assertEquals(null, outcome.retainSelectionIds)
+        assertEquals(target, tasks.getTaskById(first.id)?.date)
+        assertEquals(target, tasks.getTaskById(second.id)?.date)
+        assertTrue(schedule.rescheduled.isNotEmpty() || schedule.scheduled.isNotEmpty())
+    }
+
+    @Test
+    fun rescheduleMany_partialFailure_retainsFailedIds() = runBlocking {
+        val (tasks, writes, _) = harness()
+        val ok = tasks.insertTask(
+            Task(title = "Ok", date = date, categoryId = 1L),
+        )
+        val habit = tasks.insertTask(
+            Task(
+                title = "Habit",
+                date = date,
+                categoryId = 1L,
+                kind = LifeItemKind.HABIT,
+            ),
+        )
+        val target = date.plusDays(1)
+
+        val outcome = writes.rescheduleMany(setOf(ok.id, habit.id), target)
+
+        assertTrue(outcome.message is TaskUserMessage.BulkEditPartial)
+        assertEquals(setOf(habit.id), outcome.retainSelectionIds)
+        assertTrue(!outcome.exitSelection)
+        assertEquals(target, tasks.getTaskById(ok.id)?.date)
+        assertEquals(date, tasks.getTaskById(habit.id)?.date)
+    }
+
+    @Test
+    fun moveSelectedToCategory_updatesAndExits() = runBlocking {
+        val (tasks, writes, _) = harness()
+        val task = tasks.insertTask(
+            Task(title = "Alan", date = date, categoryId = 1L),
+        )
+
+        val outcome = writes.moveSelectedToCategory(setOf(task.id), categoryId = 2L)
+
+        assertTrue(outcome.message is TaskUserMessage.BulkEditMoved)
+        assertTrue(outcome.exitSelection)
+        assertEquals(2L, tasks.getTaskById(task.id)?.categoryId)
+    }
+
+    @Test
+    fun moveSelectedToProject_setsAndClears() = runBlocking {
+        val (tasks, writes, _) = harness()
+        val task = tasks.insertTask(
+            Task(title = "Proje", date = date, categoryId = 1L, projectId = null),
+        )
+
+        val linked = writes.moveSelectedToProject(setOf(task.id), projectId = 7L)
+        assertTrue(linked.message is TaskUserMessage.BulkEditMoved)
+        assertEquals(7L, tasks.getTaskById(task.id)?.projectId)
+
+        val cleared = writes.moveSelectedToProject(setOf(task.id), projectId = null)
+        assertTrue(cleared.message is TaskUserMessage.BulkEditMoved)
+        assertEquals(null, tasks.getTaskById(task.id)?.projectId)
+    }
+
+    @Test
+    fun moveSelectedToCategory_writeFailure_retainsFailed() = runBlocking {
+        val failIds = mutableSetOf<Long>()
+        val failingRepo = object : FakeTaskRepository() {
+            override suspend fun updateTask(task: Task) {
+                if (task.id in failIds) error("db")
+                super.updateTask(task)
+            }
+        }
+        val a = failingRepo.insertTask(Task(title = "Ok", date = date, categoryId = 1L))
+        val b = failingRepo.insertTask(Task(title = "Fail", date = date, categoryId = 1L))
+        failIds += b.id
+        val writes = harness(failingRepo).writes
+
+        val partial = writes.moveSelectedToCategory(
+            ids = setOf(a.id, b.id),
+            categoryId = 2L,
+        )
+
+        assertTrue(partial.message is TaskUserMessage.BulkEditPartial)
+        assertEquals(setOf(b.id), partial.retainSelectionIds)
+        assertEquals(2L, failingRepo.getTaskById(a.id)?.categoryId)
+        assertEquals(1L, failingRepo.getTaskById(b.id)?.categoryId)
     }
 
     @Test
@@ -241,18 +433,127 @@ class TaskWritesTest {
         assertTrue(env.schedule.scheduled.isNotEmpty())
     }
 
+    @Test
+    fun add_afterPartialFailure_retryUpdatesSameTask() = runBlocking {
+        val env = harness()
+        val form = AddTaskForm(
+            title = "Tek kayıt",
+            isRepeating = false,
+            repeatInterval = 0,
+            repeatType = RepeatType.NONE,
+            notificationTime = LocalTime.of(9, 0),
+            hasNotification = true,
+            categoryId = 1L,
+        )
+        env.schedule.throwOnSchedule = true
+
+        val failed = env.writes.add(form = form, date = date)
+        assertEquals(TaskUserMessage.TaskAddFailed, failed.message)
+        assertTrue(!failed.closeEditor)
+        assertEquals(1, env.tasks.tasks.size)
+
+        env.schedule.throwOnSchedule = false
+        val retried = env.writes.add(form = form, date = date)
+
+        assertEquals(TaskUserMessage.TaskAdded, retried.message)
+        assertTrue(retried.closeEditor)
+        assertEquals(1, env.tasks.tasks.size)
+        assertEquals("Tek kayıt", env.tasks.tasks.single().title)
+    }
+
+    @Test
+    fun update_whenWriteFails_restoresCancelledAlarm() = runBlocking {
+        val failingTasks = object : FakeTaskRepository() {
+            override suspend fun updateTask(task: Task) {
+                error("disk full")
+            }
+        }
+        val existing = failingTasks.insertTask(
+            Task(
+                title = "Eski",
+                date = date,
+                categoryId = 1L,
+                hasNotification = true,
+                notificationTime = LocalTime.of(8, 0),
+            ),
+        )
+        val ensure = EnsureRepeatingTasksUseCase(failingTasks)
+        val schedule = FakeTaskScheduleCommands()
+        val categories = FakeCategoryRepository(
+            listOf(Category(id = 1L, name = "Genel", color = 1L)),
+        )
+        val habits = FakeHabitRepository(failingTasks)
+        val emptyAttachments = EmptyAttachmentRepository()
+        val writes = TaskWrites(
+            taskRepository = failingTasks,
+            categoryRepository = categories,
+            personRepository = FakePersonRepository(),
+            placeRepository = FakePlaceRepository(),
+            addTaskUseCase = AddTaskUseCase(failingTasks, ensure),
+            updateTaskUseCase = UpdateTaskUseCase(failingTasks, ensure),
+            deleteTaskUseCase = DeleteTaskUseCase(failingTasks, FakeGoalRepository()),
+            toggleTaskCompletionUseCase = ToggleTaskCompletionUseCase(failingTasks),
+            toggleSubTaskUseCase = ToggleSubTaskUseCase(failingTasks),
+            toggleHabitCompletionUseCase = ToggleHabitCompletionUseCase(failingTasks, habits),
+            promoteNoteToTaskUseCase = PromoteNoteToTaskUseCase(failingTasks),
+            applyRoutineTemplateUseCase = ApplyRoutineTemplateUseCase(
+                addTaskUseCase = AddTaskUseCase(failingTasks, ensure),
+                taskRepository = failingTasks,
+                habitRepository = habits,
+                categoryRepository = categories,
+            ),
+            copyTaskUseCase = CopyTaskUseCase(failingTasks),
+            rescheduleTaskDateUseCase = RescheduleTaskDateUseCase(failingTasks),
+            addAttachmentUseCase = AddAttachmentUseCase(emptyAttachments),
+            attachmentRepository = emptyAttachments,
+            userPreferencesRepository = FakeUserPreferencesRepository(
+                UserPreferences(defaultCategoryId = 1L),
+            ),
+            taskTemplateRepository = FakeTaskTemplateRepository(),
+            contentAttachmentReader = object : ContentAttachmentReader {
+                override suspend fun read(
+                    uri: String,
+                    mimeType: String?,
+                    displayName: String?,
+                ): AttachmentBytes? = null
+            },
+            schedule = schedule,
+        )
+
+        val outcome = writes.update(
+            form = AddTaskForm(
+                title = "Yeni",
+                isRepeating = false,
+                repeatInterval = 0,
+                repeatType = RepeatType.NONE,
+                notificationTime = LocalTime.of(10, 0),
+                hasNotification = true,
+                categoryId = 1L,
+                date = date,
+            ),
+            existing = existing,
+        )
+
+        assertEquals(TaskUserMessage.TaskUpdateFailed, outcome.message)
+        assertTrue(!outcome.closeEditor)
+        assertEquals(listOf(existing.id), schedule.cancelled)
+        assertTrue(schedule.scheduled.any { it.id == existing.id })
+    }
+
     private data class Harness(
         val tasks: FakeTaskRepository,
         val writes: TaskWrites,
         val schedule: FakeTaskScheduleCommands,
     )
 
-    private fun harness(): Harness {
-        val tasks = FakeTaskRepository()
+    private fun harness(tasks: FakeTaskRepository = FakeTaskRepository()): Harness {
         val habits = FakeHabitRepository(tasks)
         val schedule = FakeTaskScheduleCommands()
         val categories = FakeCategoryRepository(
-            listOf(Category(id = 1L, name = "Genel", color = 1L)),
+            listOf(
+                Category(id = 1L, name = "Genel", color = 1L),
+                Category(id = 2L, name = "İş", color = 2L),
+            ),
         )
         val preferences = FakeUserPreferencesRepository(UserPreferences(defaultCategoryId = 1L))
         val ensure = EnsureRepeatingTasksUseCase(tasks)
@@ -276,6 +577,7 @@ class TaskWritesTest {
                 habitRepository = habits,
                 categoryRepository = categories,
             ),
+            copyTaskUseCase = CopyTaskUseCase(tasks),
             rescheduleTaskDateUseCase = RescheduleTaskDateUseCase(tasks),
             addAttachmentUseCase = AddAttachmentUseCase(emptyAttachments),
             attachmentRepository = emptyAttachments,
@@ -298,13 +600,16 @@ class TaskWritesTest {
         val scheduled = mutableListOf<Task>()
         val rescheduled = mutableListOf<Task>()
         var scheduleResult: AlarmScheduleResult = AlarmScheduleResult.Scheduled
+        var throwOnSchedule: Boolean = false
 
         override fun scheduleAll(tasks: Collection<Task>): List<AlarmScheduleResult> {
+            if (throwOnSchedule) error("schedule failed")
             scheduled += tasks
             return tasks.map { scheduleResult }
         }
 
         override fun schedule(task: Task): AlarmScheduleResult {
+            if (throwOnSchedule) error("schedule failed")
             scheduled += task
             return scheduleResult
         }
@@ -401,6 +706,7 @@ class TaskWritesTest {
         override val templatesFlow = MutableStateFlow<List<TaskTemplate>>(emptyList())
         override suspend fun saveTemplate(template: TaskTemplate) = Unit
         override suspend fun deleteTemplate(templateId: String) = Unit
+        override suspend fun replaceAll(templates: List<TaskTemplate>) = Unit
     }
 
     private class FakeGoalRepository : GoalRepository {
@@ -423,6 +729,7 @@ class TaskWritesTest {
         override fun observeForPerson(personId: Long): Flow<List<Attachment>> = emptyFlow()
         override fun observeForAsset(assetId: Long): Flow<List<Attachment>> = emptyFlow()
         override fun observeForProject(projectId: Long): Flow<List<Attachment>> = emptyFlow()
+        override fun observeAllAttachments(): Flow<List<Attachment>> = emptyFlow()
         override suspend fun getAllAttachments(): List<Attachment> = emptyList()
         override suspend fun getAttachmentById(id: Long): Attachment? = null
         override suspend fun insertAttachment(attachment: Attachment): Long = 1L
@@ -444,5 +751,6 @@ class TaskWritesTest {
         override suspend fun readBytes(relativePath: String): ByteArray? = null
         override suspend fun writeBytesAtRelativePath(relativePath: String, bytes: ByteArray) = Unit
         override suspend fun deleteFile(relativePath: String) = Unit
+        override suspend fun listDiskFiles() = emptyList<com.example.lifeos.domain.storage.DiskFileRef>()
     }
 }

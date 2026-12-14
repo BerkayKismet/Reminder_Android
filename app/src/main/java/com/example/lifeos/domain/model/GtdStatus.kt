@@ -2,7 +2,8 @@ package com.example.lifeos.domain.model
 
 /**
  * GTD durumu. `scheduled` ayrı enum değeri değil:
- * [Task.date] dolu ve durum NEXT/WAITING iken scheduled yüzeyi.
+ * [Task.date] dolu (tarihli) ve durum NEXT/WAITING iken scheduled yüzeyi.
+ * Tarihsiz kayıtlar gelen kutusunda kalır (T1).
  */
 enum class GtdStatus {
     INBOX,

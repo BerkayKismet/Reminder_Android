@@ -24,16 +24,23 @@ object IcsExporter {
         builder.appendLine("METHOD:PUBLISH")
 
         val nowStamp = LocalDateTime.now(ZoneOffset.UTC).format(stampFormatter)
-        tasks.sortedWith(compareBy<Task> { it.date }.thenBy { it.notificationTime }).forEach { task ->
-            appendEvent(builder, task, nowStamp)
-        }
+        tasks
+            .filter { it.date != null }
+            .sortedWith(
+                compareBy<Task> { it.date ?: LocalDate.MAX }
+                    .thenBy { it.notificationTime },
+            )
+            .forEach { task ->
+                appendEvent(builder, task, nowStamp)
+            }
 
         builder.appendLine("END:VCALENDAR")
         return builder.toString()
     }
 
     private fun appendEvent(builder: StringBuilder, task: Task, stamp: String) {
-        val start = LocalDateTime.of(task.date, task.notificationTime)
+        val date = task.date ?: return
+        val start = LocalDateTime.of(date, task.notificationTime)
             .atZone(ZoneOffset.systemDefault())
             .withZoneSameInstant(ZoneOffset.UTC)
         val end = start.plusHours(1)

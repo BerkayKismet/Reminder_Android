@@ -334,7 +334,7 @@ private fun BillRow(task: Task, onClick: () -> Unit) {
                 text = stringResource(
                     R.string.finance_bill_meta,
                     stringResource(R.string.monthly),
-                    task.date.toString(),
+                    task.date?.toString().orEmpty(),
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

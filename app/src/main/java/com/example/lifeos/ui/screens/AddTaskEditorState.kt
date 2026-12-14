@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import com.example.lifeos.domain.LifeLinkRules
 import com.example.lifeos.domain.MedicationDoseCalculator
 import com.example.lifeos.domain.ReminderOffsets
+import com.example.lifeos.domain.TaskTagRules
 import com.example.lifeos.domain.model.Category
 import com.example.lifeos.domain.model.ContextTags
 import com.example.lifeos.domain.model.ContextTriggerType
@@ -17,6 +18,7 @@ import com.example.lifeos.domain.model.RepeatType
 import com.example.lifeos.domain.model.SavedPlaceKeys
 import com.example.lifeos.domain.model.SubTask
 import com.example.lifeos.domain.model.Task
+import com.example.lifeos.domain.model.TaskEditorDraft
 import com.example.lifeos.domain.model.TaskTemplate
 import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.ui.AddTaskForm
@@ -26,7 +28,7 @@ import java.util.UUID
 
 internal class AddTaskEditorState {
     var itemKind by mutableStateOf(LifeItemKind.TASK)
-    var taskDate by mutableStateOf(LocalDate.now())
+    var taskDate by mutableStateOf<LocalDate?>(null)
     var habitTargetPerDay by mutableIntStateOf(1)
     var habitTargetPerWeek by mutableIntStateOf(0)
     var isMedication by mutableStateOf(value = false)
@@ -37,6 +39,8 @@ internal class AddTaskEditorState {
     var contextTrigger by mutableStateOf(ContextTriggerType.ARRIVE)
     var placeKey by mutableStateOf(SavedPlaceKeys.HOME)
     var contextTag by mutableStateOf<String?>(null)
+    var tags by mutableStateOf<List<String>>(emptyList())
+    var tagDraft by mutableStateOf("")
     var wifiSsid by mutableStateOf("")
     var bluetoothName by mutableStateOf("")
     var taskItem by mutableStateOf("")
@@ -56,6 +60,7 @@ internal class AddTaskEditorState {
     var blockedByTaskId by mutableStateOf<Long?>(null)
     var estimatedMinutesText by mutableStateOf("")
     var isStarred by mutableStateOf(value = false)
+    var isPrivate by mutableStateOf(value = false)
     var subtasks by mutableStateOf<List<SubTask>>(emptyList())
     var newSubtaskTitle by mutableStateOf("")
 
@@ -78,6 +83,7 @@ internal class AddTaskEditorState {
             ?: defaultCategoryId?.takeIf { id -> categories.any { it.id == id } }
             ?: categories.firstOrNull()?.id
         isStarred = template.isStarred
+        isPrivate = false
         subtasks = template.subtaskTitles.map { title ->
             SubTask(id = UUID.randomUUID().toString(), title = title)
         }
@@ -90,6 +96,84 @@ internal class AddTaskEditorState {
         subtasks += SubTask(id = UUID.randomUUID().toString(), title = title)
         newSubtaskTitle = ""
     }
+
+    fun applyDraft(draft: TaskEditorDraft) {
+        itemKind = draft.kind
+        taskDate = draft.date
+        habitTargetPerDay = draft.habitTargetPerDay.coerceAtLeast(1)
+        habitTargetPerWeek = draft.habitTargetPerWeek.coerceIn(0, 7)
+        isMedication = draft.isMedication
+        doseLabel = draft.doseLabel.orEmpty()
+        doseWindowMinutesText = (
+            draft.doseWindowMinutes ?: MedicationDoseCalculator.DEFAULT_WINDOW_MINUTES
+            ).toString()
+        contextTrigger = draft.contextTrigger.takeIf { it != ContextTriggerType.NONE }
+            ?: ContextTriggerType.ARRIVE
+        placeKey = draft.placeKey ?: SavedPlaceKeys.HOME
+        contextTag = draft.contextTag
+        tags = TaskTagRules.normalizeList(draft.tags)
+        tagDraft = ""
+        wifiSsid = draft.wifiSsid.orEmpty()
+        bluetoothName = draft.bluetoothName.orEmpty()
+        taskItem = draft.title
+        description = draft.description
+        isRepeating = draft.isRepeating
+        repeatType = draft.repeatType.takeIf { it != RepeatType.NONE } ?: RepeatType.DAILY
+        customInterval = draft.repeatInterval.coerceAtLeast(1).toString()
+        hasNotification = draft.hasNotification
+        notificationTime = draft.notificationTime
+        remindBeforeOffsets = ReminderOffsets.normalize(draft.remindBeforeOffsets).toSet()
+        selectedCategoryId = draft.categoryId
+        selectedPersonId = draft.personId
+        selectedAssetId = draft.assetId
+        selectedSharedListId = draft.sharedListId
+        selectedProjectId = draft.projectId
+        gtdStatus = draft.gtdStatus
+        blockedByTaskId = draft.blockedByTaskId
+        estimatedMinutesText = draft.estimatedMinutes?.toString().orEmpty()
+        isStarred = draft.isStarred
+        isPrivate = draft.isPrivate
+        subtasks = draft.subtasks
+        newSubtaskTitle = ""
+    }
+
+    fun toDraftSnapshot(editingTaskId: Long?): TaskEditorDraft =
+        TaskEditorDraft(
+            editingTaskId = editingTaskId,
+            title = taskItem,
+            description = description,
+            date = taskDate,
+            kind = itemKind,
+            categoryId = selectedCategoryId,
+            notificationTime = notificationTime,
+            hasNotification = hasNotification,
+            remindBeforeOffsets = ReminderOffsets.normalize(remindBeforeOffsets),
+            isRepeating = isRepeating,
+            repeatType = if (isRepeating) repeatType else RepeatType.NONE,
+            repeatInterval = customInterval.toIntOrNull()?.coerceAtLeast(1) ?: 1,
+            estimatedMinutes = estimatedMinutesText.toIntOrNull()?.takeIf { it > 0 },
+            habitTargetPerDay = habitTargetPerDay.coerceAtLeast(1),
+            habitTargetPerWeek = habitTargetPerWeek.coerceIn(0, 7),
+            isMedication = isMedication,
+            doseLabel = doseLabel.trim().takeIf { it.isNotEmpty() },
+            doseWindowMinutes = doseWindowMinutesText.toIntOrNull()?.coerceIn(5, 24 * 60),
+            contextTrigger = contextTrigger,
+            contextTag = contextTag,
+            tags = TaskTagRules.normalizeList(tags),
+            placeKey = placeKey,
+            wifiSsid = wifiSsid.trim().takeIf { it.isNotEmpty() },
+            bluetoothName = bluetoothName.trim().takeIf { it.isNotEmpty() },
+            personId = selectedPersonId,
+            assetId = selectedAssetId,
+            sharedListId = selectedSharedListId,
+            projectId = selectedProjectId,
+            gtdStatus = gtdStatus,
+            blockedByTaskId = blockedByTaskId,
+            isStarred = isStarred,
+            isPrivate = isPrivate,
+            subtasks = subtasks,
+            updatedAtEpochMillis = System.currentTimeMillis(),
+        )
 
     fun canSave(places: List<Place>, preferences: UserPreferences): Boolean = when {
         taskItem.isBlank() || (selectedCategoryId == null) -> false
@@ -146,6 +230,7 @@ internal class AddTaskEditorState {
             },
             categoryId = categoryId,
             isStarred = isStarred,
+            isPrivate = isPrivate,
             kind = itemKind,
             habitTargetPerDay = habitTargetPerDay,
             habitTargetPerWeek = if (itemKind == LifeItemKind.HABIT) {
@@ -173,6 +258,7 @@ internal class AddTaskEditorState {
             } else {
                 ContextTags.normalize(contextTag)
             },
+            tags = TaskTagRules.normalizeList(tags),
             placeKey = resolvedPlace?.key,
             placeLabel = resolvedPlace?.label,
             latitude = resolvedPlace?.latitude,
@@ -280,7 +366,13 @@ internal fun createAddTaskEditorState(
 ): AddTaskEditorState {
     val state = AddTaskEditorState()
     state.itemKind = editingTask?.kind ?: preferredKind
-    state.taskDate = editingTask?.date ?: initialDate
+    state.taskDate = when {
+        editingTask != null -> editingTask.date
+        preferredKind == LifeItemKind.EVENT ||
+            preferredKind == LifeItemKind.HABIT -> initialDate
+        preferredKind == LifeItemKind.REMINDER -> initialDate
+        else -> null
+    }
     state.habitTargetPerDay = (editingTask?.habitTargetPerDay ?: 1).coerceAtLeast(1)
     state.habitTargetPerWeek = (editingTask?.habitTargetPerWeek ?: 0).coerceIn(0, 7)
     state.isMedication = editingTask?.isMedication == true
@@ -291,6 +383,8 @@ internal fun createAddTaskEditorState(
     state.contextTrigger = editingTask?.contextTrigger ?: ContextTriggerType.ARRIVE
     state.placeKey = editingTask?.placeKey ?: SavedPlaceKeys.HOME
     state.contextTag = editingTask?.contextTag
+    state.tags = TaskTagRules.normalizeList(editingTask?.tags.orEmpty())
+    state.tagDraft = ""
     state.wifiSsid = editingTask?.wifiSsid.orEmpty()
     state.bluetoothName = editingTask?.bluetoothName.orEmpty()
     state.taskItem = editingTask?.title.orEmpty()
@@ -299,7 +393,10 @@ internal fun createAddTaskEditorState(
     state.repeatType = editingTask?.repeatType?.takeIf { it != RepeatType.NONE }
         ?: RepeatType.DAILY
     state.customInterval = (editingTask?.repeatInterval ?: 1).toString()
-    state.hasNotification = editingTask?.hasNotification ?: true
+    state.hasNotification = when {
+        state.taskDate == null -> false
+        else -> editingTask?.hasNotification ?: true
+    }
     state.notificationTime = editingTask?.notificationTime ?: defaultNotificationTime
     state.remindBeforeOffsets = ReminderOffsets.normalize(
         editingTask?.remindBeforeOffsets ?: listOf(defaultRemindBeforeMinutes),
@@ -314,6 +411,7 @@ internal fun createAddTaskEditorState(
     state.blockedByTaskId = editingTask?.blockedByTaskId
     state.estimatedMinutesText = editingTask?.estimatedMinutes?.toString().orEmpty()
     state.isStarred = editingTask?.isStarred ?: false
+    state.isPrivate = editingTask?.isPrivate ?: false
     state.subtasks = editingTask?.subtasks.orEmpty()
     state.newSubtaskTitle = ""
     return state

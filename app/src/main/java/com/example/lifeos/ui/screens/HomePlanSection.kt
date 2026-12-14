@@ -25,6 +25,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -135,6 +136,9 @@ internal fun PlanTabContent(
                     onTaskPostponeThisEvening = { (id) ->
                         onAction(TaskUserAction.RescheduleTaskThisEvening(id))
                     },
+                    onTaskCopyToDate = { task, date ->
+                        onAction(TaskUserAction.CopyTaskToDate(task.id, date))
+                    },
                     selectionMode = uiState.selectionMode,
                     selectedTaskIds = uiState.selectedTaskIds,
                     onSelectionToggle = {
@@ -190,6 +194,9 @@ private fun CalendarDestination(
             },
             onTaskPostponeThisEvening = { (id) ->
                 onAction(TaskUserAction.RescheduleTaskThisEvening(id))
+            },
+            onTaskCopyToDate = { task, date ->
+                onAction(TaskUserAction.CopyTaskToDate(task.id, date))
             },
             selectionMode = uiState.selectionMode,
             selectedTaskIds = uiState.selectedTaskIds,
@@ -281,6 +288,8 @@ internal fun SearchAndFilterSection(
     activeFilterCount: Int,
     onToggleFilters: () -> Unit,
     modifier: Modifier = Modifier,
+    showClearNarrowingFilters: Boolean = false,
+    onClearNarrowingFilters: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     Column(
@@ -349,6 +358,17 @@ internal fun SearchAndFilterSection(
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
                 )
+            }
+        }
+
+        if (showClearNarrowingFilters) {
+            Text(
+                text = stringResource(R.string.search_no_results_with_filters),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextButton(onClick = onClearNarrowingFilters) {
+                Text(stringResource(R.string.search_clear_narrowing_filters))
             }
         }
 

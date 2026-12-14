@@ -34,8 +34,9 @@ object TaskShareHelper {
                 append(task.description)
             }
             append('\n')
-            append(task.date.format(dateFormatter))
-            if (task.hasNotification) {
+            task.date?.let { append(it.format(dateFormatter)) }
+                ?: append("—")
+            if (task.hasNotification && task.date != null) {
                 append(" · ")
                 append(task.notificationTime.format(timeFormatter))
             }

@@ -4,6 +4,7 @@ import com.example.lifeos.domain.model.HabitCompletion
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Task
 
+
 enum class TodayWidgetItemKind {
     TASK,
     EVENT,
@@ -34,6 +35,7 @@ object TodayWidgetComposer {
         val timed = dayTasks
             .asSequence()
             .filterNot { it.isArchived }
+            .filter(PrivateContentRules::visibleInWidget)
             .filter {
                 it.kind == LifeItemKind.TASK || it.kind == LifeItemKind.EVENT
             }
@@ -54,6 +56,7 @@ object TodayWidgetComposer {
         val habitItems = habits
             .asSequence()
             .filterNot { it.isArchived }
+            .filter(PrivateContentRules::visibleInWidget)
             .filter { it.kind == LifeItemKind.HABIT }
             .map { habit ->
                 val target = habit.habitTargetPerDay.coerceAtLeast(1)

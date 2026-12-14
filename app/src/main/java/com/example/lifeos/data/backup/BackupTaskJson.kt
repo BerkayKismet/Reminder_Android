@@ -1,6 +1,7 @@
 package com.example.lifeos.data.backup
 
 import com.example.lifeos.domain.ReminderOffsets
+import com.example.lifeos.domain.TaskTagRules
 import com.example.lifeos.domain.backup.BackupFieldParsers
 import com.example.lifeos.domain.model.ContextTriggerType
 import com.example.lifeos.domain.model.GtdStatus
@@ -8,7 +9,6 @@ import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.RepeatType
 import com.example.lifeos.domain.model.SubTask
 import com.example.lifeos.domain.model.Task
-import java.time.LocalDate
 import java.time.LocalTime
 import java.util.UUID
 import org.json.JSONArray
@@ -26,7 +26,7 @@ internal object BackupTaskJson {
                         id = obj.getLong("id"),
                         title = obj.optString("title").ifBlank { obj.getString("taskItem") },
                         description = obj.optString("description", ""),
-                        date = LocalDate.parse(obj.getString("date")),
+                        date = obj.optLocalDate("date"),
                         isCompleted = obj.optBoolean("isCompleted", false),
                         isRepeating = obj.optBoolean("isRepeating", false),
                         repeatInterval = obj.optInt("repeatInterval", 0),
@@ -41,6 +41,7 @@ internal object BackupTaskJson {
                         remindBeforeOffsets = obj.parseRemindBeforeOffsets(),
                         categoryId = obj.getLong("categoryId"),
                         isStarred = obj.parseIsStarred(),
+                        isPrivate = obj.optBoolean("isPrivate", false),
                         isArchived = obj.optBoolean("isArchived", false),
                         manualOrder = obj.optInt("manualOrder", obj.optLong("id", 0L).toInt()),
                         seriesId = if (obj.isNull("seriesId")) null else obj.getLong("seriesId"),
@@ -54,6 +55,7 @@ internal object BackupTaskJson {
                         } else {
                             obj.optInt("estimatedMinutes").takeIf { it > 0 }
                         },
+                        loggedMinutes = obj.optInt("loggedMinutes", 0).coerceAtLeast(0),
                         rescheduleCount = obj.optInt("rescheduleCount", 0).coerceAtLeast(0),
                         habitTargetPerDay = obj.optInt("habitTargetPerDay", 1).coerceAtLeast(1),
                         habitTargetPerWeek = obj.optInt("habitTargetPerWeek", 0).coerceIn(0, 7),
@@ -68,6 +70,7 @@ internal object BackupTaskJson {
                         ),
                         contextTag = obj.optString("contextTag").trim()
                             .takeIf { it.isNotEmpty() },
+                        tags = obj.optJSONArray("tags").toTagList(),
                         placeKey = obj.optString("placeKey").trim().takeIf { it.isNotEmpty() },
                         placeLabel = obj.optString("placeLabel").trim()
                             .takeIf { it.isNotEmpty() },
@@ -104,6 +107,11 @@ internal object BackupTaskJson {
                             obj.optLong("blockedByTaskId")
                         },
                         subtasks = obj.optJSONArray("subtasks").toSubTaskList(),
+                        deletedAt = if (obj.isNull("deletedAt")) {
+                            null
+                        } else {
+                            obj.optLong("deletedAt").takeIf { it > 0L }
+                        },
                     ),
                 )
             }
@@ -115,7 +123,7 @@ internal object BackupTaskJson {
             .put("id", task.id)
             .put("title", task.title)
             .put("description", task.description)
-            .put("date", task.date.toString())
+            .put("date", task.date?.toString() ?: JSONObject.NULL)
             .put("isCompleted", task.isCompleted)
             .put("isRepeating", task.isRepeating)
             .put("repeatInterval", task.repeatInterval)
@@ -131,11 +139,13 @@ internal object BackupTaskJson {
             )
             .put("categoryId", task.categoryId)
             .put("isStarred", task.isStarred)
+            .put("isPrivate", task.isPrivate)
             .put("isArchived", task.isArchived)
             .put("manualOrder", task.manualOrder)
             .put("seriesId", task.seriesId)
             .put("kind", task.kind.name)
             .put("estimatedMinutes", task.estimatedMinutes)
+            .put("loggedMinutes", task.loggedMinutes)
             .put("rescheduleCount", task.rescheduleCount)
             .put("habitTargetPerDay", task.habitTargetPerDay)
             .put("habitTargetPerWeek", task.habitTargetPerWeek)
@@ -145,6 +155,12 @@ internal object BackupTaskJson {
             .put("doseWindowMinutes", task.doseWindowMinutes)
             .put("contextTrigger", task.contextTrigger.name)
             .put("contextTag", task.contextTag)
+            .put(
+                "tags",
+                JSONArray().apply {
+                    TaskTagRules.normalizeList(task.tags).forEach { put(it) }
+                },
+            )
             .put("placeKey", task.placeKey)
             .put("placeLabel", task.placeLabel)
             .put("latitude", task.latitude)
@@ -158,6 +174,7 @@ internal object BackupTaskJson {
             .put("projectId", task.projectId)
             .put("gtdStatus", task.gtdStatus.name)
             .put("blockedByTaskId", task.blockedByTaskId)
+            .put("deletedAt", task.deletedAt)
             .put(
                 "subtasks",
                 JSONArray().apply {
@@ -196,6 +213,17 @@ private fun JSONObject.parseRemindBeforeOffsets(): List<Int> {
         )
     }
     return ReminderOffsets.fromLegacyMinutes(optInt("remindBeforeMinutes", 0))
+}
+
+private fun JSONArray?.toTagList(): List<String> {
+    if (this == null) return emptyList()
+    return TaskTagRules.normalizeList(
+        buildList {
+            for (i in 0 until length()) {
+                add(optString(i))
+            }
+        },
+    )
 }
 
 private fun JSONArray?.toSubTaskList(): List<SubTask> {

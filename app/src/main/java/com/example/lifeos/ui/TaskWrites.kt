@@ -1,9 +1,18 @@
 package com.example.lifeos.ui
 
 import com.example.lifeos.domain.BuiltInRoutines
+import com.example.lifeos.domain.BulkEditRules
+import com.example.lifeos.domain.FocusHistoryRules
+import com.example.lifeos.domain.MultilineAddMode
+import com.example.lifeos.domain.MultilineAddRules
 import com.example.lifeos.domain.QuickAddParseSummary
 import com.example.lifeos.domain.QuickAddTaskCalculator
 import com.example.lifeos.domain.QuickAddTextParser
+import com.example.lifeos.domain.parseIgnoredCueKinds
+import com.example.lifeos.domain.ShareCaptureInput
+import com.example.lifeos.domain.ShareCaptureRules
+import com.example.lifeos.domain.StagedShareAttachment
+import com.example.lifeos.domain.WriteAttemptRules
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.RoutineSlot
 import com.example.lifeos.domain.model.SubTask
@@ -22,6 +31,7 @@ import com.example.lifeos.domain.usecase.AddAttachmentUseCase
 import com.example.lifeos.domain.usecase.AddTaskParams
 import com.example.lifeos.domain.usecase.AddTaskUseCase
 import com.example.lifeos.domain.usecase.ApplyRoutineTemplateUseCase
+import com.example.lifeos.domain.usecase.CopyTaskUseCase
 import com.example.lifeos.domain.usecase.DeleteTaskUseCase
 import com.example.lifeos.domain.usecase.PromoteNoteToTaskUseCase
 import com.example.lifeos.domain.usecase.RescheduleTaskDateUseCase
@@ -50,7 +60,16 @@ data class TaskWriteOutcome(
     val selectDate: LocalDate? = null,
     val blockedCompletion: Pair<Task, Task>? = null,
     val exitSelection: Boolean = false,
+    /** T10: kısmi hatada seçimde kalacak kimlikler ([exitSelection] yerine). */
+    val retainSelectionIds: Set<Long>? = null,
     val forceManualSort: Boolean = false,
+    val createdTaskId: Long? = null,
+)
+
+/** T3: paylaşım staging sonucu. */
+data class ShareCaptureStageResult(
+    val draft: ShareCaptureEditorDraft,
+    val droppedUnreadable: Boolean,
 )
 
 /**
@@ -69,6 +88,7 @@ class TaskWrites @Inject constructor(
     private val toggleHabitCompletionUseCase: ToggleHabitCompletionUseCase,
     private val promoteNoteToTaskUseCase: PromoteNoteToTaskUseCase,
     private val applyRoutineTemplateUseCase: ApplyRoutineTemplateUseCase,
+    private val copyTaskUseCase: CopyTaskUseCase,
     private val rescheduleTaskDateUseCase: RescheduleTaskDateUseCase,
     private val addAttachmentUseCase: AddAttachmentUseCase,
     private val attachmentRepository: AttachmentRepository,
@@ -79,6 +99,9 @@ class TaskWrites @Inject constructor(
 ) {
     private var pendingUndoTasks: List<Task> = emptyList()
     private var pendingCompletionUndo: Task? = null
+    /** Ekleme yarıda kaldıysa aynı formla yeniden denemede update (S3). */
+    private var pendingFailedAddFingerprint: String? = null
+    private var pendingFailedAddTaskId: Long? = null
 
     suspend fun toggleHabit(habitId: Long, date: LocalDate): TaskWriteOutcome {
         val (habit, isDoneForDate) = toggleHabitCompletionUseCase(habitId, date)
@@ -134,31 +157,129 @@ class TaskWrites @Inject constructor(
         }
     }
 
-    suspend fun add(form: AddTaskForm, date: LocalDate): TaskWriteOutcome {
-        return runCatching {
-            val result = addTaskUseCase(form.toAddTaskParams(date))
-            val message = if (form.hasNotification) {
-                schedule.messageFor(schedule.scheduleAll(result.tasksToSchedule))
+    /**
+     * Paylaşım URI'larını hemen okur (geçici izin kaybolmadan).
+     * Okunamayanlar düşer; metin/başlıkla devam edilir.
+     */
+    suspend fun stageIncomingShare(input: ShareCaptureInput): ShareCaptureStageResult? {
+        val planned = ShareCaptureRules.plan(input) ?: return null
+        val staged = mutableListOf<StagedShareAttachment>()
+        val readableUris = mutableSetOf<String>()
+        for (stream in planned.pendingAttachments) {
+            val read = contentAttachmentReader.read(
+                uri = stream.uri,
+                mimeType = stream.mimeType,
+                displayName = stream.displayName,
+            )
+            if (read == null) continue
+            readableUris += stream.uri
+            staged += StagedShareAttachment(
+                displayName = read.displayName,
+                mimeType = read.mimeType,
+                bytes = read.bytes,
+            )
+        }
+        val continued = ShareCaptureRules.continueWithoutUnreadables(planned, readableUris)
+        return ShareCaptureStageResult(
+            draft = ShareCaptureEditorDraft(
+                title = continued.title,
+                description = continued.description,
+                stagedAttachments = staged,
+            ),
+            droppedUnreadable = ShareCaptureRules.hasDroppedAttachments(planned, continued),
+        )
+    }
+
+    suspend fun add(
+        form: AddTaskForm,
+        date: LocalDate?,
+        stagedAttachments: List<StagedShareAttachment> = emptyList(),
+    ): TaskWriteOutcome {
+        val fingerprint = WriteAttemptRules.taskFingerprint(
+            title = form.title,
+            date = date,
+            kind = form.kind,
+            categoryId = form.categoryId,
+        )
+        var touchedTaskId: Long? = null
+        return try {
+            val tasksToSchedule: List<Task>
+            val reloadDates: Boolean
+            if (WriteAttemptRules.matchesPending(
+                    pendingFingerprint = pendingFailedAddFingerprint,
+                    pendingTaskId = pendingFailedAddTaskId,
+                    currentFingerprint = fingerprint,
+                )
+            ) {
+                val pendingId = pendingFailedAddTaskId!!
+                val existing = taskRepository.getTaskById(pendingId)
+                if (existing != null) {
+                    touchedTaskId = existing.id
+                    val result = updateTaskUseCase(form.toUpdateTaskParams(existing))
+                    tasksToSchedule = result.tasksToSchedule
+                    reloadDates = result.newOccurrences.isNotEmpty()
+                } else {
+                    clearPendingFailedAdd()
+                    val result = addTaskUseCase(form.toAddTaskParams(date))
+                    touchedTaskId = result.primary.id
+                    tasksToSchedule = result.tasksToSchedule
+                    reloadDates = true
+                }
+            } else {
+                val result = addTaskUseCase(form.toAddTaskParams(date))
+                touchedTaskId = result.primary.id
+                tasksToSchedule = result.tasksToSchedule
+                reloadDates = true
+            }
+            val taskId = requireNotNull(touchedTaskId)
+            var attachmentFailed = false
+            for (staged in stagedAttachments) {
+                val attached = addAttachmentUseCase(
+                    AddAttachmentParams(
+                        displayName = staged.displayName,
+                        mimeType = staged.mimeType,
+                        bytes = staged.bytes,
+                        taskId = taskId,
+                    ),
+                )
+                if (attached == null) attachmentFailed = true
+            }
+            val scheduleMessage = if (form.hasNotification && tasksToSchedule.isNotEmpty()) {
+                schedule.messageFor(schedule.scheduleAll(tasksToSchedule))
             } else {
                 TaskUserMessage.TaskAdded
             }
+            val message = if (attachmentFailed) {
+                TaskUserMessage.AttachmentAddFailed
+            } else {
+                scheduleMessage
+            }
+            clearPendingFailedAdd()
             TaskWriteOutcome(
                 message = message,
                 closeEditor = true,
-                reloadDates = true,
+                reloadDates = reloadDates,
                 refreshStats = true,
                 refreshWidget = true,
                 syncGeofences = true,
+                createdTaskId = taskId,
             )
-        }.getOrElse {
+        } catch (_: Throwable) {
+            if (touchedTaskId != null) {
+                pendingFailedAddFingerprint = fingerprint
+                pendingFailedAddTaskId = touchedTaskId
+            }
+            // closeEditor=false: form ve taslak korunur (S3).
             TaskWriteOutcome(message = TaskUserMessage.TaskAddFailed)
         }
     }
 
     suspend fun update(form: AddTaskForm, existing: Task): TaskWriteOutcome {
-        return runCatching {
+        var cancelledAlarms = false
+        return try {
             schedule.cancel(existing.id)
             schedule.cancelGeofence(existing.id)
+            cancelledAlarms = true
             val result = updateTaskUseCase(form.toUpdateTaskParams(existing))
             val message = if (result.tasksToSchedule.isNotEmpty()) {
                 schedule.messageFor(
@@ -176,7 +297,15 @@ class TaskWrites @Inject constructor(
                 refreshWidget = true,
                 syncGeofences = true,
             )
-        }.getOrElse {
+        } catch (_: Throwable) {
+            if (cancelledAlarms) {
+                // Yazma başarısız: iptal edilen alarmları eski kayıtla geri yükle.
+                runCatching {
+                    if (existing.hasNotification && !existing.isCompleted && !existing.isArchived) {
+                        schedule.schedule(existing)
+                    }
+                }
+            }
             TaskWriteOutcome(message = TaskUserMessage.TaskUpdateFailed)
         }
     }
@@ -211,6 +340,22 @@ class TaskWrites @Inject constructor(
         return TaskWriteOutcome(refreshStats = true, refreshWidget = true)
     }
 
+    suspend fun copyToDate(taskId: Long, targetDate: LocalDate): TaskWriteOutcome {
+        val copied = copyTaskUseCase(taskId, targetDate) ?: return TaskWriteOutcome(
+            message = TaskUserMessage.TaskCopyFailed,
+        )
+        syncAlarmsAfterReschedule(listOf(copied))
+        return TaskWriteOutcome(
+            message = TaskUserMessage.TaskCopied,
+            reloadDates = true,
+            refreshStats = true,
+            refreshWidget = true,
+            syncGeofences = true,
+            selectDate = targetDate,
+            createdTaskId = copied.id,
+        )
+    }
+
     suspend fun reschedule(taskId: Long, targetDate: LocalDate): TaskWriteOutcome {
         val existing = taskRepository.getTaskById(taskId) ?: return TaskWriteOutcome()
         if (existing.date == targetDate) return TaskWriteOutcome()
@@ -239,40 +384,196 @@ class TaskWrites @Inject constructor(
 
     suspend fun rescheduleManyThisEvening(ids: Collection<Long>): TaskWriteOutcome {
         if (ids.isEmpty()) return TaskWriteOutcome()
-        val updated = mutableListOf<Task>()
+        val succeeded = mutableListOf<Task>()
+        val failedIds = linkedSetOf<Long>()
         ids.forEach { id ->
-            rescheduleTaskDateUseCase.toThisEvening(id)?.let(updated::add)
+            val existing = taskRepository.getTaskById(id)
+            if ((existing == null) || !BulkEditRules.canMoveDate(existing)) {
+                failedIds += id
+                return@forEach
+            }
+            runCatching { rescheduleTaskDateUseCase.toThisEvening(id) }
+                .onSuccess { updated ->
+                    if (updated != null) {
+                        succeeded += updated
+                    } else {
+                        failedIds += id
+                    }
+                }
+                .onFailure { failedIds += id }
         }
-        if (updated.isEmpty()) return TaskWriteOutcome()
-        syncAlarmsAfterReschedule(updated)
-        return TaskWriteOutcome(
-            message = TaskUserMessage.TaskRescheduled(updated.size),
-            exitSelection = true,
-            reloadDates = true,
-            refreshStats = true,
-            refreshWidget = true,
-            syncGeofences = true,
+        return bulkMoveOutcome(
+            succeeded = succeeded,
+            failedIds = failedIds,
+            syncAlarms = true,
         )
     }
 
     suspend fun rescheduleMany(ids: Collection<Long>, targetDate: LocalDate): TaskWriteOutcome {
-        val updated = rescheduleTaskDateUseCase.rescheduleMany(ids, targetDate)
-        if (updated.isEmpty()) return TaskWriteOutcome()
-        syncAlarmsAfterReschedule(updated)
-        return TaskWriteOutcome(
-            message = TaskUserMessage.TaskRescheduled(updated.size),
-            exitSelection = true,
-            reloadDates = true,
-            refreshStats = true,
-            refreshWidget = true,
-            syncGeofences = true,
+        if (ids.isEmpty()) return TaskWriteOutcome()
+        val succeeded = mutableListOf<Task>()
+        val failedIds = linkedSetOf<Long>()
+        ids.forEach { id ->
+            val existing = taskRepository.getTaskById(id)
+            if ((existing == null) || !BulkEditRules.canMoveDate(existing)) {
+                failedIds += id
+                return@forEach
+            }
+            if (existing.date == targetDate) {
+                succeeded += existing
+                return@forEach
+            }
+            runCatching { rescheduleTaskDateUseCase(id, targetDate) }
+                .onSuccess { updated ->
+                    if (updated != null) {
+                        succeeded += updated
+                    } else {
+                        failedIds += id
+                    }
+                }
+                .onFailure { failedIds += id }
+        }
+        return bulkMoveOutcome(
+            succeeded = succeeded,
+            failedIds = failedIds,
+            syncAlarms = true,
         )
+    }
+
+    /** T10: seçilenleri alana (kategoriye) taşı. */
+    suspend fun moveSelectedToCategory(
+        ids: Collection<Long>,
+        categoryId: Long,
+    ): TaskWriteOutcome {
+        if (ids.isEmpty()) return TaskWriteOutcome()
+        val categories = categoryRepository.getAllCategoriesSync()
+        if (categories.none { it.id == categoryId }) {
+            return TaskWriteOutcome(
+                message = TaskUserMessage.BulkEditFailed,
+                retainSelectionIds = ids.toSet(),
+            )
+        }
+        val succeeded = mutableListOf<Task>()
+        val failedIds = linkedSetOf<Long>()
+        ids.forEach { id ->
+            val existing = taskRepository.getTaskById(id)
+            if ((existing == null) || !BulkEditRules.canMoveCategory(existing)) {
+                failedIds += id
+                return@forEach
+            }
+            if (existing.categoryId == categoryId) {
+                succeeded += existing
+                return@forEach
+            }
+            runCatching {
+                taskRepository.updateTask(existing.copy(categoryId = categoryId))
+                existing.copy(categoryId = categoryId)
+            }
+                .onSuccess { succeeded += it }
+                .onFailure { failedIds += id }
+        }
+        return bulkMoveOutcome(
+            succeeded = succeeded,
+            failedIds = failedIds,
+            syncAlarms = false,
+        )
+    }
+
+    /** T10: seçilenleri projeye taşı; [projectId] null ise bağı kaldırır. */
+    suspend fun moveSelectedToProject(
+        ids: Collection<Long>,
+        projectId: Long?,
+    ): TaskWriteOutcome {
+        if (ids.isEmpty()) return TaskWriteOutcome()
+        val succeeded = mutableListOf<Task>()
+        val failedIds = linkedSetOf<Long>()
+        ids.forEach { id ->
+            val existing = taskRepository.getTaskById(id)
+            if ((existing == null) || !BulkEditRules.canMoveProject(existing)) {
+                failedIds += id
+                return@forEach
+            }
+            if (existing.projectId == projectId) {
+                succeeded += existing
+                return@forEach
+            }
+            runCatching {
+                taskRepository.updateTask(existing.copy(projectId = projectId))
+                existing.copy(projectId = projectId)
+            }
+                .onSuccess { succeeded += it }
+                .onFailure { failedIds += id }
+        }
+        return bulkMoveOutcome(
+            succeeded = succeeded,
+            failedIds = failedIds,
+            syncAlarms = false,
+        )
+    }
+
+    private fun bulkMoveOutcome(
+        succeeded: List<Task>,
+        failedIds: Set<Long>,
+        syncAlarms: Boolean,
+    ): TaskWriteOutcome {
+        val result = BulkEditRules.BatchResult(
+            succeededIds = succeeded.map { it.id }.toSet(),
+            failedIds = failedIds,
+        )
+        if (result.isEmpty) return TaskWriteOutcome()
+        if (syncAlarms && succeeded.isNotEmpty()) {
+            syncAlarmsAfterReschedule(succeeded)
+        }
+        val message = when {
+            result.hasFailure && result.hasSuccess -> TaskUserMessage.BulkEditPartial(
+                succeededCount = result.succeededIds.size,
+                failedCount = result.failedIds.size,
+            )
+            result.hasFailure -> TaskUserMessage.BulkEditFailed
+            else -> TaskUserMessage.BulkEditMoved(result.succeededIds.size)
+        }
+        return when (val selection = BulkEditRules.selectionAfterBatch(result)) {
+            BulkEditRules.SelectionAfterBatch.Unchanged -> TaskWriteOutcome(message = message)
+            BulkEditRules.SelectionAfterBatch.Exit -> TaskWriteOutcome(
+                message = message,
+                exitSelection = true,
+                reloadDates = true,
+                refreshStats = true,
+                refreshWidget = true,
+                syncGeofences = syncAlarms,
+            )
+            is BulkEditRules.SelectionAfterBatch.Retain -> TaskWriteOutcome(
+                message = message,
+                retainSelectionIds = selection.ids,
+                reloadDates = result.hasSuccess,
+                refreshStats = result.hasSuccess,
+                refreshWidget = result.hasSuccess,
+                syncGeofences = syncAlarms && result.hasSuccess,
+            )
+        }
     }
 
     suspend fun toggleStarred(taskId: Long): TaskWriteOutcome {
         val task = taskRepository.getTaskById(taskId) ?: return TaskWriteOutcome()
         taskRepository.updateTask(task.copy(isStarred = !task.isStarred))
         return TaskWriteOutcome(refreshWidget = true)
+    }
+
+    /** X2: odak oturumu dakikalarını göreve ekler. */
+    suspend fun logFocusMinutes(taskId: Long, minutes: Int): TaskWriteOutcome {
+        if (!FocusHistoryRules.shouldOfferSave(minutes)) return TaskWriteOutcome()
+        val task = taskRepository.getTaskById(taskId) ?: return TaskWriteOutcome()
+        if (task.isInTrash) return TaskWriteOutcome()
+        val total = FocusHistoryRules.applyLoggedMinutes(task.loggedMinutes, minutes)
+        taskRepository.updateTask(task.copy(loggedMinutes = total))
+        return TaskWriteOutcome(
+            message = TaskUserMessage.FocusTimeLogged(
+                sessionMinutes = minutes,
+                totalLoggedMinutes = total,
+                estimatedMinutes = task.estimatedMinutes,
+            ),
+            refreshWidget = true,
+        )
     }
 
     suspend fun reorder(orderedIds: List<Long>): TaskWriteOutcome {
@@ -300,11 +601,18 @@ class TaskWrites @Inject constructor(
         date: LocalDate,
         notificationTime: LocalTime?,
         selectedDate: LocalDate,
+        ignoredCueKinds: Set<String> = emptySet(),
     ): TaskWriteOutcome {
         if (title.isBlank()) return TaskWriteOutcome()
         val now = LocalDateTime.now()
+        val ignored = parseIgnoredCueKinds(ignoredCueKinds)
         val parseSummary = QuickAddParseSummary.fromParsed(
-            QuickAddTextParser.parse(title.trim(), today = now.toLocalDate()),
+            QuickAddTextParser.parse(
+                title.trim(),
+                today = now.toLocalDate(),
+                ignoredKinds = ignored,
+            ),
+            ignoredKinds = ignored,
         )
         val params = QuickAddTaskCalculator.plan(
             rawTitle = title,
@@ -315,6 +623,7 @@ class TaskWrites @Inject constructor(
             people = personRepository.getAllPeople().filterNot { it.isArchived },
             places = placeRepository.getAllPlaces().filterNot { it.isArchived },
             now = now,
+            ignoredKinds = ignored,
         ) ?: return TaskWriteOutcome()
         return runCatching {
             val result = addTaskUseCase(params)
@@ -330,10 +639,106 @@ class TaskWrites @Inject constructor(
                 refreshStats = true,
                 refreshWidget = true,
                 syncGeofences = true,
-                selectDate = params.date.takeIf { dateChanged },
+                selectDate = params.date?.takeIf { dateChanged },
             )
         }.getOrElse {
             TaskWriteOutcome(message = TaskUserMessage.TaskAddFailed)
+        }
+    }
+
+    /**
+     * T2: önizlenen satırları ayrı görevler veya tek kontrol listesi olarak kaydeder.
+     * Boş satırlar zaten [lines] dışındadır; kısmi hata başarılı kayıtları korur.
+     */
+    suspend fun multilineAdd(
+        lines: List<String>,
+        mode: MultilineAddMode,
+        date: LocalDate,
+        notificationTime: LocalTime?,
+        selectedDate: LocalDate,
+    ): TaskWriteOutcome {
+        val usable = lines.map { it.trim() }.filter { it.isNotEmpty() }
+        if (usable.isEmpty()) return TaskWriteOutcome()
+        val preferences = userPreferencesRepository.preferencesFlow.first()
+        val categories = categoryRepository.getAllCategoriesSync()
+        val people = personRepository.getAllPeople().filterNot { it.isArchived }
+        val places = placeRepository.getAllPlaces().filterNot { it.isArchived }
+        val now = LocalDateTime.now()
+
+        return when (mode) {
+            MultilineAddMode.SEPARATE_TASKS -> {
+                var created = 0
+                var anyScheduled = false
+                var lastDate: LocalDate? = null
+                for (title in usable) {
+                    val params = QuickAddTaskCalculator.plan(
+                        rawTitle = title,
+                        selectedDate = date,
+                        explicitNotificationTime = notificationTime,
+                        preferences = preferences,
+                        categories = categories,
+                        people = people,
+                        places = places,
+                        now = now,
+                    ) ?: continue
+                    runCatching {
+                        val result = addTaskUseCase(params)
+                        schedule.scheduleAll(result.tasksToSchedule)
+                        if (result.tasksToSchedule.isNotEmpty()) anyScheduled = true
+                        created++
+                        lastDate = params.date
+                    }
+                }
+                if (created == 0) {
+                    TaskWriteOutcome(message = TaskUserMessage.TaskAddFailed)
+                } else {
+                    val dateChanged = lastDate != null && lastDate != selectedDate
+                    TaskWriteOutcome(
+                        message = TaskUserMessage.MultilineAddCreated(
+                            createdCount = created,
+                            asChecklist = false,
+                        ),
+                        reloadDates = !dateChanged,
+                        refreshStats = true,
+                        refreshWidget = true,
+                        syncGeofences = anyScheduled,
+                        selectDate = lastDate?.takeIf { dateChanged },
+                    )
+                }
+            }
+            MultilineAddMode.CHECKLIST -> {
+                val plan = MultilineAddRules.planChecklist(usable)
+                    ?: return TaskWriteOutcome()
+                val params = QuickAddTaskCalculator.plan(
+                    rawTitle = plan.title,
+                    selectedDate = date,
+                    explicitNotificationTime = notificationTime,
+                    preferences = preferences,
+                    categories = categories,
+                    people = people,
+                    places = places,
+                    now = now,
+                )?.copy(subtasks = plan.subtasks)
+                    ?: return TaskWriteOutcome(message = TaskUserMessage.TaskAddFailed)
+                runCatching {
+                    val result = addTaskUseCase(params)
+                    schedule.scheduleAll(result.tasksToSchedule)
+                    val dateChanged = params.date != selectedDate
+                    TaskWriteOutcome(
+                        message = TaskUserMessage.MultilineAddCreated(
+                            createdCount = 1,
+                            asChecklist = true,
+                        ),
+                        reloadDates = !dateChanged,
+                        refreshStats = true,
+                        refreshWidget = true,
+                        syncGeofences = true,
+                        selectDate = params.date?.takeIf { dateChanged },
+                    )
+                }.getOrElse {
+                    TaskWriteOutcome(message = TaskUserMessage.TaskAddFailed)
+                }
+            }
         }
     }
 
@@ -436,10 +841,12 @@ class TaskWrites @Inject constructor(
         if (snapshot.isEmpty()) return TaskWriteOutcome()
         pendingUndoTasks = emptyList()
         snapshot.forEach { task ->
-            taskRepository.restoreTask(task)
+            taskRepository.restoreTask(task.copy(deletedAt = null))
         }
         schedule.reschedule(
-            snapshot.filter { it.hasNotification && !it.isCompleted && !it.isArchived },
+            snapshot.filter {
+                it.hasNotification && !it.isCompleted && !it.isArchived
+            },
         )
         return TaskWriteOutcome(
             message = TaskUserMessage.TaskRestored,
@@ -585,6 +992,11 @@ class TaskWrites @Inject constructor(
                 schedule.schedule(task)
             }
         }
+    }
+
+    private fun clearPendingFailedAdd() {
+        pendingFailedAddFingerprint = null
+        pendingFailedAddTaskId = null
     }
 
     private fun deleted(count: Int): TaskWriteOutcome = TaskWriteOutcome(

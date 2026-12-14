@@ -12,7 +12,7 @@ class DeleteTaskUseCase @Inject constructor(
 ) {
     /**
      * Bu seferi atla: tekrarlayan occurrence için tombstone ([Task.isSkipped]),
-     * tek seferlik için satırı siler. Ensure yeniden yaratmaz.
+     * tek seferlik için çöpe taşır. Ensure yeniden yaratmaz.
      */
     suspend fun skipOccurrence(task: Task): List<Long> {
         val inSeries = task.seriesId != null || task.isRepeating
@@ -24,18 +24,29 @@ class DeleteTaskUseCase @Inject constructor(
         return listOf(task.id)
     }
 
-    /** Deletes a single occurrence and returns cancelled notification ids. */
+    /** Soft-delete a single occurrence; returns cancelled notification ids. */
     suspend fun deleteOccurrence(task: Task): List<Long> {
-        clearGoalHabitLinkIfNeeded(task)
         taskRepository.deleteTask(task)
         return listOf(task.id)
     }
 
-    /** Deletes the whole repeating series (or single task) and returns cancelled ids. */
-    suspend fun deleteCompletely(task: Task): List<Long> {
+    /** Soft-deletes the whole repeating series (or single task). */
+    suspend fun deleteCompletely(task: Task): List<Long> =
+        taskRepository.deleteTaskCompletely(task)
+
+    /** Clears trash flag; returns restored task or null. */
+    suspend fun restoreFromTrash(taskId: Long): Task? =
+        taskRepository.restoreFromTrash(taskId)
+
+    /** Permanently deletes a trashed task (and trashed series peers). */
+    suspend fun purgeFromTrash(task: Task): List<Long> {
         clearGoalHabitLinkIfNeeded(task)
-        return taskRepository.deleteTaskCompletely(task)
+        return taskRepository.purgeTask(task)
     }
+
+    /** Hard-deletes trash older than retention. */
+    suspend fun purgeExpired(nowEpochMillis: Long = System.currentTimeMillis()): Int =
+        taskRepository.purgeExpiredTrash(nowEpochMillis)
 
     private suspend fun clearGoalHabitLinkIfNeeded(task: Task) {
         if (task.kind == LifeItemKind.HABIT && task.id > 0L) {

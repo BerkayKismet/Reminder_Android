@@ -44,7 +44,8 @@ import com.example.lifeos.data.local.entity.TaskEntity
         ExpenseLogEntity::class,
     ],
     // Şema değişince version artır; migration geçmişi tutulmaz (destructive recreate).
-    version = 6,
+    // v11: tasks.loggedMinutes (X2 odak geçmişi); v10 tags korunur
+    version = 11,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)

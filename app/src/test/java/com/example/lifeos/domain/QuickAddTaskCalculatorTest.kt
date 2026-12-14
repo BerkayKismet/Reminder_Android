@@ -5,6 +5,7 @@ import com.example.lifeos.domain.model.ContextTriggerType
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Person
 import com.example.lifeos.domain.model.Place
+import com.example.lifeos.domain.model.RepeatType
 import com.example.lifeos.domain.model.SavedPlaceKeys
 import com.example.lifeos.domain.model.UserPreferences
 import org.junit.Assert.assertEquals
@@ -61,10 +62,10 @@ class QuickAddTaskCalculatorTest {
             categories = listOf(otherCategory, homeCategory),
         )
         assertEquals(2L, params?.categoryId)
-        assertEquals(selectedDate, params?.date)
+        assertNull(params?.date) // T1: ipucu yoksa tarih uydurma
         assertEquals(LocalTime.of(9, 0), params?.notificationTime)
         assertEquals(listOf(15), params?.remindBeforeOffsets)
-        assertTrue(params?.hasNotification == true)
+        assertFalse(params?.hasNotification == true)
     }
 
     @Test
@@ -154,6 +155,28 @@ class QuickAddTaskCalculatorTest {
         assertEquals(selectedDate, params?.date)
     }
 
+    @Test
+    fun recurringWeekdaysApplyDurationTimeAndWeeklyRepeat() {
+        val params = plan("Her salı ve perşembe 18.30 yüzme 45 dk")
+        assertEquals("yüzme", params?.title)
+        assertEquals(LocalTime.of(18, 30), params?.notificationTime)
+        assertEquals(45, params?.estimatedMinutes)
+        assertEquals(LocalDate.of(2026, 3, 10), params?.date)
+        assertTrue(params?.isRepeating == true)
+        assertEquals(RepeatType.WEEKLY, params?.repeatType)
+        assertEquals(listOf(0), params?.remindBeforeOffsets)
+    }
+
+    @Test
+    fun ignoredDurationLeavesMinutesUnset() {
+        val params = plan(
+            rawTitle = "yüzme 45 dk",
+            ignoredKinds = setOf(QuickAddCueKind.DURATION),
+        )
+        assertNull(params?.estimatedMinutes)
+        assertTrue(params?.title?.contains("45") == true)
+    }
+
     private fun plan(
         rawTitle: String,
         explicitNotificationTime: LocalTime? = null,
@@ -161,6 +184,7 @@ class QuickAddTaskCalculatorTest {
         categories: List<Category> = listOf(homeCategory),
         people: List<Person> = emptyList(),
         places: List<Place> = emptyList(),
+        ignoredKinds: Set<QuickAddCueKind> = emptySet(),
     ) = QuickAddTaskCalculator.plan(
         rawTitle = rawTitle,
         selectedDate = selectedDate,
@@ -170,5 +194,6 @@ class QuickAddTaskCalculatorTest {
         people = people,
         places = places,
         now = now,
+        ignoredKinds = ignoredKinds,
     )
 }

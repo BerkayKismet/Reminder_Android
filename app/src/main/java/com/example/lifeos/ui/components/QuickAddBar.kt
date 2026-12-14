@@ -40,6 +40,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.lifeos.R
 import com.example.lifeos.domain.AssistantSuggestion
+import com.example.lifeos.domain.MultilineAddMode
+import com.example.lifeos.domain.MultilineAddPreview
+import com.example.lifeos.domain.MultilineAddRules
+import com.example.lifeos.domain.QuickAddCueKind
 import com.example.lifeos.domain.QuickAddParseSummary
 import com.example.lifeos.domain.model.RoutineSlot
 import java.time.LocalDate
@@ -54,7 +58,12 @@ enum class QuickAddPreset {
 
 @Composable
 fun QuickAddBar(
-    onQuickAdd: (title: String, date: LocalDate, notificationTime: LocalTime?) -> Unit,
+    onQuickAdd: (
+        title: String,
+        date: LocalDate,
+        notificationTime: LocalTime?,
+        ignoredCueKinds: Set<String>,
+    ) -> Unit,
     selectedDate: LocalDate,
     modifier: Modifier = Modifier,
     suggestions: List<AssistantSuggestion> = emptyList(),
@@ -62,9 +71,17 @@ fun QuickAddBar(
     onApplyRoutine: (RoutineSlot) -> Unit = {},
     onApplyTemplate: (String) -> Unit = {},
     onExpand: (QuickAddDraft) -> Unit = {},
+    onMultilineAdd: (
+        lines: List<String>,
+        mode: MultilineAddMode,
+        date: LocalDate,
+        notificationTime: LocalTime?,
+    ) -> Unit = { _, _, _, _ -> },
 ) {
     var title by rememberSaveable { mutableStateOf("") }
     var preset by rememberSaveable { mutableStateOf(QuickAddPreset.TODAY) }
+    var ignoredCueKinds by remember { mutableStateOf(emptySet<String>()) }
+    var multilinePreview by remember { mutableStateOf<MultilineAddPreview?>(null) }
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
     val voicePrompt = stringResource(R.string.quick_add_hint_nl)
@@ -87,20 +104,65 @@ fun QuickAddBar(
     fun draft(): QuickAddDraft {
         val now = java.time.LocalDateTime.now()
         val hourLater = now.plusHours(1)
+        val ignored = ignoredCueKinds
         return when (preset) {
-            QuickAddPreset.TODAY -> QuickAddDraft(title, selectedDate, null)
-            QuickAddPreset.TOMORROW -> QuickAddDraft(title, now.toLocalDate().plusDays(1), null)
+            QuickAddPreset.TODAY -> QuickAddDraft(title, selectedDate, null, ignored)
+            QuickAddPreset.TOMORROW ->
+                QuickAddDraft(title, now.toLocalDate().plusDays(1), null, ignored)
             QuickAddPreset.IN_ONE_HOUR ->
-                QuickAddDraft(title, hourLater.toLocalDate(), hourLater.toLocalTime())
+                QuickAddDraft(
+                    title,
+                    hourLater.toLocalDate(),
+                    hourLater.toLocalTime(),
+                    ignored,
+                )
         }
+    }
+
+    fun clearAfterSubmit() {
+        title = ""
+        ignoredCueKinds = emptySet()
+        multilinePreview = null
+        focusManager.clearFocus()
+    }
+
+    fun openMultilinePreview(raw: String = title) {
+        val preview = MultilineAddRules.startPreview(raw) ?: return
+        multilinePreview = preview
+        focusManager.clearFocus()
     }
 
     fun submit() {
         val entry = draft()
         if (entry.text.isBlank()) return
-        onQuickAdd(entry.text.trim(), entry.date, entry.notificationTime)
-        title = ""
-        focusManager.clearFocus()
+        if (MultilineAddRules.hasMultipleEntries(entry.text)) {
+            openMultilinePreview(entry.text)
+            return
+        }
+        onQuickAdd(
+            entry.text.trim(),
+            entry.date,
+            entry.notificationTime,
+            ignoredCueKinds,
+        )
+        clearAfterSubmit()
+    }
+
+    fun confirmMultiline(preview: MultilineAddPreview) {
+        if (!preview.canConfirm) return
+        val entry = draft()
+        onMultilineAdd(
+            preview.usableTitles,
+            preview.mode,
+            entry.date,
+            entry.notificationTime,
+        )
+        clearAfterSubmit()
+    }
+
+    fun cancelMultiline(preview: MultilineAddPreview) {
+        title = MultilineAddRules.restoreSourceText(preview)
+        multilinePreview = null
     }
 
     fun startVoiceInput() {
@@ -119,6 +181,24 @@ fun QuickAddBar(
         speechLauncher.launch(intent)
     }
 
+    val activePreview = multilinePreview
+    if (activePreview != null) {
+        MultilineAddPreviewPanel(
+            preview = activePreview,
+            onPreviewChange = { multilinePreview = it },
+            onConfirm = {
+                val current = multilinePreview ?: return@MultilineAddPreviewPanel
+                confirmMultiline(current)
+            },
+            onCancel = {
+                val current = multilinePreview ?: return@MultilineAddPreviewPanel
+                cancelMultiline(current)
+            },
+            modifier = modifier,
+        )
+        return
+    }
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -130,9 +210,13 @@ fun QuickAddBar(
         ) {
             OutlinedTextField(
                 value = title,
-                onValueChange = { title = it },
+                onValueChange = {
+                    title = it
+                    ignoredCueKinds = emptySet()
+                },
                 modifier = Modifier.weight(1f),
-                singleLine = true,
+                singleLine = false,
+                maxLines = 6,
                 placeholder = {
                     Text(
                         text = stringResource(R.string.quick_add_hint_nl),
@@ -172,32 +256,72 @@ fun QuickAddBar(
         }
 
         if (title.isNotBlank()) {
-            TextButton(onClick = {
-                onExpand(draft())
-                title = ""
-                focusManager.clearFocus()
-            }) {
-                Text(stringResource(R.string.quick_add_open_details))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = {
+                    onExpand(draft())
+                    clearAfterSubmit()
+                }) {
+                    Text(stringResource(R.string.quick_add_open_details))
+                }
+                if (MultilineAddRules.hasMultipleEntries(title)) {
+                    TextButton(onClick = { openMultilinePreview() }) {
+                        Text(stringResource(R.string.multiline_add_detect_hint))
+                    }
+                }
             }
         }
 
-        val parsePreview = remember(title) {
-            QuickAddParseSummary.preview(title)
+        val ignoredKinds = remember(ignoredCueKinds) {
+            ignoredCueKinds.mapNotNull { name ->
+                runCatching { QuickAddCueKind.valueOf(name) }.getOrNull()
+            }.toSet()
         }
-        if (title.isNotBlank() && parsePreview.hasCues) {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(start = 2.dp),
-            ) {
-                items(parsePreview.chipLabels(), key = { it }) { label ->
-                    SuggestionChip(
-                        onClick = {},
-                        label = { Text(label) },
-                        enabled = false,
+        val parsePreview = remember(title, ignoredKinds) {
+            QuickAddParseSummary.preview(
+                raw = title.lineSequence().firstOrNull().orEmpty(),
+                ignoredKinds = ignoredKinds,
+            )
+        }
+        if (title.isNotBlank() &&
+            !MultilineAddRules.hasMultipleEntries(title) &&
+            parsePreview.hasCues
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(start = 2.dp),
+                ) {
+                    items(
+                        parsePreview.cueChips(),
+                        key = { chip -> "${chip.kind.name}:${chip.label}" },
+                    ) { chip ->
+                        SuggestionChip(
+                            onClick = {
+                                if (chip.dismissible) {
+                                    ignoredCueKinds = ignoredCueKinds + chip.kind.name
+                                }
+                            },
+                            label = { Text(chip.label) },
+                            enabled = chip.dismissible,
+                        )
+                    }
+                }
+                if (parsePreview.cueChips().any { it.dismissible }) {
+                    Text(
+                        text = stringResource(R.string.quick_add_cue_dismiss_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 2.dp),
                     )
                 }
             }
-        } else if (title.isNotBlank() && parsePreview.usedDateFallback) {
+        } else if (title.isNotBlank() &&
+            !MultilineAddRules.hasMultipleEntries(title) &&
+            parsePreview.usedDateFallback
+        ) {
             Text(
                 text = stringResource(R.string.quick_add_understood_title_only),
                 style = MaterialTheme.typography.labelMedium,
@@ -232,6 +356,7 @@ fun QuickAddBar(
         if (showExamples && title.isBlank()) {
             val examples = listOf(
                 R.string.quick_add_example_doctor,
+                R.string.quick_add_example_swim,
                 R.string.quick_add_example_habit,
                 R.string.quick_add_example_context,
             )

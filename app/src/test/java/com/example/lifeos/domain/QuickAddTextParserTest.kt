@@ -4,14 +4,17 @@ import com.example.lifeos.domain.model.ContextTriggerType
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.SavedPlaceKeys
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 
 class QuickAddTextParserTest {
 
-    private val today = LocalDate.of(2026, 3, 10)
+    private val today = LocalDate.of(2026, 3, 10) // Salı
 
     @Test
     fun parsesTomorrowWithTime() {
@@ -34,7 +37,9 @@ class QuickAddTextParserTest {
         val result = QuickAddTextParser.parse("cuma ilaç", today)
         assertEquals("ilaç", result.title)
         assertEquals(LocalDate.of(2026, 3, 13), result.date)
+        assertEquals(setOf(DayOfWeek.FRIDAY), result.weekDays)
         assertNull(result.time)
+        assertFalse(result.isRecurring)
     }
 
     @Test
@@ -91,5 +96,52 @@ class QuickAddTextParserTest {
         assertEquals("anne", result.personMention)
         assertEquals("ara", result.title)
         assertEquals(today.plusDays(1), result.date)
+    }
+
+    @Test
+    fun parsesRecurringWeekdaysTimeAndDuration() {
+        val result = QuickAddTextParser.parse(
+            "Her salı ve perşembe 18.30 yüzme 45 dk",
+            today,
+        )
+        assertEquals("yüzme", result.title)
+        assertEquals(setOf(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY), result.weekDays)
+        assertTrue(result.isRecurring)
+        assertEquals(LocalTime.of(18, 30), result.time)
+        assertEquals(45, result.durationMinutes)
+        assertEquals(today, result.date) // salı = today
+    }
+
+    @Test
+    fun ignoringWeekdaysKeepsDayNamesInTitle() {
+        val result = QuickAddTextParser.parse(
+            raw = "Her salı ve perşembe 18.30 yüzme 45 dk",
+            today = today,
+            ignoredKinds = setOf(QuickAddCueKind.WEEKDAYS),
+        )
+        assertTrue(result.title.lowercase().contains("salı") || result.title.lowercase().contains("sali"))
+        assertTrue(result.weekDays.isEmpty())
+        assertFalse(result.isRecurring)
+        assertEquals(LocalTime.of(18, 30), result.time)
+        assertEquals(45, result.durationMinutes)
+    }
+
+    @Test
+    fun ignoringDurationKeepsDurationPhraseInTitle() {
+        val result = QuickAddTextParser.parse(
+            raw = "yüzme 45 dk",
+            today = today,
+            ignoredKinds = setOf(QuickAddCueKind.DURATION),
+        )
+        assertTrue(result.title.contains("45"))
+        assertNull(result.durationMinutes)
+    }
+
+    @Test
+    fun bareHoursWithoutSonraIsDuration() {
+        val result = QuickAddTextParser.parse("toplantı 2 saat", today)
+        assertEquals("toplantı", result.title)
+        assertEquals(120, result.durationMinutes)
+        assertNull(result.relativeHours)
     }
 }

@@ -2,7 +2,12 @@ package com.example.lifeos.ui.catalog
 
 import com.example.lifeos.domain.CommandPaletteItem
 import com.example.lifeos.domain.GlobalSearchHitType
+import com.example.lifeos.domain.model.Attachment
 import com.example.lifeos.domain.model.Person
+import com.example.lifeos.domain.model.Place
+import com.example.lifeos.domain.model.PlaceKind
+import com.example.lifeos.domain.model.SharedList
+import com.example.lifeos.domain.model.SubTask
 import com.example.lifeos.domain.model.Task
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -74,5 +79,45 @@ class CatalogUiStateTest {
         )
 
         assertTrue(state.searchHits("   ", activeTasks = emptyList()).isEmpty())
+    }
+
+    @Test
+    fun searchHits_includesPlaceListSubtaskAndAttachment() {
+        val state = CatalogUiState(
+            places = listOf(Place(id = 2, key = "work", label = "Ofis", kind = PlaceKind.WORK)),
+            sharedLists = listOf(
+                SharedList(id = 3, displayName = "Okul çantası", inviteCode = "XYZ999"),
+            ),
+            attachments = listOf(
+                Attachment(
+                    id = 8,
+                    displayName = "okul-form.pdf",
+                    relativePath = "attachments/a.pdf",
+                    mimeType = "application/pdf",
+                    personId = 1,
+                ),
+            ),
+        )
+        val tasks = listOf(
+            Task(
+                id = 11,
+                title = "Hazırlık",
+                date = LocalDate.of(2026, 5, 1),
+                categoryId = 1,
+                subtasks = listOf(SubTask(title = "Form imzala")),
+            ),
+        )
+
+        val byPlace = state.searchHits("Ofis", activeTasks = tasks)
+        assertTrue(byPlace.any { it.type == GlobalSearchHitType.PLACE && it.id == 2L })
+
+        val byList = state.searchHits("çantası", activeTasks = tasks)
+        assertTrue(byList.any { it.type == GlobalSearchHitType.SHARED_LIST && it.id == 3L })
+
+        val bySubtask = state.searchHits("imzala", activeTasks = tasks)
+        assertTrue(bySubtask.any { it.type == GlobalSearchHitType.SUBTASK && it.id == 11L })
+
+        val byAttachment = state.searchHits("okul-form", activeTasks = tasks)
+        assertTrue(byAttachment.any { it.type == GlobalSearchHitType.ATTACHMENT && it.id == 8L })
     }
 }

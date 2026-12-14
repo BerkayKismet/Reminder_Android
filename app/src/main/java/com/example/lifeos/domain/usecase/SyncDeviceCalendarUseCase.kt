@@ -61,7 +61,12 @@ class SyncDeviceCalendarUseCase @Inject constructor(
         val toMillis = to.plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli() - 1
 
         val localTasks = taskRepository.getAllTasks()
-            .filter { it.isEligibleForCalendarSync() && !it.date.isBefore(from) && !it.date.isAfter(to) }
+            .filter { task ->
+                val date = task.date ?: return@filter false
+                task.isEligibleForCalendarSync() &&
+                    !date.isBefore(from) &&
+                    !date.isAfter(to)
+            }
 
         val remote = gateway.queryEvents(calendarId, fromMillis, toMillis)
         val remoteByUid = remote.mapNotNull { event ->
@@ -83,7 +88,8 @@ class SyncDeviceCalendarUseCase @Inject constructor(
                 CalendarConflictPolicy.CALENDAR_PRIMARY -> existing == null
             }
             if (!shouldPush) return@forEach
-            val start = LocalDateTime.of(task.date, task.notificationTime)
+            val date = task.date ?: return@forEach
+            val start = LocalDateTime.of(date, task.notificationTime)
                 .atZone(zoneId).toInstant().toEpochMilli()
             val minutes = task.estimatedMinutes?.takeIf { it > 0 } ?: DEFAULT_DURATION_MINUTES
             val end = start + minutes * 60_000L

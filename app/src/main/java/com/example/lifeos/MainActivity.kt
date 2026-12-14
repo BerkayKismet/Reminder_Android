@@ -5,6 +5,7 @@ import android.app.AlarmManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -14,17 +15,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.lifeos.domain.PrivateContentRules
+import com.example.lifeos.domain.ShareCaptureInput
 import com.example.lifeos.domain.model.ThemeMode
 import com.example.lifeos.notification.NotificationReceiver
 import com.example.lifeos.ui.TaskUserAction
@@ -45,6 +50,7 @@ class MainActivity : FragmentActivity() {
     private val pendingTodayBrief = MutableStateFlow(value = false)
     private val pendingOpenFocus = MutableStateFlow(value = false)
     private val pendingOpenJournal = MutableStateFlow(value = false)
+    private val pendingShareCapture = MutableStateFlow<ShareCaptureInput?>(value = null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,11 +61,13 @@ class MainActivity : FragmentActivity() {
             val viewModel: TaskViewModel = hiltViewModel()
             val catalogViewModel: CatalogViewModel = hiltViewModel()
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val editorState by viewModel.editorState.collectAsStateWithLifecycle()
             val notificationTaskId by pendingNotificationTaskId.collectAsStateWithLifecycle()
             val openQuickAdd by pendingQuickAdd.collectAsStateWithLifecycle()
             val openTodayBrief by pendingTodayBrief.collectAsStateWithLifecycle()
             val openFocus by pendingOpenFocus.collectAsStateWithLifecycle()
             val openJournal by pendingOpenJournal.collectAsStateWithLifecycle()
+            val shareCapture by pendingShareCapture.collectAsStateWithLifecycle()
             val darkTheme = when (uiState.preferences.themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
@@ -67,6 +75,32 @@ class MainActivity : FragmentActivity() {
             }
 
             var unlocked by remember { mutableStateOf(!uiState.preferences.appLockEnabled) }
+            val privateContentOnScreen = remember(
+                editorState.editingTask?.isPrivate,
+                uiState.tasksForSelectedDate,
+                uiState.overdueTasks,
+                uiState.activeTasks,
+            ) {
+                (editorState.editingTask?.isPrivate == true) ||
+                    uiState.tasksForSelectedDate.any { it.isPrivate } ||
+                    uiState.overdueTasks.any { it.isPrivate } ||
+                    uiState.activeTasks.any { it.isPrivate }
+            }
+            val secureWindow = PrivateContentRules.shouldSecureWindow(
+                unlocked = unlocked,
+                appLockEnabled = uiState.preferences.appLockEnabled,
+                privateContentOnScreen = privateContentOnScreen,
+            )
+            val activityView = LocalView.current
+            SideEffect {
+                val window = (activityView.context as? android.app.Activity)?.window
+                    ?: this@MainActivity.window
+                if (secureWindow) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+            }
 
             LaunchedEffect(uiState.preferences.appLockEnabled) {
                 if (!uiState.preferences.appLockEnabled) {
@@ -150,6 +184,14 @@ class MainActivity : FragmentActivity() {
                 }
             }
 
+            LaunchedEffect(shareCapture, unlocked) {
+                val input = shareCapture
+                if (input != null && unlocked) {
+                    pendingShareCapture.value = null
+                    viewModel.onAction(TaskUserAction.CaptureIncomingShare(input))
+                }
+            }
+
             LifeOsTheme(
                 darkTheme = darkTheme,
                 dynamicColor = uiState.preferences.useDynamicColor,
@@ -185,6 +227,19 @@ class MainActivity : FragmentActivity() {
         pendingTodayBrief.value = extractTodayBrief(intent)
         pendingOpenFocus.value = extractOpenFocus(intent)
         pendingOpenJournal.value = extractOpenJournal(intent)
+        pendingShareCapture.value = extractShareCapture(intent)
+    }
+
+    private fun extractShareCapture(intent: Intent?): ShareCaptureInput? {
+        intent ?: return null
+        val raw = IncomingShareIntent.extract(intent) ?: return null
+        val resolved = IncomingShareIntent.withResolvedDisplayNames(raw, contentResolver)
+        // Aynı paylaşımı yapılandırma değişiminde veya yeniden girişte tekrar açma.
+        intent.action = Intent.ACTION_MAIN
+        intent.removeExtra(Intent.EXTRA_TEXT)
+        intent.removeExtra(Intent.EXTRA_SUBJECT)
+        intent.removeExtra(Intent.EXTRA_STREAM)
+        return resolved
     }
 
     private fun hasNotificationPermission(): Boolean {

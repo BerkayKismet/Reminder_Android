@@ -3,6 +3,7 @@ package com.example.lifeos.data.repository
 import com.example.lifeos.data.local.dao.TaskDao
 import com.example.lifeos.data.mapper.toDomain
 import com.example.lifeos.data.mapper.toEntity
+import com.example.lifeos.domain.TrashRules
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.repository.TaskRepository
 import kotlinx.coroutines.flow.Flow
@@ -43,11 +44,23 @@ class DefaultTaskRepository @Inject constructor(
     override fun observeActiveTasks(): Flow<List<Task>> =
         taskDao.observeActiveTasks().map { entities -> entities.map { it.toDomain() } }
 
+    override fun observeTrashedTasks(): Flow<List<Task>> =
+        taskDao.observeTrashedTasks().map { entities -> entities.map { it.toDomain() } }
+
+    override suspend fun getTrashedTasks(): List<Task> =
+        taskDao.getTrashedTasks().map { it.toDomain() }
+
     override fun observeInboxNotes(): Flow<List<Task>> =
         taskDao.observeInboxNotes().map { entities -> entities.map { it.toDomain() } }
 
     override suspend fun getInboxNotes(): List<Task> =
         taskDao.getInboxNotes().map { it.toDomain() }
+
+    override fun observeUndatedInbox(): Flow<List<Task>> =
+        taskDao.observeUndatedInbox().map { entities -> entities.map { it.toDomain() } }
+
+    override suspend fun getUndatedInbox(): List<Task> =
+        taskDao.getUndatedInbox().map { it.toDomain() }
 
     override fun observeContextReminders(): Flow<List<Task>> =
         taskDao.observeContextReminders().map { entities -> entities.map { it.toDomain() } }
@@ -59,7 +72,8 @@ class DefaultTaskRepository @Inject constructor(
         val id = taskDao.insertTask(task.toEntity())
         if (id == -1L) {
             val seriesId = task.seriesId ?: return task
-            return taskDao.getOccurrence(seriesId, task.date)?.toDomain() ?: task
+            val date = task.date ?: return task
+            return taskDao.getOccurrence(seriesId, date)?.toDomain() ?: task
         }
         return task.copy(id = id)
     }
@@ -69,22 +83,51 @@ class DefaultTaskRepository @Inject constructor(
         return task
     }
 
+    override suspend fun restoreFromTrash(taskId: Long): Task? {
+        val existing = taskDao.getTaskById(taskId) ?: return null
+        if (existing.deletedAt == null) return existing.toDomain()
+        taskDao.updateDeletedAt(taskId, null)
+        return taskDao.getTaskById(taskId)?.toDomain()
+    }
+
     override suspend fun updateTask(task: Task) =
         taskDao.updateTask(task.toEntity())
 
-    override suspend fun deleteTask(task: Task) =
-        taskDao.deleteTask(task.toEntity())
+    override suspend fun deleteTask(task: Task) {
+        val deletedAt = System.currentTimeMillis()
+        taskDao.updateDeletedAt(task.id, deletedAt)
+    }
 
     override suspend fun deleteTaskCompletely(task: Task): List<Long> {
         val seriesId = task.seriesId ?: task.id
         val ids = taskDao.getTaskIdsBySeriesId(seriesId)
+        val deletedAt = System.currentTimeMillis()
         if (ids.isEmpty()) {
-            taskDao.deleteTask(task.toEntity())
+            taskDao.updateDeletedAt(task.id, deletedAt)
             return listOf(task.id)
         }
-        taskDao.deleteBySeriesId(seriesId)
+        taskDao.updateDeletedAtBySeriesId(seriesId, deletedAt)
         return ids
     }
+
+    override suspend fun purgeTask(task: Task): List<Long> {
+        val seriesId = task.seriesId
+        if (seriesId != null) {
+            val members = taskDao.getTasksBySeriesId(seriesId)
+            val trashedIds = members.filter { it.deletedAt != null }.map { it.id }
+            if (trashedIds.isEmpty()) {
+                taskDao.deleteTask(task.toEntity())
+                return listOf(task.id)
+            }
+            members.filter { it.deletedAt != null }.forEach { taskDao.deleteTask(it) }
+            return trashedIds
+        }
+        taskDao.deleteTask(task.toEntity())
+        return listOf(task.id)
+    }
+
+    override suspend fun purgeExpiredTrash(nowEpochMillis: Long): Int =
+        taskDao.purgeExpiredTrash(TrashRules.expireBeforeEpochMillis(nowEpochMillis))
 
     override suspend fun updateTaskCompletion(id: Long, isCompleted: Boolean) =
         taskDao.updateTaskCompletion(id, isCompleted)
@@ -98,8 +141,12 @@ class DefaultTaskRepository @Inject constructor(
         }
     }
 
-    override suspend fun nextManualOrder(date: LocalDate): Int =
-        taskDao.getMaxManualOrder(date) + 1
+    override suspend fun nextManualOrder(date: LocalDate?): Int =
+        if (date == null) {
+            taskDao.getMaxManualOrderUndated() + 1
+        } else {
+            taskDao.getMaxManualOrder(date) + 1
+        }
 
     override suspend fun replaceAllTasks(tasks: List<Task>) {
         taskDao.deleteAllTasks()

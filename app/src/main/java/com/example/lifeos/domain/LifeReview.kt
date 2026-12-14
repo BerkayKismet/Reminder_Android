@@ -42,7 +42,7 @@ object LifeReviewComposer {
             val blocker = tasksById[blockerId] ?: return@filter false
             !blocker.isCompleted && !blocker.isArchived
         }
-        val overdue = open.filter { it.date.isBefore(today) }
+        val overdue = open.filter { date -> date.date?.isBefore(today) == true }
         val activeProjects = projects.filter { !it.isArchived && it.status == ProjectStatus.ACTIVE }
         val stalled = activeProjects.filter { project ->
             val linked = open.any { it.projectId == project.id }
@@ -56,7 +56,7 @@ object LifeReviewComposer {
             activeProjectCount = activeProjects.size,
             stalledProjects = stalled.take(5),
             blockedOpenTasks = blockedOpen.take(8),
-            overdueTasks = overdue.sortedBy { it.date }.take(8),
+            overdueTasks = overdue.sortedBy { it.date ?: LocalDate.MAX }.take(8),
         )
     }
 }

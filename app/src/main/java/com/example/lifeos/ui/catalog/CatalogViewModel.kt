@@ -7,6 +7,7 @@ import com.example.lifeos.domain.model.Person
 import com.example.lifeos.domain.model.Project
 import com.example.lifeos.domain.model.SharedList
 import com.example.lifeos.domain.repository.AssetRepository
+import com.example.lifeos.domain.repository.AttachmentRepository
 import com.example.lifeos.domain.repository.CategoryRepository
 import com.example.lifeos.domain.repository.GoalRepository
 import com.example.lifeos.domain.repository.HabitRepository
@@ -44,6 +45,7 @@ class CatalogViewModel @Inject constructor(
     habitRepository: HabitRepository,
     placeRepository: PlaceRepository,
     taskRepository: TaskRepository,
+    attachmentRepository: AttachmentRepository,
     private val ensureLifeAreasUseCase: EnsureLifeAreasUseCase,
     private val ensurePlacesUseCase: EnsurePlacesUseCase,
     private val getFamilyBoardUseCase: GetFamilyBoardUseCase,
@@ -85,13 +87,19 @@ class CatalogViewModel @Inject constructor(
     ) { _, _ -> }
         .mapLatest { getFamilyBoardUseCase() }
 
+    private val habitAndAttachments = combine(
+        habitRepository.observeAllCompletions(),
+        attachmentRepository.observeAllAttachments(),
+    ) { habitCompletions, attachments -> habitCompletions to attachments }
+
     private val catalogBase = combine(
         categoryRepository.getAllCategories(),
         directory,
         placeRepository.observeActivePlaces(),
         goalRepository.observeActiveGoals(),
-        habitRepository.observeAllCompletions(),
-    ) { categories, (people, assets, sharedLists, projects), places, goals, habitCompletions ->
+        habitAndAttachments,
+    ) { categories, (people, assets, sharedLists, projects), places, goals, habitAndAttachmentsPair ->
+        val [habitCompletions, attachments] = habitAndAttachmentsPair
         CatalogUiState(
             categories = categories,
             people = people,
@@ -101,6 +109,7 @@ class CatalogViewModel @Inject constructor(
             places = places,
             goals = goals,
             habitCompletions = habitCompletions,
+            attachments = attachments,
         )
     }
 

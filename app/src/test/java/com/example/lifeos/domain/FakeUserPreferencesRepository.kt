@@ -35,9 +35,11 @@ internal class FakeUserPreferencesRepository(
     override suspend fun setSyncOptInEnabled(enabled: Boolean) = Unit
     override suspend fun setSyncCarrier(carrier: SyncCarrier) = Unit
     override suspend fun setSyncFolderUri(uri: String?) = Unit
+    override suspend fun setVersionedBackupFolderUri(uri: String?) = Unit
     override suspend fun setWebDavUrl(url: String?) = Unit
     override suspend fun setWebDavUsername(username: String?) = Unit
     override suspend fun setLastG1SyncAtEpochMillis(epochMillis: Long?) = Unit
+    override suspend fun setLastSyncErrorAtEpochMillis(epochMillis: Long?) = Unit
     override suspend fun setAutoSyncInterval(interval: AutoSyncInterval) = Unit
     override suspend fun setHomeLocation(latitude: Double, longitude: Double) {
         state.value = state.value.copy(homeLatitude = latitude, homeLongitude = longitude)

@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -51,6 +52,32 @@ class AddTaskUseCaseTest {
         assertEquals(0, result.primary.manualOrder)
         assertTrue(result.occurrences.isEmpty())
         assertEquals(1, result.tasksToSchedule.size)
+    }
+
+    @Test
+    fun undatedTitleOnly_skipsNotificationAndKeepsNullDate() = runBlocking {
+        val repository = FakeTaskRepository()
+        val useCase = AddTaskUseCase(repository, EnsureRepeatingTasksUseCase(repository))
+
+        val result = useCase(
+            AddTaskParams(
+                title = "Fikir",
+                description = "",
+                date = null,
+                isRepeating = true,
+                repeatInterval = 1,
+                repeatType = RepeatType.DAILY,
+                notificationTime = LocalTime.of(9, 0),
+                hasNotification = true,
+                remindBeforeOffsets = listOf(0),
+                categoryId = 1L,
+            ),
+        )
+
+        assertNull(result.primary.date)
+        assertFalse(result.primary.hasNotification)
+        assertFalse(result.primary.isRepeating)
+        assertTrue(result.tasksToSchedule.isEmpty())
     }
 
     @Test
@@ -119,7 +146,43 @@ class AddTaskUseCaseTest {
         assertTrue(result.tasksToSchedule.size > 1)
     }
 
-    private class FakeTaskRepository : TaskRepository {
+    @Test
+    fun repeating_materializeFailureStillReturnsPrimary() = runBlocking {
+        val repository = object : FakeTaskRepository() {
+            override suspend fun insertTask(task: Task): Task {
+                if (inserted.isNotEmpty() && task.id == 0L) {
+                    error("materialize failed")
+                }
+                return super.insertTask(task)
+            }
+        }
+        val useCase = AddTaskUseCase(
+            taskRepository = repository,
+            ensureRepeatingTasks = EnsureRepeatingTasksUseCase(repository),
+        )
+
+        val result = useCase(
+            AddTaskParams(
+                title = "Haftalık",
+                description = "",
+                date = LocalDate.of(2026, 1, 1),
+                isRepeating = true,
+                repeatInterval = 1,
+                repeatType = RepeatType.WEEKLY,
+                notificationTime = LocalTime.of(10, 0),
+                hasNotification = true,
+                remindBeforeOffsets = listOf(0),
+                categoryId = 1L,
+            ),
+        )
+
+        assertEquals("Haftalık", result.primary.title)
+        assertEquals(result.primary.id, result.primary.seriesId)
+        assertTrue(result.occurrences.isEmpty())
+        assertEquals(1, repository.inserted.size)
+    }
+
+    private open class FakeTaskRepository : TaskRepository {
         val inserted = mutableListOf<Task>()
         private var nextId = 1L
 
@@ -133,7 +196,11 @@ class AddTaskUseCaseTest {
         override suspend fun getSchedulableTasks(from: LocalDate): List<Task> = emptyList()
         override suspend fun getAllTasks(): List<Task> = inserted.toList()
         override fun observeActiveTasks(): Flow<List<Task>> = emptyFlow()
+        override fun observeTrashedTasks(): Flow<List<Task>> = emptyFlow()
+        override suspend fun getTrashedTasks(): List<Task> = emptyList()
         override fun observeInboxNotes(): Flow<List<Task>> = emptyFlow()
+        override fun observeUndatedInbox(): Flow<List<Task>> = emptyFlow()
+        override suspend fun getUndatedInbox(): List<Task> = emptyList()
         override fun observeContextReminders(): Flow<List<Task>> = emptyFlow()
         override suspend fun getSchedulableContextReminders(): List<Task> = emptyList()
         override suspend fun getInboxNotes(): List<Task> = emptyList()
@@ -146,6 +213,7 @@ class AddTaskUseCaseTest {
         }
 
         override suspend fun restoreTask(task: Task): Task = insertTask(task)
+        override suspend fun restoreFromTrash(taskId: Long): Task? = null
 
         override suspend fun updateTask(task: Task) {
             inserted.removeAll { it.id == task.id }
@@ -163,10 +231,13 @@ class AddTaskUseCaseTest {
             return ids
         }
 
+        override suspend fun purgeTask(task: Task): List<Long> = deleteTaskCompletely(task)
+        override suspend fun purgeExpiredTrash(nowEpochMillis: Long): Int = 0
+
         override suspend fun updateTaskCompletion(id: Long, isCompleted: Boolean) = Unit
         override suspend fun updateTaskArchived(id: Long, isArchived: Boolean) = Unit
         override suspend fun reorderTasks(orderedIds: List<Long>) = Unit
-        override suspend fun nextManualOrder(date: LocalDate): Int =
+        override suspend fun nextManualOrder(date: LocalDate?): Int =
             (inserted.filter { it.date == date }.maxOfOrNull { it.manualOrder } ?: -1) + 1
         override suspend fun replaceAllTasks(tasks: List<Task>) {
             inserted.clear()

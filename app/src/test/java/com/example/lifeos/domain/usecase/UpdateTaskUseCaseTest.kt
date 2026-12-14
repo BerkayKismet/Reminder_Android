@@ -105,7 +105,13 @@ class UpdateTaskUseCaseTest {
         override suspend fun getSchedulableTasks(from: LocalDate): List<Task> = emptyList()
         override suspend fun getAllTasks(): List<Task> = inserted.toList()
         override fun observeActiveTasks(): Flow<List<Task>> = emptyFlow()
+        override fun observeTrashedTasks(): Flow<List<Task>> = emptyFlow()
+        override suspend fun getTrashedTasks(): List<Task> = emptyList()
         override fun observeInboxNotes(): Flow<List<Task>> = emptyFlow()
+
+    override fun observeUndatedInbox(): Flow<List<Task>> = emptyFlow()
+
+    override suspend fun getUndatedInbox(): List<Task> = emptyList()
         override fun observeContextReminders(): Flow<List<Task>> = emptyFlow()
         override suspend fun getSchedulableContextReminders(): List<Task> = emptyList()
         override suspend fun getInboxNotes(): List<Task> = emptyList()
@@ -118,6 +124,7 @@ class UpdateTaskUseCaseTest {
         }
 
         override suspend fun restoreTask(task: Task): Task = insertTask(task)
+        override suspend fun restoreFromTrash(taskId: Long): Task? = null
 
         override suspend fun updateTask(task: Task) {
             inserted.removeAll { it.id == task.id }
@@ -135,10 +142,13 @@ class UpdateTaskUseCaseTest {
             return ids
         }
 
+        override suspend fun purgeTask(task: Task): List<Long> = deleteTaskCompletely(task)
+        override suspend fun purgeExpiredTrash(nowEpochMillis: Long): Int = 0
+
         override suspend fun updateTaskCompletion(id: Long, isCompleted: Boolean) = Unit
         override suspend fun updateTaskArchived(id: Long, isArchived: Boolean) = Unit
         override suspend fun reorderTasks(orderedIds: List<Long>) = Unit
-        override suspend fun nextManualOrder(date: LocalDate): Int = 0
+        override suspend fun nextManualOrder(date: LocalDate?): Int = 0
         override suspend fun replaceAllTasks(tasks: List<Task>) {
             inserted.clear()
             inserted += tasks

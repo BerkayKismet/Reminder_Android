@@ -1,6 +1,7 @@
 package com.example.lifeos.domain.repository
 
 import com.example.lifeos.domain.backup.PreparedBackup
+import com.example.lifeos.domain.backup.VersionedBackupCopy
 
 /**
  * SAF [android.net.Uri] string olarak taşınır; domain Android API’ye bağlanmaz.
@@ -22,4 +23,19 @@ interface BackupRepository {
 
     /** Anlık görüntü gövdesini geri yükler (şifre çözülmüş düz JSON). */
     suspend fun restoreSnapshotJson(json: String): Int
+
+    /** S6: seçili klasördeki tarihli şifreli kopyalar (yeniden eskiye). */
+    suspend fun listVersionedBackups(folderUriString: String): List<VersionedBackupCopy>
+
+    /**
+     * S6: klasöre yeni tarihli şifreli kopya yazar, okuyup doğrular.
+     * Doğrulama başarısızsa yalnızca yeni dosya silinir; önceki kopyalar korunur.
+     */
+    suspend fun exportVerifiedVersionedEncrypted(
+        folderUriString: String,
+        passphrase: CharArray,
+        nowEpochMillis: Long = System.currentTimeMillis(),
+    ): VersionedBackupCopy
+
+    fun takeVersionedBackupFolderPermission(folderUriString: String)
 }

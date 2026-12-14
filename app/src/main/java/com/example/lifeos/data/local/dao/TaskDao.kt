@@ -16,6 +16,7 @@ interface TaskDao {
         """
         SELECT * FROM tasks
         WHERE date = :date
+          AND deletedAt IS NULL
           AND isSkipped = 0
           AND kind != 'NOTE'
           AND kind != 'REMINDER'
@@ -29,6 +30,7 @@ interface TaskDao {
         """
         SELECT * FROM tasks
         WHERE date = :date
+          AND deletedAt IS NULL
           AND isSkipped = 0
           AND kind != 'NOTE'
           AND kind != 'REMINDER'
@@ -41,8 +43,32 @@ interface TaskDao {
     @Query("SELECT * FROM tasks ORDER BY date ASC, createdAt ASC")
     suspend fun getAllTasks(): List<TaskEntity>
 
-    @Query("SELECT * FROM tasks WHERE isArchived = 0 AND isSkipped = 0 ORDER BY date ASC, createdAt ASC")
+    @Query(
+        """
+        SELECT * FROM tasks
+        WHERE isArchived = 0 AND isSkipped = 0 AND deletedAt IS NULL
+        ORDER BY date ASC, createdAt ASC
+        """,
+    )
     fun observeActiveTasks(): Flow<List<TaskEntity>>
+
+    @Query(
+        """
+        SELECT * FROM tasks
+        WHERE deletedAt IS NOT NULL
+        ORDER BY deletedAt DESC
+        """,
+    )
+    fun observeTrashedTasks(): Flow<List<TaskEntity>>
+
+    @Query(
+        """
+        SELECT * FROM tasks
+        WHERE deletedAt IS NOT NULL
+        ORDER BY deletedAt DESC
+        """,
+    )
+    suspend fun getTrashedTasks(): List<TaskEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTasks(tasks: List<TaskEntity>)
@@ -54,6 +80,7 @@ interface TaskDao {
         """
         SELECT * FROM tasks
         WHERE date BETWEEN :from AND :to
+          AND deletedAt IS NULL
           AND isCompleted = 0
           AND isArchived = 0
           AND isSkipped = 0
@@ -68,7 +95,9 @@ interface TaskDao {
     @Query(
         """
         SELECT * FROM tasks
-        WHERE date < :before
+        WHERE date IS NOT NULL
+          AND date < :before
+          AND deletedAt IS NULL
           AND isCompleted = 0
           AND isArchived = 0
           AND isSkipped = 0
@@ -90,9 +119,11 @@ interface TaskDao {
         """
         SELECT * FROM tasks
         WHERE hasNotification = 1
+          AND deletedAt IS NULL
           AND isCompleted = 0
           AND isArchived = 0
           AND isSkipped = 0
+          AND date IS NOT NULL
           AND date >= :from
           AND kind != 'NOTE'
         """,
@@ -117,6 +148,15 @@ interface TaskDao {
     @Query("SELECT id FROM tasks WHERE seriesId = :seriesId")
     suspend fun getTaskIdsBySeriesId(seriesId: Long): List<Long>
 
+    @Query("UPDATE tasks SET deletedAt = :deletedAt WHERE id = :id")
+    suspend fun updateDeletedAt(id: Long, deletedAt: Long?)
+
+    @Query("UPDATE tasks SET deletedAt = :deletedAt WHERE seriesId = :seriesId")
+    suspend fun updateDeletedAtBySeriesId(seriesId: Long, deletedAt: Long?)
+
+    @Query("DELETE FROM tasks WHERE deletedAt IS NOT NULL AND deletedAt <= :expireBefore")
+    suspend fun purgeExpiredTrash(expireBefore: Long): Int
+
     @Query("UPDATE tasks SET isCompleted = :isCompleted WHERE id = :id")
     suspend fun updateTaskCompletion(id: Long, isCompleted: Boolean)
 
@@ -126,10 +166,28 @@ interface TaskDao {
     @Query("UPDATE tasks SET manualOrder = :manualOrder WHERE id = :id")
     suspend fun updateManualOrder(id: Long, manualOrder: Int)
 
-    @Query("SELECT COALESCE(MAX(manualOrder), -1) FROM tasks WHERE date = :date")
+    @Query(
+        """
+        SELECT COALESCE(MAX(manualOrder), -1) FROM tasks
+        WHERE date = :date AND deletedAt IS NULL
+        """,
+    )
     suspend fun getMaxManualOrder(date: LocalDate): Int
 
-    @Query("SELECT * FROM tasks WHERE isRepeating = 1 AND id = seriesId AND isArchived = 0")
+    @Query(
+        """
+        SELECT COALESCE(MAX(manualOrder), -1) FROM tasks
+        WHERE date IS NULL AND deletedAt IS NULL
+        """,
+    )
+    suspend fun getMaxManualOrderUndated(): Int
+
+    @Query(
+        """
+        SELECT * FROM tasks
+        WHERE isRepeating = 1 AND id = seriesId AND isArchived = 0 AND deletedAt IS NULL
+        """,
+    )
     suspend fun getRepeatingSeriesAnchors(): List<TaskEntity>
 
     @Query("SELECT EXISTS(SELECT 1 FROM tasks WHERE seriesId = :seriesId AND date = :date)")
@@ -142,6 +200,7 @@ interface TaskDao {
         """
         SELECT DISTINCT date FROM tasks
         WHERE date BETWEEN :startDate AND :endDate
+          AND deletedAt IS NULL
           AND isArchived = 0
           AND isSkipped = 0
           AND kind = 'TASK'
@@ -153,6 +212,7 @@ interface TaskDao {
         """
         SELECT DISTINCT date FROM tasks
         WHERE date BETWEEN :startDate AND :endDate
+          AND deletedAt IS NULL
           AND isArchived = 0
           AND isSkipped = 0
           AND kind = 'EVENT'
@@ -166,7 +226,12 @@ interface TaskDao {
     @Query(
         """
         SELECT COUNT(*) FROM tasks
-        WHERE date = :date AND isArchived = 0 AND isSkipped = 0 AND kind != 'NOTE' AND kind != 'HABIT'
+        WHERE date = :date
+          AND deletedAt IS NULL
+          AND isArchived = 0
+          AND isSkipped = 0
+          AND kind != 'NOTE'
+          AND kind != 'HABIT'
         """,
     )
     suspend fun countTasksOn(date: LocalDate): Int
@@ -175,6 +240,7 @@ interface TaskDao {
         """
         SELECT COUNT(*) FROM tasks
         WHERE date = :date
+          AND deletedAt IS NULL
           AND isCompleted = 1
           AND isArchived = 0
           AND isSkipped = 0
@@ -188,6 +254,7 @@ interface TaskDao {
         """
         SELECT COUNT(*) FROM tasks
         WHERE date BETWEEN :from AND :to
+          AND deletedAt IS NULL
           AND isArchived = 0
           AND isSkipped = 0
           AND kind != 'NOTE'
@@ -200,6 +267,7 @@ interface TaskDao {
         """
         SELECT COUNT(*) FROM tasks
         WHERE date BETWEEN :from AND :to
+          AND deletedAt IS NULL
           AND isCompleted = 1
           AND isArchived = 0
           AND isSkipped = 0
@@ -212,7 +280,10 @@ interface TaskDao {
     @Query(
         """
         SELECT DISTINCT date FROM tasks
-        WHERE isCompleted = 1 AND isArchived = 0 AND date <= :until
+        WHERE isCompleted = 1
+          AND deletedAt IS NULL
+          AND isArchived = 0
+          AND date <= :until
         ORDER BY date DESC
         """,
     )
@@ -221,7 +292,7 @@ interface TaskDao {
     @Query(
         """
         SELECT * FROM tasks
-        WHERE kind = 'HABIT' AND isArchived = 0
+        WHERE kind = 'HABIT' AND isArchived = 0 AND deletedAt IS NULL
         ORDER BY manualOrder ASC, createdAt ASC
         """,
     )
@@ -230,7 +301,7 @@ interface TaskDao {
     @Query(
         """
         SELECT * FROM tasks
-        WHERE kind = 'HABIT' AND isArchived = 0
+        WHERE kind = 'HABIT' AND isArchived = 0 AND deletedAt IS NULL
         ORDER BY manualOrder ASC, createdAt ASC
         """,
     )
@@ -240,6 +311,7 @@ interface TaskDao {
         """
         SELECT * FROM tasks
         WHERE date = :date
+          AND deletedAt IS NULL
           AND isArchived = 0
           AND isSkipped = 0
           AND kind != 'HABIT'
@@ -252,7 +324,7 @@ interface TaskDao {
     @Query(
         """
         SELECT * FROM tasks
-        WHERE kind = 'NOTE' AND isArchived = 0
+        WHERE kind = 'NOTE' AND isArchived = 0 AND deletedAt IS NULL
         ORDER BY createdAt DESC
         """,
     )
@@ -261,7 +333,7 @@ interface TaskDao {
     @Query(
         """
         SELECT * FROM tasks
-        WHERE kind = 'NOTE' AND isArchived = 0
+        WHERE kind = 'NOTE' AND isArchived = 0 AND deletedAt IS NULL
         ORDER BY createdAt DESC
         """,
     )
@@ -270,7 +342,36 @@ interface TaskDao {
     @Query(
         """
         SELECT * FROM tasks
+        WHERE date IS NULL
+          AND kind = 'TASK'
+          AND deletedAt IS NULL
+          AND isCompleted = 0
+          AND isArchived = 0
+          AND isSkipped = 0
+        ORDER BY createdAt DESC
+        """,
+    )
+    fun observeUndatedInbox(): Flow<List<TaskEntity>>
+
+    @Query(
+        """
+        SELECT * FROM tasks
+        WHERE date IS NULL
+          AND kind = 'TASK'
+          AND deletedAt IS NULL
+          AND isCompleted = 0
+          AND isArchived = 0
+          AND isSkipped = 0
+        ORDER BY createdAt DESC
+        """,
+    )
+    suspend fun getUndatedInbox(): List<TaskEntity>
+
+    @Query(
+        """
+        SELECT * FROM tasks
         WHERE kind = 'REMINDER'
+          AND deletedAt IS NULL
           AND isArchived = 0
           AND isSkipped = 0
           AND isCompleted = 0
@@ -284,6 +385,7 @@ interface TaskDao {
         """
         SELECT * FROM tasks
         WHERE kind = 'REMINDER'
+          AND deletedAt IS NULL
           AND isArchived = 0
           AND isSkipped = 0
           AND isCompleted = 0
@@ -307,10 +409,10 @@ interface TaskDao {
     )
     suspend fun getSchedulableContextReminders(): List<TaskEntity>
 
-    @Query("SELECT * FROM tasks WHERE personId = :personId")
+    @Query("SELECT * FROM tasks WHERE personId = :personId AND deletedAt IS NULL")
     suspend fun getTasksByPersonId(personId: Long): List<TaskEntity>
 
-    @Query("SELECT * FROM tasks WHERE assetId = :assetId")
+    @Query("SELECT * FROM tasks WHERE assetId = :assetId AND deletedAt IS NULL")
     suspend fun getTasksByAssetId(assetId: Long): List<TaskEntity>
 
     @Query("UPDATE tasks SET personId = NULL WHERE personId = :personId")
@@ -322,10 +424,10 @@ interface TaskDao {
     @Query("UPDATE tasks SET assetId = NULL WHERE assetId = :assetId")
     suspend fun clearAssetLinks(assetId: Long)
 
-    @Query("SELECT * FROM tasks WHERE sharedListId = :sharedListId")
+    @Query("SELECT * FROM tasks WHERE sharedListId = :sharedListId AND deletedAt IS NULL")
     suspend fun getTasksBySharedListId(sharedListId: Long): List<TaskEntity>
 
-    @Query("SELECT * FROM tasks WHERE projectId = :projectId")
+    @Query("SELECT * FROM tasks WHERE projectId = :projectId AND deletedAt IS NULL")
     suspend fun getTasksByProjectId(projectId: Long): List<TaskEntity>
 
     @Query("UPDATE tasks SET sharedListId = NULL WHERE sharedListId = :sharedListId")

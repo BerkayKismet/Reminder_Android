@@ -1,6 +1,7 @@
 package com.example.lifeos.domain.repository
 
 import com.example.lifeos.domain.model.Attachment
+import com.example.lifeos.domain.storage.DiskFileRef
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -11,6 +12,7 @@ interface AttachmentRepository {
     fun observeForPerson(personId: Long): Flow<List<Attachment>>
     fun observeForAsset(assetId: Long): Flow<List<Attachment>>
     fun observeForProject(projectId: Long): Flow<List<Attachment>>
+    fun observeAllAttachments(): Flow<List<Attachment>>
     suspend fun getAllAttachments(): List<Attachment>
     suspend fun getAttachmentById(id: Long): Attachment?
     suspend fun insertAttachment(attachment: Attachment): Long
@@ -40,4 +42,7 @@ interface AttachmentRepository {
     suspend fun writeBytesAtRelativePath(relativePath: String, bytes: ByteArray)
 
     suspend fun deleteFile(relativePath: String)
+
+    /** `attachments/` altındaki dosyalar (DB satırı olsun olmasın). */
+    suspend fun listDiskFiles(): List<DiskFileRef>
 }

@@ -7,9 +7,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -37,13 +40,21 @@ import com.example.lifeos.domain.model.AutoSyncInterval
 import com.example.lifeos.domain.model.SyncCarrier
 import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.domain.sync.SyncConflictPreview
+import com.example.lifeos.domain.sync.SyncConnectionIssue
+import com.example.lifeos.domain.sync.SyncConnectionView
+import com.example.lifeos.domain.sync.SyncDiffEntry
+import com.example.lifeos.domain.sync.SyncDiffKind
 import com.example.lifeos.ui.settings.SettingsUserAction
+import java.text.DateFormat
+import java.util.Date
 
 @Composable
 internal fun DataSyncSection(
     preferences: UserPreferences,
     hasWebDavPassword: Boolean,
     syncConflictPreview: SyncConflictPreview?,
+    syncConnection: SyncConnectionView? = null,
+    syncConnectionChecking: Boolean = false,
     onAction: (SettingsUserAction) -> Unit,
 ) {
     var syncPassphraseDialog by remember { mutableStateOf<SyncPassphraseMode?>(null) }
@@ -61,12 +72,48 @@ internal fun DataSyncSection(
             onDismissRequest = { onAction(SettingsUserAction.CancelSyncPullPreview) },
             title = { Text(stringResource(R.string.settings_sync_conflict_preview_title)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val scroll = rememberScrollState()
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(scroll),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     preview.summaryLines.forEach { line ->
                         Text(
                             text = line,
                             style = MaterialTheme.typography.bodyMedium,
                         )
+                    }
+                    Text(
+                        text = stringResource(R.string.settings_sync_diff_preserve_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (preview.hasRecordDiffs) {
+                        Text(
+                            text = stringResource(R.string.settings_sync_diff_section),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        val visibleDiffs = preview.recordDiffs.take(MAX_VISIBLE_SYNC_DIFFS)
+                        visibleDiffs.forEach { entry ->
+                            Text(
+                                text = syncDiffLabel(entry),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                        val remaining = preview.recordDiffs.size - visibleDiffs.size
+                        if (remaining > 0) {
+                            Text(
+                                text = stringResource(
+                                    R.string.settings_sync_diff_more,
+                                    remaining,
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             },
@@ -221,6 +268,13 @@ internal fun DataSyncSection(
                 label = { Text(stringResource(R.string.settings_sync_carrier_webdav)) },
             )
         }
+        SyncConnectionStatusSection(
+            preferences = preferences,
+            connection = syncConnection,
+            checking = syncConnectionChecking,
+            onAction = onAction,
+            onRepairSaf = { syncFolderLauncher.launch(null) },
+        )
         when (preferences.syncCarrier) {
             SyncCarrier.SAF -> SafSyncSection(
                 preferences = preferences,
@@ -238,6 +292,107 @@ internal fun DataSyncSection(
     }
 
 }
+
+@Composable
+private fun SyncConnectionStatusSection(
+    preferences: UserPreferences,
+    connection: SyncConnectionView?,
+    checking: Boolean,
+    onAction: (SettingsUserAction) -> Unit,
+    onRepairSaf: () -> Unit,
+) {
+    Text(
+        text = stringResource(R.string.settings_sync_connection_title),
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+    )
+    if (checking) {
+        Text(
+            text = stringResource(R.string.settings_sync_connection_checking),
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        return
+    }
+    val issue = connection?.issue ?: SyncConnectionIssue.NOT_CONFIGURED
+    val statusText = when (issue) {
+        SyncConnectionIssue.NONE -> stringResource(R.string.settings_sync_connection_ok)
+        SyncConnectionIssue.NOT_CONFIGURED ->
+            stringResource(R.string.settings_sync_connection_not_configured)
+        SyncConnectionIssue.SAF_PERMISSION_LOST ->
+            stringResource(R.string.settings_sync_connection_saf_lost)
+        SyncConnectionIssue.WEBDAV_UNREACHABLE ->
+            stringResource(R.string.settings_sync_connection_webdav_lost)
+    }
+    Text(
+        text = statusText,
+        fontSize = 12.sp,
+        color = if (connection?.isBroken == true) {
+            MaterialTheme.colorScheme.error
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+    )
+    val showTimestamps = connection?.showSeparateTimestamps == true ||
+        preferences.lastSyncErrorAtEpochMillis != null
+    if (showTimestamps || preferences.lastG1SyncAtEpochMillis != null) {
+        Text(
+            text = stringResource(
+                R.string.settings_sync_last_success,
+                formatSyncTimestamp(preferences.lastG1SyncAtEpochMillis)
+                    ?: stringResource(R.string.settings_sync_last_missing),
+            ),
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (connection?.showSeparateTimestamps == true ||
+        preferences.lastSyncErrorAtEpochMillis != null
+    ) {
+        Text(
+            text = stringResource(
+                R.string.settings_sync_last_error,
+                formatSyncTimestamp(preferences.lastSyncErrorAtEpochMillis)
+                    ?: stringResource(R.string.settings_sync_last_missing),
+            ),
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
+    when {
+        connection?.issue == SyncConnectionIssue.SAF_PERMISSION_LOST -> {
+            OutlinedButton(
+                onClick = onRepairSaf,
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+            ) {
+                Text(stringResource(R.string.settings_sync_repair))
+            }
+        }
+        connection?.issue == SyncConnectionIssue.WEBDAV_UNREACHABLE -> {
+            OutlinedButton(
+                onClick = { onAction(SettingsUserAction.CheckSyncConnection) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+            ) {
+                Text(stringResource(R.string.settings_sync_repair))
+            }
+        }
+        preferences.syncOptInEnabled -> {
+            TextButton(
+                onClick = { onAction(SettingsUserAction.CheckSyncConnection) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.settings_sync_recheck))
+            }
+        }
+    }
+}
+
+private fun formatSyncTimestamp(epochMillis: Long?): String? =
+    epochMillis?.takeIf { it > 0L }?.let {
+        DateFormat.getDateTimeInstance().format(Date(it))
+    }
 
 @Composable
 private fun SafSyncSection(
@@ -451,6 +606,38 @@ private fun AutoSyncIntervalSection(
         ) {
             Text(stringResource(R.string.settings_auto_sync_passphrase_cleared))
         }
+    }
+}
+
+private const val MAX_VISIBLE_SYNC_DIFFS = 24
+
+@Composable
+private fun syncDiffLabel(entry: SyncDiffEntry): String {
+    val kindLabel = stringResource(
+        when (entry.kind) {
+            SyncDiffKind.TASK -> R.string.settings_sync_diff_kind_task
+            SyncDiffKind.PERSON -> R.string.settings_sync_diff_kind_person
+            SyncDiffKind.CATEGORY -> R.string.settings_sync_diff_kind_category
+            SyncDiffKind.SHARED_LIST -> R.string.settings_sync_diff_kind_shared_list
+        },
+    )
+    return when (entry) {
+        is SyncDiffEntry.ChangedTitle -> stringResource(
+            R.string.settings_sync_diff_changed,
+            kindLabel,
+            entry.localTitle,
+            entry.remoteTitle,
+        )
+        is SyncDiffEntry.LocalOnly -> stringResource(
+            R.string.settings_sync_diff_local_only,
+            kindLabel,
+            entry.title,
+        )
+        is SyncDiffEntry.RemoteOnly -> stringResource(
+            R.string.settings_sync_diff_remote_only,
+            kindLabel,
+            entry.title,
+        )
     }
 }
 

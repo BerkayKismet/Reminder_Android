@@ -1,5 +1,6 @@
 package com.example.lifeos.domain.usecase
 
+import com.example.lifeos.domain.UndatedInboxRules
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.repository.TaskRepository
@@ -21,10 +22,7 @@ class RescheduleTaskDateUseCase @Inject constructor(
         val task = taskRepository.getTaskById(taskId) ?: return null
         if (!canReschedule(task)) return null
         if (task.date == targetDate) return task
-        val updated = task.copy(
-            date = targetDate,
-            rescheduleCount = task.rescheduleCount + 1,
-        )
+        val updated = UndatedInboxRules.planOntoDate(task, targetDate)
         taskRepository.updateTask(updated)
         return updated
     }
@@ -64,7 +62,8 @@ class RescheduleTaskDateUseCase @Inject constructor(
     suspend fun shiftByDays(taskId: Long, days: Long): Task? {
         val task = taskRepository.getTaskById(taskId) ?: return null
         if (!canReschedule(task)) return null
-        return invoke(taskId, task.date.plusDays(days))
+        val date = task.date ?: return null
+        return invoke(taskId, date.plusDays(days))
     }
 
     suspend fun rescheduleMany(

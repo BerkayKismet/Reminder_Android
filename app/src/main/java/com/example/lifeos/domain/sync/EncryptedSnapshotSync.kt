@@ -55,8 +55,11 @@ class EncryptedSnapshotSync @Inject constructor(
                 if (destinationFingerprint() != destination) return@withLock SyncResult.Skipped
                 val now = System.currentTimeMillis()
                 val result = transport.push(SyncSnapshot(payload, BackupFormats.VERSION, now))
-                if (result == SyncResult.Success) {
-                    checkpoints.recordSyncCheckpoint(fingerprint(destination, payload), now)
+                when (result) {
+                    SyncResult.Success ->
+                        checkpoints.recordSyncCheckpoint(fingerprint(destination, payload), now)
+                    is SyncResult.Failed -> recordAccessFailure(now)
+                    SyncResult.Skipped -> Unit
                 }
                 result
             }
@@ -70,7 +73,10 @@ class EncryptedSnapshotSync @Inject constructor(
                 when (val result = transport.pull()) {
                     SyncPullResult.Empty -> PreparedSyncPull.Empty
                     SyncPullResult.Skipped -> PreparedSyncPull.Skipped
-                    is SyncPullResult.Failed -> PreparedSyncPull.Failed
+                    is SyncPullResult.Failed -> {
+                        recordAccessFailure(System.currentTimeMillis())
+                        PreparedSyncPull.Failed
+                    }
                     is SyncPullResult.Available -> {
                         if (destinationFingerprint() != destination) {
                             return@withLock PreparedSyncPull.Skipped
@@ -102,6 +108,15 @@ class EncryptedSnapshotSync @Inject constructor(
                 count
             }
         }
+
+    private suspend fun recordAccessFailure(nowEpochMillis: Long) {
+        val prefs = preferences.preferencesFlow.first()
+        val stamps = SyncConnectionRules.timestampsAfterSyncFailure(
+            lastSuccessAtEpochMillis = prefs.lastG1SyncAtEpochMillis,
+            nowEpochMillis = nowEpochMillis,
+        )
+        preferences.setLastSyncErrorAtEpochMillis(stamps.lastErrorAtEpochMillis)
+    }
 
     private suspend fun destinationFingerprint(): String? {
         val prefs = preferences.preferencesFlow.first()

@@ -83,7 +83,7 @@ abstract class BaseLifeOsAppFunctionService : AppFunctionService() {
         CreateTaskResult(
             taskId = result.primary.id,
             title = result.primary.title,
-            date = result.primary.date.toString(),
+            date = result.primary.date?.toString().orEmpty(),
         )
     }
 

@@ -62,6 +62,7 @@ import java.time.LocalTime
         Index(value = ["projectId"]),
         Index(value = ["blockedByTaskId"]),
         Index(value = ["gtdStatus"]),
+        Index(value = ["deletedAt"]),
     ],
 )
 data class TaskEntity(
@@ -69,7 +70,8 @@ data class TaskEntity(
     val id: Long = 0,
     val title: String,
     val description: String = "",
-    val date: LocalDate,
+    /** Null = tarihsiz gelen kutusu (T1). */
+    val date: LocalDate? = null,
     val isCompleted: Boolean = false,
     val isRepeating: Boolean = false,
     val repeatInterval: Int = 0,
@@ -80,11 +82,13 @@ data class TaskEntity(
     val remindBeforeOffsets: List<Int> = listOf(0),
     val categoryId: Long,
     val isStarred: Boolean = false,
+    val isPrivate: Boolean = false,
     val isArchived: Boolean = false,
     val manualOrder: Int = 0,
     val seriesId: Long? = null,
     val kind: LifeItemKind = LifeItemKind.TASK,
     val estimatedMinutes: Int? = null,
+    val loggedMinutes: Int = 0,
     val rescheduleCount: Int = 0,
     val habitTargetPerDay: Int = 1,
     val habitTargetPerWeek: Int = 0,
@@ -94,6 +98,8 @@ data class TaskEntity(
     val doseWindowMinutes: Int? = null,
     val contextTrigger: ContextTriggerType = ContextTriggerType.NONE,
     val contextTag: String? = null,
+    /** T6 serbest çoklu etiketler (JSON dizi). */
+    val tags: List<String> = emptyList(),
     val placeKey: String? = null,
     val placeLabel: String? = null,
     val latitude: Double? = null,
@@ -108,4 +114,6 @@ data class TaskEntity(
     val gtdStatus: GtdStatus = GtdStatus.INBOX,
     val blockedByTaskId: Long? = null,
     val subtasks: List<SubTask> = emptyList(),
+    /** Soft-delete zamanı (epoch ms); null = aktif. */
+    val deletedAt: Long? = null,
 )

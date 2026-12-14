@@ -1,8 +1,11 @@
 package com.example.lifeos.ui
 
+import com.example.lifeos.domain.model.SavedPlaceKeys
 import com.example.lifeos.domain.model.SubTask
 import com.example.lifeos.domain.model.Task
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalTime
@@ -52,6 +55,44 @@ class TaskUiStateTest {
         )
 
         assertEquals(listOf(1L), state.filteredTasks.map { it.id })
+    }
+
+    @Test
+    fun filteredTasks_matchesFoldedTurkishQueryAndRanksExactFirst() {
+        val state = TaskUiState(
+            tasksForSelectedDate = listOf(
+                task(id = 1, title = "Çağrı"),
+                task(id = 2, title = "cagri notu"),
+                task(id = 3, title = "Başka"),
+            ),
+            searchQuery = "cagri",
+        )
+
+        assertEquals(listOf(2L, 1L), state.filteredTasks.map { it.id })
+    }
+
+    @Test
+    fun clearedNarrowingFilters_keepsSearchQueryAndDropsCriteria() {
+        val state = TaskUiState(
+            searchQuery = "cagri",
+            selectedCategoryFilter = setOf(1L),
+            selectedTagFilter = setOf("iş"),
+            selectedProjectFilter = 9L,
+            showStarredOnly = true,
+            hideCompleted = true,
+            placeKeyFilter = "home",
+            maxEstimatedMinutesFilter = 15,
+            activeSavedViewId = "v1",
+        )
+
+        assertTrue(state.hasNarrowingFilters)
+        val cleared = state.clearedNarrowingFilters()
+        assertEquals("cagri", cleared.searchQuery)
+        assertFalse(cleared.hasNarrowingFilters)
+        assertTrue(cleared.selectedCategoryFilter.isEmpty())
+        assertTrue(cleared.selectedTagFilter.isEmpty())
+        assertEquals(null, cleared.selectedProjectFilter)
+        assertEquals(null, cleared.activeSavedViewId)
     }
 
     @Test
@@ -120,6 +161,48 @@ class TaskUiStateTest {
     }
 
     @Test
+    fun filteredTasks_appliesPlaceAndMaxDurationForSavedViewCriteria() {
+        val state = TaskUiState(
+            tasksForSelectedDate = listOf(
+                task(
+                    id = 1,
+                    title = "Kısa ev",
+                    placeKey = SavedPlaceKeys.HOME,
+                    estimatedMinutes = 10,
+                ),
+                task(
+                    id = 2,
+                    title = "Uzun ev",
+                    placeKey = SavedPlaceKeys.HOME,
+                    estimatedMinutes = 30,
+                ),
+                task(
+                    id = 3,
+                    title = "Kısa iş",
+                    placeKey = SavedPlaceKeys.WORK,
+                    estimatedMinutes = 10,
+                ),
+                task(
+                    id = 4,
+                    title = "Süresiz",
+                    placeKey = SavedPlaceKeys.HOME,
+                ),
+                task(
+                    id = 5,
+                    title = "Yeni eşleşen",
+                    placeKey = SavedPlaceKeys.HOME,
+                    estimatedMinutes = 15,
+                ),
+            ),
+            placeKeyFilter = SavedPlaceKeys.HOME,
+            maxEstimatedMinutesFilter = 15,
+            hideCompleted = true,
+        )
+
+        assertEquals(listOf(1L, 5L), state.filteredTasks.map { it.id })
+    }
+
+    @Test
     fun filteredUpcomingAndOverdue_useSameFilterPipeline() {
         val state = TaskUiState(
             upcomingTasks = listOf(
@@ -150,6 +233,8 @@ class TaskUiStateTest {
         date: LocalDate = this.date,
         notificationTime: LocalTime = LocalTime.of(9, 0),
         subtasks: List<SubTask> = emptyList(),
+        placeKey: String? = null,
+        estimatedMinutes: Int? = null,
     ): Task = Task(
         id = id,
         title = title,
@@ -162,5 +247,7 @@ class TaskUiStateTest {
         manualOrder = manualOrder,
         notificationTime = notificationTime,
         subtasks = subtasks,
+        placeKey = placeKey,
+        estimatedMinutes = estimatedMinutes,
     )
 }

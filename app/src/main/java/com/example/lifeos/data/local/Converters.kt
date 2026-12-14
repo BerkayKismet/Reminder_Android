@@ -142,4 +142,25 @@ class Converters {
             }
         }.getOrDefault(emptyList())
     }
+
+    @TypeConverter
+    fun fromStringList(values: List<String>?): String {
+        val array = JSONArray()
+        values.orEmpty().forEach { array.put(it) }
+        return array.toString()
+    }
+
+    @TypeConverter
+    fun toStringList(json: String?): List<String> {
+        if (json.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val array = JSONArray(json)
+            buildList {
+                for (i in 0 until array.length()) {
+                    val value = array.optString(i).trim()
+                    if (value.isNotEmpty()) add(value)
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
 }

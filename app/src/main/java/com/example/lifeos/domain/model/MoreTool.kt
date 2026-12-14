@@ -1,7 +1,7 @@
 package com.example.lifeos.domain.model
 
 enum class MoreTool {
-    BACKUP, SHARED_LISTS, PEOPLE, PLACES, ASSETS, PROJECTS, GOALS, FINANCE, AREAS, SETTINGS;
+    BACKUP, TRASH, TEMPLATES, SHARED_LISTS, PEOPLE, PLACES, ASSETS, PROJECTS, GOALS, FINANCE, AREAS, SETTINGS;
 
     companion object {
         const val MAX_FAVORITES = 3

@@ -1,17 +1,22 @@
 package com.example.lifeos.data.backup
 
 import android.content.Context
+import android.content.Intent
 import android.util.Log
 import androidx.core.net.toUri
+import androidx.documentfile.provider.DocumentFile
 import androidx.room.withTransaction
 import com.example.lifeos.data.local.TaskDatabase
 import com.example.lifeos.domain.IcsExporter
 import com.example.lifeos.domain.IcsImporter
+import com.example.lifeos.domain.backup.BackupAttachmentContentStatus
 import com.example.lifeos.domain.backup.BackupEnvelope
 import com.example.lifeos.domain.backup.BackupFormats
 import com.example.lifeos.domain.backup.BackupPassphraseRequiredException
 import com.example.lifeos.domain.backup.BackupRestorePreview
 import com.example.lifeos.domain.backup.PreparedBackup
+import com.example.lifeos.domain.backup.VersionedBackupCopy
+import com.example.lifeos.domain.backup.VersionedBackupRules
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.repository.AssetRepository
@@ -118,6 +123,90 @@ class BackupManager @Inject constructor(
 
     override suspend fun restoreSnapshotJson(json: String): Int = restoreFromJson(json)
 
+    override suspend fun listVersionedBackups(folderUriString: String): List<VersionedBackupCopy> =
+        withContext(Dispatchers.IO) {
+            val tree = openBackupTree(folderUriString)
+            val copies = tree.listFiles().mapNotNull { file ->
+                val name = file.name ?: return@mapNotNull null
+                if (!VersionedBackupRules.isVersionedBackupFileName(name)) return@mapNotNull null
+                val fromName = VersionedBackupRules.parseEpochMillisFromFileName(name)
+                val modified = file.lastModified().takeIf { it > 0L }
+                VersionedBackupCopy(
+                    fileName = name,
+                    uriString = file.uri.toString(),
+                    createdAtEpochMillis = fromName ?: modified ?: 0L,
+                )
+            }
+            VersionedBackupRules.sortNewestFirst(copies)
+        }
+
+    override suspend fun exportVerifiedVersionedEncrypted(
+        folderUriString: String,
+        passphrase: CharArray,
+        nowEpochMillis: Long,
+    ): VersionedBackupCopy = withContext(Dispatchers.IO) {
+        try {
+            val tree = openBackupTree(folderUriString)
+            if (!tree.canWrite()) error("Yedek klasörüne yazılamıyor")
+            val existing = listVersionedBackups(folderUriString)
+            val existingUris = existing.map { it.uriString }.toSet()
+            val fileName = VersionedBackupRules.fileNameFor(nowEpochMillis)
+            val plain = createBackupJson()
+            val encrypted = BackupEnvelope.encryptDocument(plain, passphrase)
+            val bytes = encrypted.toByteArray(Charsets.UTF_8)
+
+            val result = VersionedBackupRules.commitIfVerified(
+                createAndWrite = {
+                    val existingFile = tree.findFile(fileName)
+                    if (existingFile != null) {
+                        error("Aynı saniyede başka bir kopya var; tekrar deneyin")
+                    }
+                    val created = tree.createFile(BackupFormats.MIME_TYPE, fileName)
+                        ?: error("Yedek dosyası oluşturulamadı")
+                    context.contentResolver.openOutputStream(created.uri, "wt")?.use { output ->
+                        output.write(bytes)
+                    } ?: run {
+                        created.delete()
+                        error("Yedek dosyası yazılamadı")
+                    }
+                    VersionedBackupCopy(
+                        fileName = fileName,
+                        uriString = created.uri.toString(),
+                        createdAtEpochMillis = nowEpochMillis,
+                    )
+                },
+                readBack = { copy ->
+                    context.contentResolver.openInputStream(copy.uriString.toUri())?.use { input ->
+                        input.bufferedReader(Charsets.UTF_8).readText()
+                    } ?: error("Yazılan yedek okunamadı")
+                },
+                verify = { raw -> VersionedBackupRules.verifyEncryptedCopy(raw, passphrase) },
+                deleteNew = { copy ->
+                    DocumentFile.fromSingleUri(context, copy.uriString.toUri())?.delete()
+                },
+                existingUriStrings = existingUris,
+                uriOf = { it.uriString },
+            )
+            result.getOrElse { error -> throw error }
+        } finally {
+            passphrase.fill('\u0000')
+        }
+    }
+
+    override fun takeVersionedBackupFolderPermission(folderUriString: String) {
+        val uri = folderUriString.toUri()
+        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or
+            Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        context.contentResolver.takePersistableUriPermission(uri, flags)
+    }
+
+    private fun openBackupTree(folderUriString: String): DocumentFile {
+        val tree = DocumentFile.fromTreeUri(context, folderUriString.toUri())
+            ?: error("Yedek klasörü açılamadı")
+        if (!tree.isDirectory) error("Yedek klasörü geçersiz")
+        return tree
+    }
+
     override suspend fun prepareRestore(
         uriString: String,
         passphrase: CharArray?,
@@ -212,8 +301,7 @@ class BackupManager @Inject constructor(
     }
 
     private class BackupSnapshot(root: JSONObject) {
-        init {
-            val version = root.optInt("version", 1)
+        val version: Int = root.optInt("version", 1).also { version ->
             require(version in 1..BackupFormats.VERSION) { "Desteklenmeyen yedek sürümü: $version" }
         }
 
@@ -232,11 +320,21 @@ class BackupManager @Inject constructor(
 
         val preview = BackupRestorePreview(
             exportedAtEpochMillis = root.optLong("exportedAt", 0L).takeIf { it > 0L },
+            version = version,
             taskCount = tasks.size,
             otherRecordCount = categories.size + people.size + assets.size + sharedLists.size +
                 projects.size + places.size + goals.size + journalEntries.size +
                 expenseLogs.size + habitLogs.size,
             attachmentCount = attachmentPayloads.size,
+            attachmentsWithContent = attachmentPayloads.count {
+                it.contentStatus == BackupAttachmentContentStatus.PRESENT
+            },
+            attachmentsMissingContent = attachmentPayloads.count {
+                it.contentStatus == BackupAttachmentContentStatus.MISSING
+            },
+            attachmentsCorruptContent = attachmentPayloads.count {
+                it.contentStatus == BackupAttachmentContentStatus.CORRUPT
+            },
         )
     }
 

@@ -29,6 +29,8 @@ sealed interface SettingsUserAction {
     data class SyncPullEncrypted(val passphrase: String) : SettingsUserAction
     data object ConfirmSyncPull : SettingsUserAction
     data object CancelSyncPullPreview : SettingsUserAction
+    /** S8: hedef erişimini yeniden kontrol et (onarım sonrası). */
+    data object CheckSyncConnection : SettingsUserAction
     data class SetQuietHoursEnabled(val enabled: Boolean) : SettingsUserAction
     data class SetQuietHoursStart(val time: LocalTime) : SettingsUserAction
     data class SetQuietHoursEnd(val time: LocalTime) : SettingsUserAction

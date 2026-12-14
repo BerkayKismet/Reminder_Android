@@ -4,25 +4,35 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.lifeos.domain.LifeReview
 import com.example.lifeos.domain.LifeReviewComposer
+import com.example.lifeos.domain.SavedViewRules
+import com.example.lifeos.domain.ShareCaptureInput
+import com.example.lifeos.domain.TaskTagRules
 import com.example.lifeos.domain.WeeklyInsight
+import com.example.lifeos.domain.EditorDraftRules
 import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.HealthHabitContext
 import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.domain.model.SavedView
 import com.example.lifeos.domain.model.Task
+import com.example.lifeos.domain.model.TaskEditorDraft
 import com.example.lifeos.domain.model.TaskStats
 import com.example.lifeos.domain.model.TaskTemplate
 import com.example.lifeos.domain.model.TodayHub
 import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.domain.repository.AttachmentRepository
+import com.example.lifeos.domain.repository.EditorDraftRepository
 import com.example.lifeos.domain.repository.ProjectRepository
+import com.example.lifeos.domain.repository.SavedViewRepository
 import com.example.lifeos.domain.repository.TaskRepository
 import com.example.lifeos.domain.repository.TaskTemplateRepository
 import com.example.lifeos.domain.repository.UserPreferencesRepository
+import com.example.lifeos.domain.usecase.DeleteTaskUseCase
 import com.example.lifeos.domain.usecase.EnsureRepeatingTasksUseCase
 import com.example.lifeos.domain.usecase.GetHealthHabitContextUseCase
 import com.example.lifeos.domain.usecase.GetTaskStatsUseCase
 import com.example.lifeos.domain.usecase.GetTodayHubUseCase
 import com.example.lifeos.domain.usecase.GetWeeklyInsightUseCase
+import com.example.lifeos.domain.usecase.MergeTaskTagsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import javax.inject.Inject
@@ -31,6 +41,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -55,14 +66,22 @@ class TaskViewModel @Inject constructor(
     private val getHealthHabitContextUseCase: GetHealthHabitContextUseCase,
     private val schedule: TaskScheduleSync,
     private val taskWrites: TaskWrites,
+    private val deleteTaskUseCase: DeleteTaskUseCase,
+    private val mergeTaskTagsUseCase: MergeTaskTagsUseCase,
+    private val editorDraftRepository: EditorDraftRepository,
+    private val savedViewRepository: SavedViewRepository,
 ) : ViewModel() {
 
     private data class UiControls(
         val selectedCategoryFilter: Set<Long> = emptySet(),
+        val selectedTagFilter: Set<String> = emptySet(),
         val showStarredOnly: Boolean = false,
         val showArchivedOnly: Boolean = false,
         val sortOrder: TaskSortOrder = TaskSortOrder.DEFAULT,
         val hideCompleted: Boolean = false,
+        val placeKeyFilter: String? = null,
+        val maxEstimatedMinutesFilter: Int? = null,
+        val activeSavedViewId: String? = null,
         val searchQuery: String = "",
         val selectedProjectFilter: Long? = null,
         val gtdStatusFilter: GtdStatus? = null,
@@ -113,21 +132,26 @@ class TaskViewModel @Inject constructor(
         val templates: List<TaskTemplate>,
         val activeTasks: List<Task>,
         val preferences: UserPreferences,
+        val savedViews: List<SavedView>,
     )
 
     private val taskFeed = combine(
         plan.observeLists(agendaAnchorDate),
         todayHub,
-        taskTemplateRepository.templatesFlow,
+        combine(
+            taskTemplateRepository.templatesFlow,
+            savedViewRepository.viewsFlow,
+        ) { templates, views -> templates to views },
         taskRepository.observeActiveTasks(),
         userPreferencesRepository.preferencesFlow,
-    ) { lists, hub, templates, activeTasks, preferences ->
+    ) { lists, hub, templatesAndViews, activeTasks, preferences ->
         TaskFeed(
             lists = lists,
             hub = hub,
-            templates = templates,
+            templates = templatesAndViews.first,
             activeTasks = activeTasks,
             preferences = preferences,
+            savedViews = templatesAndViews.second,
         )
     }
 
@@ -136,15 +160,18 @@ class TaskViewModel @Inject constructor(
         taskFeed,
         healthHabitContext,
         plan.state,
-    ) { ctrl, (lists, hub, templates, activeTasks, preferences), health, planState ->
+        editorDraftRepository.taskDraft,
+    ) { ctrl, feed, health, planState, taskDraft ->
         ctrl.toUiState(
-            lists = lists,
+            lists = feed.lists,
             plan = planState,
-            todayHub = hub,
-            activeTasks = activeTasks,
-            preferences = preferences,
-            templates = templates,
+            todayHub = feed.hub,
+            activeTasks = feed.activeTasks,
+            preferences = feed.preferences,
+            templates = feed.templates,
+            savedViews = feed.savedViews,
             healthHabitContext = health,
+            pendingTaskDraft = taskDraft?.takeIf(EditorDraftRules::isMeaningfulTaskDraft),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -171,6 +198,9 @@ class TaskViewModel @Inject constructor(
         plan.refreshDates()
         refreshStats()
         refreshHealthHabitContext()
+        viewModelScope.launch {
+            runCatching { deleteTaskUseCase.purgeExpired() }
+        }
     }
 
     private fun UiControls.toUiState(
@@ -180,7 +210,9 @@ class TaskViewModel @Inject constructor(
         activeTasks: List<Task>,
         preferences: UserPreferences,
         templates: List<TaskTemplate>,
+        savedViews: List<SavedView>,
         healthHabitContext: HealthHabitContext,
+        pendingTaskDraft: TaskEditorDraft? = null,
     ): TaskUiState = TaskUiState(
         selectedDate = lists.selectedDate,
         tasksForSelectedDate = lists.tasksForDate,
@@ -190,12 +222,18 @@ class TaskViewModel @Inject constructor(
         taskDates = plan.taskDates,
         eventDates = plan.eventDates,
         selectedCategoryFilter = selectedCategoryFilter,
+        selectedTagFilter = selectedTagFilter,
+        availableTags = TaskTagRules.catalog(activeTasks),
         selectedProjectFilter = selectedProjectFilter,
         gtdStatusFilter = gtdStatusFilter,
         showStarredOnly = showStarredOnly,
         showArchivedOnly = showArchivedOnly,
         sortOrder = sortOrder,
         hideCompleted = hideCompleted,
+        placeKeyFilter = placeKeyFilter,
+        maxEstimatedMinutesFilter = maxEstimatedMinutesFilter,
+        savedViews = savedViews,
+        activeSavedViewId = activeSavedViewId,
         searchQuery = searchQuery,
         showLifeReview = showLifeReview,
         lifeReview = lifeReview,
@@ -214,6 +252,7 @@ class TaskViewModel @Inject constructor(
         pendingOpenJournal = pendingOpenJournal,
         pendingOpenFocusTaskId = pendingOpenFocusTaskId,
         healthHabitContext = healthHabitContext,
+        pendingTaskDraft = pendingTaskDraft,
         userMessage = userMessage,
     )
 
@@ -233,28 +272,51 @@ class TaskViewModel @Inject constructor(
             is TaskUserAction.SetHomeTab -> setHomeTab(action.tab)
             is TaskUserAction.SetPlanPane -> plan.selectPane(action.pane)
             is TaskUserAction.SearchQueryChanged -> onSearchQueryChanged(action.query)
+            TaskUserAction.ClearNarrowingFilters -> clearNarrowingFilters()
             TaskUserAction.OpenLifeReview -> openLifeReview()
             TaskUserAction.CloseLifeReview -> controls.update {
                 it.copy(showLifeReview = false, lifeReview = null)
             }
             is TaskUserAction.ToggleCategoryFilter -> toggleCategoryFilter(action.categoryId)
             TaskUserAction.ClearCategoryFilter -> clearCategoryFilter()
+            is TaskUserAction.ToggleTagFilter -> toggleTagFilter(action.tag)
+            TaskUserAction.ClearTagFilter -> clearTagFilter()
+            is TaskUserAction.MergeTags -> mergeTags(action.from, action.into)
             is TaskUserAction.SetProjectFilter -> controls.update {
-                it.copy(selectedProjectFilter = action.projectId)
+                it.copy(
+                    selectedProjectFilter = action.projectId,
+                    activeSavedViewId = null,
+                )
             }
             is TaskUserAction.SetGtdStatusFilter -> controls.update {
-                it.copy(gtdStatusFilter = action.status)
+                it.copy(
+                    gtdStatusFilter = action.status,
+                    activeSavedViewId = null,
+                )
             }
             TaskUserAction.ToggleStarredFilter -> toggleStarredFilter()
             TaskUserAction.ToggleArchivedFilter -> toggleArchivedFilter()
             is TaskUserAction.SetSortOrder -> setSortOrder(action.order)
             TaskUserAction.ToggleHideCompleted -> toggleHideCompleted()
             is TaskUserAction.SetItemKindFilter -> setItemKindFilter(action.kind)
+            is TaskUserAction.SetPlaceKeyFilter -> setPlaceKeyFilter(action.placeKey)
+            is TaskUserAction.SetMaxEstimatedMinutesFilter ->
+                setMaxEstimatedMinutesFilter(action.minutes)
+            is TaskUserAction.SaveCurrentView -> saveCurrentView(action.name)
+            is TaskUserAction.ApplySavedView -> applySavedView(action.view)
+            is TaskUserAction.DeleteSavedView -> deleteSavedView(action.viewId)
+            TaskUserAction.ClearSavedViewSelection -> controls.update {
+                it.copy(activeSavedViewId = null)
+            }
             TaskUserAction.ShowTaskEditor -> showTaskEditor()
+            is TaskUserAction.CaptureIncomingShare -> captureIncomingShare(action.input)
             is TaskUserAction.ExpandQuickAdd -> showTaskEditor(action.draft)
             is TaskUserAction.ShowTaskEditorForKind -> showTaskEditorForKind(action.kind)
             is TaskUserAction.ShowEditTaskDialog -> showEditTaskDialog(action.task)
             TaskUserAction.HideTaskEditor -> hideTaskEditor()
+            is TaskUserAction.SaveTaskDraft -> saveTaskDraft(action.draft)
+            TaskUserAction.DiscardTaskDraft -> discardTaskDraft()
+            TaskUserAction.ResumeTaskDraft -> resumeTaskDraft()
             is TaskUserAction.ToggleHabitCompletion -> launchWrite {
                 taskWrites.toggleHabit(action.habitId, agendaAnchorDate.value)
             }
@@ -269,11 +331,22 @@ class TaskViewModel @Inject constructor(
                 )
             }
             is TaskUserAction.AddTask -> launchWrite {
-                taskWrites.add(action.form, action.form.date)
+                val staged = editor.value.shareCaptureDraft?.stagedAttachments.orEmpty()
+                taskWrites.add(
+                    form = action.form,
+                    date = action.form.date,
+                    stagedAttachments = staged,
+                ).also {
+                    if (it.closeEditor) editorDraftRepository.clearTaskDraft()
+                }
             }
             is TaskUserAction.UpdateTask -> {
                 val existing = editor.value.editingTask ?: return
-                launchWrite { taskWrites.update(action.form, existing) }
+                launchWrite {
+                    taskWrites.update(action.form, existing).also {
+                        if (it.closeEditor) editorDraftRepository.clearTaskDraft()
+                    }
+                }
             }
             is TaskUserAction.SaveTaskTemplate -> launchWrite {
                 taskWrites.saveTemplate(action.name, action.form)
@@ -281,6 +354,16 @@ class TaskViewModel @Inject constructor(
             is TaskUserAction.QuickAddTask -> launchWrite {
                 taskWrites.quickAdd(
                     title = action.title,
+                    date = action.date,
+                    notificationTime = action.notificationTime,
+                    selectedDate = plan.selectedDate,
+                    ignoredCueKinds = action.ignoredCueKinds,
+                )
+            }
+            is TaskUserAction.ConfirmMultilineAdd -> launchWrite {
+                taskWrites.multilineAdd(
+                    lines = action.lines,
+                    mode = action.mode,
                     date = action.date,
                     notificationTime = action.notificationTime,
                     selectedDate = plan.selectedDate,
@@ -307,6 +390,9 @@ class TaskViewModel @Inject constructor(
                     isCompleted = action.isCompleted,
                     forceBlocked = action.forceBlocked,
                 )
+            }
+            is TaskUserAction.LogFocusMinutes -> launchWrite {
+                taskWrites.logFocusMinutes(action.taskId, action.minutes)
             }
             TaskUserAction.CancelBlockedCompletion -> controls.update {
                 it.copy(pendingBlockedCompletion = null)
@@ -346,6 +432,9 @@ class TaskViewModel @Inject constructor(
             }
             TaskUserAction.UndoDelete -> launchWrite { taskWrites.undo() }
             TaskUserAction.DiscardUndoDelete -> taskWrites.discardUndo()
+            is TaskUserAction.CopyTaskToDate -> launchWrite {
+                taskWrites.copyToDate(action.taskId, action.targetDate)
+            }
             is TaskUserAction.RescheduleTask -> launchWrite {
                 taskWrites.reschedule(action.taskId, action.targetDate)
             }
@@ -380,6 +469,24 @@ class TaskViewModel @Inject constructor(
             }
             TaskUserAction.RescheduleSelectedToThisEvening -> launchWrite {
                 taskWrites.rescheduleManyThisEvening(controls.value.selectedTaskIds)
+            }
+            is TaskUserAction.MoveSelectedToDate -> launchWrite {
+                taskWrites.rescheduleMany(
+                    ids = controls.value.selectedTaskIds,
+                    targetDate = action.targetDate,
+                )
+            }
+            is TaskUserAction.MoveSelectedToCategory -> launchWrite {
+                taskWrites.moveSelectedToCategory(
+                    ids = controls.value.selectedTaskIds,
+                    categoryId = action.categoryId,
+                )
+            }
+            is TaskUserAction.MoveSelectedToProject -> launchWrite {
+                taskWrites.moveSelectedToProject(
+                    ids = controls.value.selectedTaskIds,
+                    projectId = action.projectId,
+                )
             }
             is TaskUserAction.EnterSelectionMode -> enterSelectionMode(action.taskId)
             TaskUserAction.ExitSelectionMode -> exitSelectionMode()
@@ -427,10 +534,22 @@ class TaskViewModel @Inject constructor(
         if (outcome.forceManualSort) {
             controls.update { it.copy(sortOrder = TaskSortOrder.MANUAL) }
         }
-        if (outcome.exitSelection) exitSelectionMode()
+        val retainIds = outcome.retainSelectionIds
+        when {
+            retainIds != null -> controls.update {
+                it.copy(selectionMode = true, selectedTaskIds = retainIds)
+            }
+            outcome.exitSelection -> exitSelectionMode()
+        }
         if (outcome.closeEditor) {
             editor.update {
-                it.copy(showTaskEditor = false, editingTask = null, quickAddDraft = null)
+                it.copy(
+                    showTaskEditor = false,
+                    editingTask = null,
+                    quickAddDraft = null,
+                    restoredDraft = null,
+                    shareCaptureDraft = null,
+                )
             }
         }
         outcome.selectDate?.let(::selectDate)
@@ -504,15 +623,19 @@ class TaskViewModel @Inject constructor(
         if (taskId <= 0L) return
         viewModelScope.launch {
             val task = taskRepository.getTaskById(taskId) ?: return@launch
-            runCatching {
-                val created = ensureRepeatingTasks(task.date)
-                schedule.reschedule(created.filter { it.hasNotification && !it.isCompleted })
-                if (created.isNotEmpty()) {
-                    refreshWidget()
-                    refreshStats()
+            if (task.isInTrash) return@launch
+            val taskDate = task.date
+            if (taskDate != null) {
+                runCatching {
+                    val created = ensureRepeatingTasks(taskDate)
+                    schedule.reschedule(created.filter { it.hasNotification && !it.isCompleted })
+                    if (created.isNotEmpty()) {
+                        refreshWidget()
+                        refreshStats()
+                    }
                 }
+                plan.selectDate(taskDate)
             }
-            plan.selectDate(task.date)
             controls.update { it.copy(homeTab = HomeTab.CALENDAR) }
             editor.update {
                 it.copy(
@@ -537,6 +660,25 @@ class TaskViewModel @Inject constructor(
         controls.update { it.copy(searchQuery = query) }
     }
 
+    /** T9: daraltan filtreleri tek hamlede kaldır; arama sorgusu kalır. */
+    private fun clearNarrowingFilters() {
+        controls.update {
+            it.copy(
+                selectedCategoryFilter = emptySet(),
+                selectedTagFilter = emptySet(),
+                selectedProjectFilter = null,
+                gtdStatusFilter = null,
+                showStarredOnly = false,
+                showArchivedOnly = false,
+                hideCompleted = false,
+                placeKeyFilter = null,
+                maxEstimatedMinutesFilter = null,
+                itemKindFilter = null,
+                activeSavedViewId = null,
+            )
+        }
+    }
+
     private fun toggleCategoryFilter(categoryId: Long) {
         controls.update { state ->
             val next = if (state.selectedCategoryFilter.contains(categoryId)) {
@@ -544,20 +686,96 @@ class TaskViewModel @Inject constructor(
             } else {
                 state.selectedCategoryFilter + categoryId
             }
-            state.copy(selectedCategoryFilter = next)
+            state.copy(
+                selectedCategoryFilter = next,
+                activeSavedViewId = null,
+            )
         }
     }
 
     private fun clearCategoryFilter() {
-        controls.update { it.copy(selectedCategoryFilter = emptySet()) }
+        controls.update {
+            it.copy(
+                selectedCategoryFilter = emptySet(),
+                activeSavedViewId = null,
+            )
+        }
+    }
+
+    private fun toggleTagFilter(tag: String) {
+        val key = TaskTagRules.identityKey(tag)
+        if (key.isEmpty()) return
+        controls.update { state ->
+            val existing = state.selectedTagFilter.find {
+                TaskTagRules.identityKey(it) == key
+            }
+            val next = if (existing != null) {
+                state.selectedTagFilter - existing
+            } else {
+                state.selectedTagFilter + (
+                    TaskTagRules.normalizeDisplay(tag) ?: tag
+                )
+            }
+            state.copy(
+                selectedTagFilter = next,
+                activeSavedViewId = null,
+            )
+        }
+    }
+
+    private fun clearTagFilter() {
+        controls.update {
+            it.copy(
+                selectedTagFilter = emptySet(),
+                activeSavedViewId = null,
+            )
+        }
+    }
+
+    private fun mergeTags(from: String, into: String) {
+        viewModelScope.launch {
+            val result = runCatching {
+                mergeTaskTagsUseCase(from = from, into = into)
+            }.getOrNull()
+            if (result == null) {
+                showUserMessage(TaskUserMessage.TagsMergeFailed)
+                return@launch
+            }
+            controls.update { state ->
+                val nextFilter = state.selectedTagFilter.map { tag ->
+                    if (TaskTagRules.identityKey(tag) == TaskTagRules.identityKey(from)) {
+                        result.into
+                    } else {
+                        tag
+                    }
+                }.let(TaskTagRules::normalizeList).toSet()
+                state.copy(selectedTagFilter = nextFilter)
+            }
+            showUserMessage(
+                TaskUserMessage.TagsMerged(
+                    affectedCount = result.affectedCount,
+                    into = result.into,
+                ),
+            )
+        }
     }
 
     private fun toggleStarredFilter() {
-        controls.update { it.copy(showStarredOnly = !it.showStarredOnly) }
+        controls.update {
+            it.copy(
+                showStarredOnly = !it.showStarredOnly,
+                activeSavedViewId = null,
+            )
+        }
     }
 
     private fun toggleArchivedFilter() {
-        controls.update { it.copy(showArchivedOnly = !it.showArchivedOnly) }
+        controls.update {
+            it.copy(
+                showArchivedOnly = !it.showArchivedOnly,
+                activeSavedViewId = null,
+            )
+        }
     }
 
     private fun setSortOrder(order: TaskSortOrder) {
@@ -565,11 +783,125 @@ class TaskViewModel @Inject constructor(
     }
 
     private fun toggleHideCompleted() {
-        controls.update { it.copy(hideCompleted = !it.hideCompleted) }
+        controls.update {
+            it.copy(
+                hideCompleted = !it.hideCompleted,
+                activeSavedViewId = null,
+            )
+        }
     }
 
     private fun setItemKindFilter(kind: LifeItemKind?) {
-        controls.update { it.copy(itemKindFilter = kind) }
+        controls.update {
+            it.copy(
+                itemKindFilter = kind,
+                activeSavedViewId = null,
+            )
+        }
+    }
+
+    private fun setPlaceKeyFilter(placeKey: String?) {
+        val normalized = SavedViewRules.normalizePlaceKey(placeKey)
+        controls.update { state ->
+            val next = if (
+                SavedViewRules.normalizePlaceKey(state.placeKeyFilter) == normalized
+            ) {
+                null
+            } else {
+                normalized
+            }
+            state.copy(
+                placeKeyFilter = next,
+                activeSavedViewId = null,
+            )
+        }
+    }
+
+    private fun setMaxEstimatedMinutesFilter(minutes: Int?) {
+        val normalized = SavedViewRules.normalizeMaxMinutes(minutes)
+        controls.update { state ->
+            val next = if (
+                SavedViewRules.normalizeMaxMinutes(state.maxEstimatedMinutesFilter) ==
+                normalized
+            ) {
+                null
+            } else {
+                normalized
+            }
+            state.copy(
+                maxEstimatedMinutesFilter = next,
+                activeSavedViewId = null,
+            )
+        }
+    }
+
+    private fun saveCurrentView(name: String) {
+        viewModelScope.launch {
+            val state = controls.value
+            val view = SavedViewRules.capture(
+                name = name,
+                categoryIds = state.selectedCategoryFilter,
+                tags = state.selectedTagFilter,
+                projectId = state.selectedProjectFilter,
+                gtdStatus = state.gtdStatusFilter,
+                showStarredOnly = state.showStarredOnly,
+                showArchivedOnly = state.showArchivedOnly,
+                openOnly = state.hideCompleted,
+                placeKey = state.placeKeyFilter,
+                maxEstimatedMinutes = state.maxEstimatedMinutesFilter,
+                itemKind = state.itemKindFilter,
+            )
+            if (view == null) {
+                showUserMessage(TaskUserMessage.SavedViewSaveFailed)
+                return@launch
+            }
+            val saved = runCatching {
+                savedViewRepository.saveView(view)
+                view
+            }.getOrNull()
+            if (saved == null) {
+                showUserMessage(TaskUserMessage.SavedViewSaveFailed)
+                return@launch
+            }
+            controls.update { it.copy(activeSavedViewId = saved.id) }
+            showUserMessage(TaskUserMessage.SavedViewSaved)
+        }
+    }
+
+    private fun applySavedView(view: SavedView) {
+        controls.update {
+            it.copy(
+                selectedCategoryFilter = view.categoryIds,
+                selectedTagFilter = view.tags,
+                selectedProjectFilter = view.projectId,
+                gtdStatusFilter = view.gtdStatus,
+                showStarredOnly = view.showStarredOnly,
+                showArchivedOnly = view.showArchivedOnly,
+                hideCompleted = view.openOnly,
+                placeKeyFilter = view.placeKey,
+                maxEstimatedMinutesFilter = view.maxEstimatedMinutes,
+                itemKindFilter = view.itemKind,
+                activeSavedViewId = view.id,
+            )
+        }
+    }
+
+    private fun deleteSavedView(viewId: String) {
+        viewModelScope.launch {
+            runCatching { savedViewRepository.deleteView(viewId) }
+                .onSuccess {
+                    controls.update { state ->
+                        state.copy(
+                            activeSavedViewId = state.activeSavedViewId
+                                ?.takeUnless { it == viewId },
+                        )
+                    }
+                    showUserMessage(TaskUserMessage.SavedViewDeleted)
+                }
+                .onFailure {
+                    showUserMessage(TaskUserMessage.SavedViewSaveFailed)
+                }
+        }
     }
 
     private fun openLifeReview() {
@@ -729,35 +1061,70 @@ class TaskViewModel @Inject constructor(
     }
 
     private fun showTaskEditor(draft: QuickAddDraft? = null) {
-        editor.update {
-            it.copy(
-                showTaskEditor = true,
-                editingTask = null,
-                editorPreferredKind = LifeItemKind.TASK,
-                quickAddDraft = draft,
-            )
+        viewModelScope.launch {
+            val restored = matchingTaskDraft(editingTaskId = null)
+                .takeIf { draft == null }
+            editor.update {
+                it.copy(
+                    showTaskEditor = true,
+                    editingTask = null,
+                    editorPreferredKind = LifeItemKind.TASK,
+                    quickAddDraft = draft,
+                    restoredDraft = restored,
+                    shareCaptureDraft = null,
+                )
+            }
+        }
+    }
+
+    private fun captureIncomingShare(input: ShareCaptureInput) {
+        viewModelScope.launch {
+            val staged = taskWrites.stageIncomingShare(input) ?: return@launch
+            editor.update {
+                it.copy(
+                    showTaskEditor = true,
+                    editingTask = null,
+                    editorPreferredKind = LifeItemKind.TASK,
+                    quickAddDraft = null,
+                    restoredDraft = null,
+                    shareCaptureDraft = staged.draft,
+                )
+            }
+            if (staged.droppedUnreadable) {
+                showUserMessage(TaskUserMessage.ShareAttachmentUnreadable)
+            }
         }
     }
 
     private fun showTaskEditorForKind(kind: LifeItemKind) {
-        editor.update {
-            it.copy(
-                showTaskEditor = true,
-                editingTask = null,
-                editorPreferredKind = kind,
-                quickAddDraft = null,
-            )
+        viewModelScope.launch {
+            val restored = matchingTaskDraft(editingTaskId = null)
+            editor.update {
+                it.copy(
+                    showTaskEditor = true,
+                    editingTask = null,
+                    editorPreferredKind = kind,
+                    quickAddDraft = null,
+                    restoredDraft = restored,
+                    shareCaptureDraft = null,
+                )
+            }
         }
     }
 
     private fun showEditTaskDialog(task: Task) {
-        editor.update {
-            it.copy(
-                showTaskEditor = true,
-                editingTask = task,
-                editorPreferredKind = task.kind,
-                quickAddDraft = null,
-            )
+        viewModelScope.launch {
+            val restored = matchingTaskDraft(editingTaskId = task.id)
+            editor.update {
+                it.copy(
+                    showTaskEditor = true,
+                    editingTask = task,
+                    editorPreferredKind = task.kind,
+                    quickAddDraft = null,
+                    restoredDraft = restored,
+                    shareCaptureDraft = null,
+                )
+            }
         }
     }
 
@@ -767,9 +1134,58 @@ class TaskViewModel @Inject constructor(
                 showTaskEditor = false,
                 editingTask = null,
                 quickAddDraft = null,
+                restoredDraft = null,
+                shareCaptureDraft = null,
                 editorPreferredKind = LifeItemKind.TASK,
             )
         }
     }
 
+    private fun saveTaskDraft(draft: TaskEditorDraft) {
+        if (!EditorDraftRules.isMeaningfulTaskDraft(draft)) {
+            viewModelScope.launch { editorDraftRepository.clearTaskDraft() }
+            return
+        }
+        viewModelScope.launch {
+            editorDraftRepository.saveTaskDraft(draft)
+        }
+    }
+
+    private fun discardTaskDraft() {
+        viewModelScope.launch {
+            editorDraftRepository.clearTaskDraft()
+            editor.update { it.copy(restoredDraft = null) }
+        }
+    }
+
+    private fun resumeTaskDraft() {
+        viewModelScope.launch {
+            val draft = matchingTaskDraft(editingTaskId = null)
+                ?: matchingAnyTaskDraft()
+                ?: return@launch
+            val editing = draft.editingTaskId?.let { taskRepository.getTaskById(it) }
+            editor.update {
+                it.copy(
+                    showTaskEditor = true,
+                    editingTask = editing,
+                    editorPreferredKind = draft.kind,
+                    quickAddDraft = null,
+                    restoredDraft = draft,
+                )
+            }
+        }
+    }
+
+    private suspend fun matchingTaskDraft(editingTaskId: Long?): TaskEditorDraft? {
+        val draft = editorDraftRepository.taskDraft.first() ?: return null
+        return draft.takeIf {
+            EditorDraftRules.isMeaningfulTaskDraft(it) &&
+                EditorDraftRules.matchesTaskEditor(it, editingTaskId)
+        }
+    }
+
+    private suspend fun matchingAnyTaskDraft(): TaskEditorDraft? =
+        editorDraftRepository.taskDraft.first()?.takeIf(EditorDraftRules::isMeaningfulTaskDraft)
+
 }
+

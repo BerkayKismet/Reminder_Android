@@ -1,11 +1,16 @@
 package com.example.lifeos.ui
 
 import com.example.lifeos.domain.LifeReview
+import com.example.lifeos.domain.SavedViewRules
+import com.example.lifeos.domain.SearchTextRules
+import com.example.lifeos.domain.TaskTagRules
 import com.example.lifeos.domain.WeeklyInsight
 import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.HealthHabitContext
 import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.domain.model.SavedView
 import com.example.lifeos.domain.model.Task
+import com.example.lifeos.domain.model.TaskEditorDraft
 import com.example.lifeos.domain.model.TaskStats
 import com.example.lifeos.domain.model.TaskTemplate
 import com.example.lifeos.domain.model.TodayHub
@@ -35,12 +40,22 @@ data class TaskUiState(
     /** Takvimde etkinlik günleri — TASK marker’ından ayrı nokta. */
     val eventDates: Set<LocalDate> = emptySet(),
     val selectedCategoryFilter: Set<Long> = emptySet(),
+    /** T6: seçilen etiketler birlikte (AND) süzülür. */
+    val selectedTagFilter: Set<String> = emptySet(),
+    val availableTags: List<String> = emptyList(),
     val selectedProjectFilter: Long? = null,
     val gtdStatusFilter: GtdStatus? = null,
     val showStarredOnly: Boolean = false,
     val showArchivedOnly: Boolean = false,
     val sortOrder: TaskSortOrder = TaskSortOrder.DEFAULT,
     val hideCompleted: Boolean = false,
+    /** T7: yer anahtarı (ör. home). */
+    val placeKeyFilter: String? = null,
+    /** T7: tahmini süre üst sınırı (dakika). */
+    val maxEstimatedMinutesFilter: Int? = null,
+    /** T7: adlandırılmış sabit filtreler. */
+    val savedViews: List<SavedView> = emptyList(),
+    val activeSavedViewId: String? = null,
     val searchQuery: String = "",
     val showLifeReview: Boolean = false,
     val lifeReview: LifeReview? = null,
@@ -68,6 +83,8 @@ data class TaskUiState(
     /** Widget / kısayol: odak ekranı (görev id; yoksa null). */
     val pendingOpenFocusTaskId: Long? = null,
     val healthHabitContext: HealthHabitContext = HealthHabitContext(),
+    /** S2: yarım kalan görev formu taslağı. */
+    val pendingTaskDraft: TaskEditorDraft? = null,
     val userMessage: TaskUserMessage? = null,
 ) {
     val filteredTasks: List<Task>
@@ -80,7 +97,37 @@ data class TaskUiState(
         get() = applyFiltersAndSort(overdueTasks)
 
     val overdueDates: Set<LocalDate>
-        get() = overdueTasks.map { it.date }.toSet()
+        get() = overdueTasks.mapNotNull { it.date }.toSet()
+
+    /** T9: alan/etiket/yer vb. daraltan filtreler açık mı (arama metni hariç). */
+    val hasNarrowingFilters: Boolean
+        get() = SavedViewRules.hasCriteria(
+            categoryIds = selectedCategoryFilter,
+            tags = selectedTagFilter,
+            projectId = selectedProjectFilter,
+            gtdStatus = gtdStatusFilter,
+            showStarredOnly = showStarredOnly,
+            showArchivedOnly = showArchivedOnly,
+            openOnly = hideCompleted,
+            placeKey = placeKeyFilter,
+            maxEstimatedMinutes = maxEstimatedMinutesFilter,
+            itemKind = itemKindFilter,
+        )
+
+    /** T9: daraltan filtreleri tek hamlede kaldır; arama sorgusu kalır. */
+    fun clearedNarrowingFilters(): TaskUiState = copy(
+        selectedCategoryFilter = emptySet(),
+        selectedTagFilter = emptySet(),
+        selectedProjectFilter = null,
+        gtdStatusFilter = null,
+        showStarredOnly = false,
+        showArchivedOnly = false,
+        hideCompleted = false,
+        placeKeyFilter = null,
+        maxEstimatedMinutesFilter = null,
+        itemKindFilter = null,
+        activeSavedViewId = null,
+    )
 
     private fun applyFiltersAndSort(source: List<Task>): List<Task> {
         var filtered = source.filter {
@@ -95,6 +142,11 @@ data class TaskUiState(
         }
         if (selectedCategoryFilter.isNotEmpty()) {
             filtered = filtered.filter { selectedCategoryFilter.contains(it.categoryId) }
+        }
+        if (selectedTagFilter.isNotEmpty()) {
+            filtered = filtered.filter {
+                TaskTagRules.matchesAll(it.tags, selectedTagFilter)
+            }
         }
         selectedProjectFilter?.let { projectId ->
             filtered = filtered.filter { it.projectId == projectId }
@@ -111,15 +163,25 @@ data class TaskUiState(
         if (hideCompleted) {
             filtered = filtered.filter { !it.isCompleted }
         }
-        val query = searchQuery.trim()
-        if (query.isNotEmpty()) {
-            filtered = filtered.filter { task ->
-                task.title.contains(query, ignoreCase = true) ||
-                    task.description.contains(query, ignoreCase = true) ||
-                    task.subtasks.any { it.title.contains(query, ignoreCase = true) }
+        SavedViewRules.normalizePlaceKey(placeKeyFilter)?.let { required ->
+            filtered = filtered.filter {
+                SavedViewRules.normalizePlaceKey(it.placeKey) == required
             }
         }
-        return sortTasks(filtered, sortOrder)
+        SavedViewRules.normalizeMaxMinutes(maxEstimatedMinutesFilter)?.let { max ->
+            filtered = filtered.filter { task ->
+                val minutes = task.estimatedMinutes?.takeIf { it > 0 } ?: return@filter false
+                minutes <= max
+            }
+        }
+        val query = searchQuery.trim()
+        if (query.isNotEmpty()) {
+            filtered = filtered.filter { SearchTextRules.matchesTask(it, query) }
+        }
+        val sorted = sortTasks(filtered, sortOrder)
+        if (query.isEmpty()) return sorted
+        // T9: tam eşleşmeler (equals / aksansız contains) katlanmış eşleşmelerden önce.
+        return sorted.sortedBy { SearchTextRules.taskMatchQuality(it, query).ordinal }
     }
 
     companion object {
