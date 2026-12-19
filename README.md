@@ -1,6 +1,6 @@
 # LifeOS
 
-Kapsamlı kişisel yaşam işletim sistemi. Görev, alışkanlık, etkinlik, hatırlatma, not, kişi, varlık, proje, yer ve paylaşılan listeleri tek çekirdek modelde yönetir; Jetpack Compose + Room ile çevrimdışı çalışır. Sıradaki özellikler: [docs/YASAM_ISLETIM_SISTEMI_PLAN.md](docs/YASAM_ISLETIM_SISTEMI_PLAN.md).
+Kapsamlı kişisel yaşam işletim sistemi. Görev, alışkanlık, etkinlik, hatırlatma, not, kişi, varlık, proje, yer ve paylaşılan listeleri tek çekirdek modelde yönetir; Jetpack Compose + Room ile çevrimdışı çalışır.
 
 Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 
@@ -10,7 +10,6 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 | --- | --- |
 | Bu README | Ürün özeti, tamamlanan özellikler, kurulum, izinler |
 | [AGENTS.md](AGENTS.md) | Proje mimarisi, kod sözleşmeleri ve IDE/ajan çalışma kuralları |
-| [docs/YASAM_ISLETIM_SISTEMI_PLAN.md](docs/YASAM_ISLETIM_SISTEMI_PLAN.md) | Sıradaki işler ve ürün kapsamı |
 
 Çekirdek + H–P + **Faz Q** (Q1–Q5) tamam. Room **11** (güncel şema; migration yok, destructive recreate), yedek **v22**. S1–S3, S5–S10, **T1**–**T11**, **X2**–**X3** eklendi.
 
@@ -27,7 +26,7 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 - **Yazma hatasından dönüş** (S3): kaydetme başarısız olursa form/taslak açık kalır; aynı girdiyi yeniden denemek çift kayıt oluşturmaz (pending fingerprint → update). Güncelleme iptal edilen alarmları geri yükler
 - Tekrarlayan öğeler; birden fazla hatırlatma offset’i; **Bu seferi atla** (seriyi silmeden; tombstone `isSkipped`)
 - Hızlı ekleme (doğal dil + sesli: `yarın 15:00 doktor`, `alışkanlık su`, `eve gelince süt`, `@anne ara`)
-- **Türkçe hızlı ekleme** (T4): `Her salı ve perşembe 18.30 yüzme 45 dk` için günler, saat ve süre kaydetmeden chip olarak görünür; istemediğin ipucuna dokununca ifade başlıkta kalır. Süre `estimatedMinutes`, “her …” haftalık tekrara yazılır (çoklu gün serisinin tam materyalizasyonu U8)
+- **Türkçe hızlı ekleme** (T4): `Her salı ve perşembe 18.30 yüzme 45 dk` için günler, saat ve süre kaydetmeden chip olarak görünür; istemediğin ipucuna dokununca ifade başlıkta kalır. Süre `estimatedMinutes`, “her …” haftalık tekrara yazılır. Birden çok gün algılandığında seri, bunlardan bugüne denk gelen veya sıradaki en yakın gün için haftalık tekrar olarak oluşturulur.
 - **Çok satırlı ekleme** (T2): yapıştırılan satırlar ayrı işler veya tek kontrol listesi olarak önizlenir; boş satırlar atlanır, hatalı satır metni kaybetmeden düzeltilir
 - **Android paylaşımından yakala** (T3): başka uygulamadan metin, bağlantı veya dosya gönderince düzenlenebilir görev taslağı açılır; dosya okunamazsa metin/başlıkla devam edilebilir
 - **Kayıt kopyalama** (T5): liste ⋮ → Kopyala… ile yeni tarih seçilir; alt görevler gelir, tamamlanma / eski seri / erteleme geçmişi taşınmaz

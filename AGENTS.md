@@ -13,22 +13,13 @@ Bu dosya LifeOS’un mimari kararlarını ve IDE/ajan çalışma kurallarını t
 | Dosya | Ne zaman oku |
 | --- | --- |
 | [README.md](README.md) | Ürün durumu, tamamlanan fazlar, kurulum ve izinler |
-| [Geliştirme planı](docs/YASAM_ISLETIM_SISTEMI_PLAN.md) | Sıradaki işler ve ürün kapsamı |
 | [app/build.gradle.kts](app/build.gradle.kts) ve [sürüm kataloğu](gradle/libs.versions.toml) | Paket, SDK ve bağımlılık sürümleri |
 | [TaskDatabase.kt](app/src/main/java/com/example/lifeos/data/local/TaskDatabase.kt) ve [BackupFormats.kt](app/src/main/java/com/example/lifeos/domain/backup/BackupFormats.kt) | Room şeması ve JSON yedek biçiminin güncel sürümleri |
 
-## Stack (özet)
+## Stack
 
-- Kotlin, Jetpack Compose, Material 3
-- MVVM + UDF (`TaskUiState` / `TaskUserAction` / `TaskUserMessage` in state)
-- Navigation 3: multiple back stacks (Bugün/Plan/Alanlar/Daha fazla), `Navigator`, SaveableState + ViewModelStore entry decorators
-- Domain UseCase + Room / DataStore (Hilt)
-- Exact alarm bildirimleri, Glance widget, App Functions ve SAF üzerinden JSON yedek (isteğe bağlı PBKDF2/AES-GCM zarfı)
-- Opt-in eşitleme `GatedSyncTransport` üzerinden SAF DocumentTree veya WebDAV kullanır. WorkManager gönderimi ve onaylı geri yükleme için mevcut eşitleme akışını kullan.
-- Edge-to-edge (`enableEdgeToEdge` + `adjustResize` + Scaffold insets)
-- Adaptive: `NavigationSuiteScaffold` (bar/rail) + geniş ekranda takvim iki panel
-- Baseline/Startup Profiles: `:baseline-profile` → `:app:generateBaselineProfile`
-- AGP built-in Kotlin, Compose BOM, KSP, release R8 `optimization` ve JDK 17 toolchain
+- Kotlin, Jetpack Compose, Material 3, Room ve DataStore. Sistem entegrasyonları arasında App Functions bulunur.
+- Navigation 3, `Navigator` ve SaveableState + ViewModelStore entry decorator’larıyla Bugün, Plan, Alanlar ve Daha fazla sekmelerinin geri yığınlarını ayrı tutar.
 
 ## Katmanlar
 
@@ -43,39 +34,25 @@ di/ → Hilt ile arayüzleri uygulamalara bağlar
 - Room ile domain modelleri arasındaki dönüşümleri `data/mapper` altında tut.
 - Bildirim ve widget yan etkileri `notification/` ve `widget/` paketlerinde kalır. Bunları mevcut coordinator ve refresher üzerinden tetikle.
 
-## UDF + MVVM
+## UDF + MVVM (`ui/`)
 
 - Route, ilgili ViewModel’i veya üst navigasyon akışının sağladığı state ve aksiyonları kullanır. Yeniden kullanılabilir composable’lara state ve callback geçir.
-- ViewModel ekran durumunu `StateFlow` ile sunar. Görev akışında mevcut `TaskUiState` ve `stateIn` + `WhileSubscribed(5_000)` düzenini koru.
+- ViewModel ekran durumunu `StateFlow` ile sunar. Görev akışında `TaskUiState` ve `stateIn` + `WhileSubscribed(5_000)` düzenini koru. Flow’ları `collectAsStateWithLifecycle()` ile topla.
 - Görev aksiyonlarını sealed `TaskUserAction` ile `viewModel.onAction(...)` üzerinden işle. Repository erişimini ViewModel veya UseCase üzerinden yap.
-- Kullanıcı mesajını state içinde modelle. Görev snackbar’ını `uiState.userMessage` üzerinden göster ve işlendikten sonra `UserMessageShown` ile temizle.
-- Flow’ları `collectAsStateWithLifecycle()` ile topla.
-
-```kotlin
-// ❌ BAD — Compose içinde repository; VM’i alt ağaca geçirme; Channel event
-@Composable fun Screen(repo: TaskRepository) { … }
-_events.send(TaskUiEvent.BackupFailed)
-
-// ✅ GOOD
-@Composable fun MainScreenContent(
-    uiState: TaskUiState,
-    onAction: (TaskUserAction) -> Unit,
-) { … }
-```
+- Snackbar mesajını state içinde sealed `TaskUserMessage` olarak tut. UI, `uiState.userMessage` değerini `LaunchedEffect` ile işler ve `stringResource` ile yerelleştirir. Gösterimden sonra `TaskUserAction.UserMessageShown` ile `userMessage` değerini temizle.
+- Uzun işleri `viewModelScope.launch` ile başlat. ViewModel’e `Context` veya `Resources` koyma. Filtre ve dropdown gibi geçici UI durumları Compose `remember` ile kalabilir.
 
 ## Doküman senkronu
 
-- Kullanıcıya yansıyan özellik veya faz tamamlandığında plan maddesini çıkar ve sonucu README’deki ürün durumuna ekle.
+- Kullanıcıya yansıyan özellik tamamlandığında sonucu README’deki ürün durumuna ekle.
 - Room veya yedek sürümü değiştiğinde README’deki ilgili bilgiyi güncelle. Mimari ya da çalışma kuralı değiştiğinde ilgili `AGENTS.md` maddesini güncelle.
 
 ## Yeni özellik kontrol listesi
 
-1. Planı ve mevcut modeli incele. Zamanlı öğelerde mevcut türü veya alanı, bağımsız verilerde ayrı tabloyu değerlendir. Planın kapsam kararlarına uy.
-2. İhtiyaca göre domain modeli, UseCase veya repository arayüzünü ekle. Veri uygulamasını mapper ve Hilt bağlamasıyla tamamla.
+1. Görev tanımını ve mevcut modeli incele. Zamanlı öğelerde mevcut `LifeItemKind` türlerini ve alanlarını kullan. Bağımsız veriler için ayrı tabloyu değerlendir.
+2. Kullanıcıya dönük akış için bir veya iki gözlemlenebilir kabul ölçütü belirle ve doğrula. Akış bir hatadan sonra sürdürülebiliyorsa bunu ölçütlerden birine ekle.
 3. Room şeması ve yedek biçimi için sürüm değişikliklerini ayrı değerlendir. Kalıcı kullanıcı verisi için dışa aktarma, eski yedeği içe aktarma ve G1 eşitleme kapsamını kontrol et.
 4. İsteğe bağlı entegrasyonları veri adaptörü ve mevcut tercih/izin akışı üzerinden bağla. Kapalıyken dış veri erişimini veya arka plan işini başlatma.
-5. UI davranışını ViewModel state ve aksiyonlarına bağla. Material 3, string kaynakları ve mevcut bildirim, widget veya eşitleme akışlarını kullan.
-6. Yeni veya değişen domain mantığını JVM unit test ile doğrula. Kullanıcıya dönük davranışı plan maddesindeki kabul ölçütlerine göre kontrol et. Değişiklik yedek, eşitleme, bildirim veya izin akışını etkiliyorsa ilgili doğrulama senaryolarını çalıştır. İlgili dokümanları aynı değişiklikte güncelle.
 
 ## Compose + Material 3 (`ui/`)
 
@@ -84,19 +61,12 @@ _events.send(TaskUiEvent.BackupFailed)
 - Edge-to-edge: `enableEdgeToEdge()` + Manifest `windowSoftInputMode=adjustResize`.
 - Listelerde Scaffold `innerPadding` değerini `contentPadding` ve `consumeWindowInsets` ile uygula. Klavye gerektiğinde IME insets’ini ele al ve iç içe bileşenlerde aynı inset’i iki kez uygulamaktan kaçın.
 - Üst düzey sekmeler: `NavigationSuiteScaffold` (telefon bar / tablet rail). Özel `HomeTabSelector` geri getirme.
+- Her ekranın tek bir ana amacı olsun. Yeni araçları ilgili alan veya mevcut akış içinden aç. Dosya ekleme işlemini ilgili formda sun.
 - Geniş pencere: takvim + görev listesi yan yana (`currentWindowAdaptiveInfo`).
 - Config change: `rememberSaveable`; scroll: `rememberLazyListState`.
 - Startup: ana içerikte `ReportDrawn` / `ReportDrawnWhen`.
 - Tema: `ThemeMode` + DataStore; yeni tema baypas’ı yazma.
-- Ekranlar `ui/screens`, parçalar `ui/components`. Widget UI Glance (`widget/`); Compose Material API’lerini Glance’e kopyalama.
-
-```kotlin
-// ❌ BAD
-Text("Başlık", color = Color(0xFF6750A4))
-
-// ✅ GOOD
-Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium)
-```
+- Ekranları `ui/screens`, yeniden kullanılabilir parçaları `ui/components` altında tut.
 
 ## Erişilebilirlik (`ui/`)
 
@@ -104,47 +74,13 @@ Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMe
 - Hardcoded TR/EN yerine `res/values/strings.xml`.
 - Etkileşimli öğelerde en az `48.dp` dokunma hedefi sağla. Standart bileşenlerin erişilebilirlik semantiğini koru ve yalnızca gerektiğinde tamamla.
 
-```kotlin
-// ❌ BAD
-Icon(Icons.Default.Delete, contentDescription = "Sil")
-
-// ✅ GOOD
-Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.delete))
-```
-
-## Coroutines & UI events (`ui/`)
-
-- Uzun işler `viewModelScope.launch`; GlobalScope yok.
-- Snackbar: sealed `TaskUserMessage` (string resource ID / lokalize string değil); UI `stringResource` ile çevirir.
-- Gösterince `TaskUserAction.UserMessageShown` → `userMessage = null`.
-- ViewModel’e `Context` / `Resources` koyma.
-- `collectAsStateWithLifecycle()`; `uiState.userMessage` için `LaunchedEffect`.
-- Ephemeral UI (filtre, dropdown) Compose `remember` ile kalabilir.
-
-```kotlin
-// ❌ BAD
-_events.send(BackupFailed)
-uiState.copy(userMessage = "Yedek başarısız")
-
-// ✅ GOOD
-controls.update { it.copy(userMessage = TaskUserMessage.BackupFailed) }
-onAction(TaskUserAction.UserMessageShown)
-```
-
 ## Domain & Data
 
 - Domain: saf Kotlin; `domain/model`, `domain/repository`. UseCase `operator fun invoke`. Calculator’lar pure. Tarih: `java.time`.
 - Entity + Dao yalnızca `data/local`. Mapping: `data/mapper/EntityMappers`.
+- Günlük kayıtlarını `journal_entries` tablosunda tut. Fatura ve abonelik hatırlatmalarında Finans alanındaki mevcut tekrarlayan görev modelini ve `CreateBillReminderUseCase` akışını kullan.
 - Room şeması değiştiğinde `TaskDatabase` sürümünü artır ve projenin `fallbackToDestructiveMigration` kararını koru. Bu geçiş yerel veritabanını yeniden oluşturur. Veri sürekliliği JSON yedek ve G1 eşitleme ile sağlanır.
-- Gözlemlenen sorgularda `Flow`, tek seferlik sorgu ve yazmalarda `suspend` kullan. Kullanıcı tercihlerini DataStore’da, eşitleme parolalarını mevcut `SyncSecretsStore` üzerinden tut.
-
-```kotlin
-// ❌ BAD
-class AddTaskUseCase(private val dao: TaskDao)
-
-// ✅ GOOD
-class AddTaskUseCase(private val taskRepository: TaskRepository)
-```
+- Gözlemlenen sorgularda `Flow`, tek seferlik sorgu ve yazmalarda `suspend` kullan. Kullanıcı tercihlerini DataStore’da tut.
 
 ## Yedek & URI güvenliği (`data/backup`, `data/sync`)
 
@@ -153,17 +89,10 @@ class AddTaskUseCase(private val taskRepository: TaskRepository)
 - JSON yedek biçimi değiştiğinde `BackupFormats.VERSION` değerini artır. Yeni alanlara eski yedekler için varsayılan değer ver ve desteklenen sürümden daha yeni içeriği reddet.
 - Yeni ekleri ayrı konumlara yaz ve kayıtları `database.withTransaction` içinde değiştir. İşlem başarısız olursa yeni dosyaları temizle. Commit sonrası eski ekleri temizle ve alarmları yeniden planla.
 - Yedek ve klasör eşitleme hedeflerine kullanıcının seçtiği SAF `Uri` üzerinden eriş. Sonradan tekrar kullanılacak URI’ler için kalıcı erişim izni al. Ek dosyalarını uygulamaya özel depoda tut.
-- Eşitleme parolalarını `SyncSecretsStore` üzerinden yönet ve gizli değerleri loglardan uzak tut.
+- Eşitleme için `GatedSyncTransport` üzerinden yalnızca kullanıcı tarafından etkinleştirilen SAF DocumentTree ve WebDAV taşıyıcılarını kullan. WorkManager gönderimi ve onaylı geri yükleme için mevcut eşitleme akışını kullan.
+- Eşitleme parolalarını `SyncSecretsStore` üzerinden yönet. Parolaları veya anahtarları loglama ve DataStore’a düz metin olarak yazma.
 - Otomatik gönderimde yalnızca boş hedefe veya hedefte bu cihazın son gönderdiği ya da onaylayarak aldığı kopya varsa yaz. Uzak kopyayı yerelde geri yüklemeden önce önizleme ve kullanıcı onayı al.
 - Parse hataları → `TaskUserMessage.BackupFailed`.
-
-```kotlin
-// ❌ BAD
-File("/sdcard/backup.json").writeText(json)
-
-// ✅ GOOD
-context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
-```
 
 ## Bildirimler & alarmlar (`notification/`)
 
@@ -188,14 +117,6 @@ context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()
 - Veri: domain `TaskRepository`. Güncelleme: `WidgetRefresher` / `updateAll()`.
 - Yalnızca Glance API (`GlanceModifier`, Glance `LazyColumn`, `actionRunCallback`). Compose Material kullanma.
 
-```kotlin
-// ❌ BAD — Compose Material
-Text("Bugün", style = MaterialTheme.typography.titleMedium)
-
-// ✅ GOOD — Glance
-Text(text = "Bugün", style = TextStyle(fontWeight = FontWeight.Bold))
-```
-
 ## Hilt (`di/`)
 
 - `@HiltAndroidApp` (`LifeOsApplication`), `@AndroidEntryPoint` (`MainActivity`), `@HiltViewModel`.
@@ -210,42 +131,29 @@ Text(text = "Bugün", style = TextStyle(fontWeight = FontWeight.Bold))
 - JDK 17 toolchain. Release: AGP 9.3+ `optimization { enable = true }`.
 - Baseline Profiles: `:baseline-profile` + `profileinstaller`; üretim `:app:generateBaselineProfile`.
 
-```kotlin
-// ❌ BAD
-implementation("androidx.compose.material3:material3:1.4.0")
-
-// ✅ GOOD
-implementation(platform(libs.androidx.compose.bom))
-implementation(libs.androidx.compose.material3)
-```
-
 ## Testler
 
-- Domain calculator / UseCase: JVM unit test (`app/src/test`) öncelikli. Instrumented yalnızca cihaz gerektiren davranış.
+- Yeni veya değişen domain mantığını JVM unit test ile doğrula (`app/src/test/`). Cihaz gerektiren davranış için `app/src/androidTest/` kullan.
 - JUnit4 + `org.junit.Assert`; kotest / mockk şart değilse ekleme.
 - Fake repository; deterministik `java.time` (`LocalDate.of`); `LocalDate.now()` yok.
 - Yeni UseCase ve calculator testlerini aynı pakette `*Test` adıyla yaz.
-- Değişen davranış için önce ilgili testleri çalıştır. JVM paketi için `:app:testDebugUnitTest`, lint için `:app:lintDebug` kullan. Yalnızca doküman değiştiğinde farkı ve değişen bağlantıları kontrol et.
-
-```kotlin
-val repository = FakeTaskRepository()
-val result = useCase(AddTaskParams(date = LocalDate.of(2026, 3, 10), …))
-assertEquals(1, repository.inserted.size)
-```
+- Değişen davranış için önce ilgili testleri ve değişiklik kapsamındaki doğrulama senaryolarını çalıştır. JVM paketi için `:app:testDebugUnitTest`, lint için `:app:lintDebug` kullan. Yalnızca doküman değiştiğinde farkı ve değişen bağlantıları kontrol et.
 
 ### Riskli akışlarda doğrulama senaryoları
 
-- **Yedek ve geri yükleme.** Desteklenen eski bir yedeğin açıldığını ve sonradan eklenen alanların beklenen varsayılan değerleri aldığını doğrula. Geri yükleme commit öncesinde kesilirse mevcut kayıtların ve eklerin erişilebilir kaldığını kontrol et.
+- **Yedek ve geri yükleme.** Desteklenen eski bir yedeğin açıldığını ve sonradan eklenen alanların beklenen varsayılan değerleri aldığını doğrula. Geri yükleme commit öncesinde kesilirse mevcut kayıtların ve eklerin erişilebilir kaldığını kontrol et. Room veritabanını yeniden oluşturan bir güncellemeyi yayımlamadan önce eski uygulama sürümünün ürettiği yedeği yeni sürümde geri yükleyerek doğrula.
 - **Eşitleme.** Uzak kopya bu cihazın son gönderdiği veya kullanıcı onayıyla geri yüklediği kopyadan farklıysa otomatik gönderimin uzak kopyayı koruduğunu ve akışın manuel inceleme gerektirdiğini doğrula.
 - **Bildirim ve izinler.** Bildirim veya kesin alarm izni reddedildiğinde ya da sonradan kaldırıldığında uygulamanın çalışmaya devam ettiğini ve ayarlardan dönünce gösterilen izin durumunun yenilendiğini doğrula. Saat dilimi değişikliğinden sonra etkilenen hatırlatmaların beklenen zamanda tetiklenecek şekilde yeniden planlandığını kontrol et.
 
-## Yapma
+## Proje kapsamı
 
-- Compose içinde repository / Dao çağırma
-- Version’ı `build.gradle.kts` içine hardcode etme
-- kapt ekleme (KSP kullan)
-- Glance içinde Compose Material API kullanma
-- Yedek / sync için ham `File` yolu yazma (SAF `Uri`)
-- Parola / anahtar loglama veya düz metin DataStore’a yazma
-- Java kaynağı ekleme
-- Genel sosyal feed / beğeni grafiği; tam e-posta istemcisi; tam banka agregasyonu
+- Yeni kaynak kodu Kotlin ile yaz.
+- Genel sosyal feed, beğeni grafiği, tam e-posta istemcisi veya tam banka agregasyonu ekleme.
+
+## Kod haritası
+
+- Kotlin kaynak kökü `app/src/main/java/com/example/lifeos/`. Aşağıdaki paketler bu köke göre verilmiştir.
+- Ana navigasyon `ui/navigation/ReminderNavHost`. Bugün ve Plan için `ui/screens/MainScreen` ile `ui/TaskViewModel` üzerinden başla.
+- Projeler `ui/catalog/CatalogViewModel`, günlük `ui/journal/JournalViewModel`, ayarlar `ui/settings/SettingsViewModel`.
+- Tekrar ve planlama `domain/RepeatOccurrenceCalculator` ve `domain/usecase`.
+- Yedek ve eşitleme `data/backup/BackupManager` ve `data/sync/G1AutoSyncWorker`. Eşitleme kuralları `domain/sync` altında.
