@@ -3,6 +3,8 @@ package com.example.lifeos.data.local
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.lifeos.data.local.dao.AssetDao
 import com.example.lifeos.data.local.dao.AttachmentDao
 import com.example.lifeos.data.local.dao.CategoryDao
@@ -43,9 +45,7 @@ import com.example.lifeos.data.local.entity.TaskEntity
         AttachmentEntity::class,
         ExpenseLogEntity::class,
     ],
-    // Şema değişince version artır; migration geçmişi tutulmaz (destructive recreate).
-    // v11: tasks.loggedMinutes (X2 odak geçmişi); v10 tags korunur
-    version = 11,
+    version = 12,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -65,6 +65,12 @@ abstract class TaskDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "reminder.db"
+
+        internal val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tasks ADD COLUMN planTime TEXT")
+            }
+        }
 
         /** Eski kurulumlardan kalan Room dosya adları (silinir, migrate edilmez). */
         val LEGACY_DATABASE_NAMES = listOf(

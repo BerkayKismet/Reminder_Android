@@ -7,8 +7,8 @@ package com.example.lifeos.domain.backup
  * Şifreli zarf (G0): [ENCRYPTED_FORMAT] + [ENCRYPTED_FORMAT_VERSION]; iç gövde yine [VERSION].
  */
 object BackupFormats {
-    /** v22: tasks.loggedMinutes (X2); v21 tags korunur */
-    const val VERSION = 22
+    /** v23: isteğe bağlı tasks.planTime (U1). */
+    const val VERSION = 23
 
     const val MIME_TYPE = "application/json"
     const val DEFAULT_FILE_NAME = "yasam-isletim-sistemi-backup.json"

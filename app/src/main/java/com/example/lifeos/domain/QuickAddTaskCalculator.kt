@@ -100,6 +100,9 @@ object QuickAddTaskCalculator {
             repeatInterval = if (recurring) 1 else 0,
             repeatType = if (recurring) RepeatType.WEEKLY else RepeatType.NONE,
             notificationTime = time,
+            planTime = resolvedTime.takeUnless {
+                kind == LifeItemKind.NOTE || kind == LifeItemKind.HABIT || isContextReminder
+            },
             hasNotification = !isContextReminder &&
                 kind != LifeItemKind.NOTE &&
                 resolvedDate != null,

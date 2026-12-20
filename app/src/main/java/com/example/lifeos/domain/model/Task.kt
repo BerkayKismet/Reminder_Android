@@ -90,6 +90,8 @@ data class Task(
     val subtasks: List<SubTask> = emptyList(),
     /** Soft-delete zamanı (epoch ms); null = aktif kayıt. */
     val deletedAt: Long? = null,
+    /** Explicit start time for a Plan block, independent of reminders. */
+    val planTime: LocalTime? = null,
 ) {
     val isInTrash: Boolean
         get() = deletedAt != null

@@ -37,6 +37,9 @@ internal object BackupTaskJson {
                         notificationTime = runCatching {
                             LocalTime.parse(obj.optString("notificationTime", "09:00"))
                         }.getOrDefault(LocalTime.of(9, 0)),
+                        planTime = obj.optString("planTime").takeIf { it.isNotBlank() }?.let {
+                            runCatching { LocalTime.parse(it) }.getOrNull()
+                        },
                         hasNotification = obj.optBoolean("hasNotification", true),
                         remindBeforeOffsets = obj.parseRemindBeforeOffsets(),
                         categoryId = obj.getLong("categoryId"),
@@ -130,6 +133,7 @@ internal object BackupTaskJson {
             .put("repeatType", task.repeatType.name)
             .put("createdAt", task.createdAt)
             .put("notificationTime", task.notificationTime.toString())
+            .put("planTime", task.planTime?.toString())
             .put("hasNotification", task.hasNotification)
             .put(
                 "remindBeforeOffsets",

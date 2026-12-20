@@ -39,6 +39,7 @@ data class TaskEditorDraft(
     val isPrivate: Boolean = false,
     val subtasks: List<SubTask> = emptyList(),
     val updatedAtEpochMillis: Long = 0L,
+    val planTime: LocalTime? = null,
 )
 
 /** Günlük editör yerel taslağı (S2). */

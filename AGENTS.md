@@ -6,6 +6,9 @@ Bu dosya LifeOS’un mimari kararlarını ve IDE/ajan çalışma kurallarını t
 
 - İlgili kodu, testleri ve dokümanları incele. Düzenleme öncesi çalışma ağacındaki mevcut farklara bak ve kullanıcı değişikliklerini koru.
 - İstenen davranışı mevcut giriş noktalarından uygula. Var olan bileşenleri, use case’leri ve adaptörleri uygun olduklarında yeniden kullan. Farkı görev kapsamıyla sınırlı tut.
+- Araç keşfini gereken araçlarla sınırla. Aramayı ilgili paket ve sembollerden başlat. Dosyanın tamamını, daha geniş bağlam karar için gerektiğinde oku.
+- İlgili düzenlemeleri tamamla, değişiklik farkını ve `git diff --check` sonucunu incele, ardından hedefli doğrulamayı çalıştır. Tam test paketi ve lint için aşağıdaki Testler bölümünü izle.
+- Derleme ve test çıktılarında sonuçları, test sayılarını ve ilgili hataları özetle. Ayrıntılı günlükleri hata teşhisi gerektiğinde aç.
 - Değişen davranışı hedefli test veya kontrolle doğrula. Sonuçta çalıştırılan kontrolleri ve doğrulanamayan noktaları belirt.
 
 ## Doküman haritası
@@ -79,7 +82,7 @@ di/ → Hilt ile arayüzleri uygulamalara bağlar
 - Domain: saf Kotlin; `domain/model`, `domain/repository`. UseCase `operator fun invoke`. Calculator’lar pure. Tarih: `java.time`.
 - Entity + Dao yalnızca `data/local`. Mapping: `data/mapper/EntityMappers`.
 - Günlük kayıtlarını `journal_entries` tablosunda tut. Fatura ve abonelik hatırlatmalarında Finans alanındaki mevcut tekrarlayan görev modelini ve `CreateBillReminderUseCase` akışını kullan.
-- Room şeması değiştiğinde `TaskDatabase` sürümünü artır ve projenin `fallbackToDestructiveMigration` kararını koru. Bu geçiş yerel veritabanını yeniden oluşturur. Veri sürekliliği JSON yedek ve G1 eşitleme ile sağlanır.
+- Room şeması değiştiğinde `TaskDatabase` sürümünü artır. 11 → 12 geçişi mevcut kayıtları korur. Migration yolu olmayan sürümler için `fallbackToDestructiveMigration` geçerlidir. Veri sürekliliği için JSON yedek ve G1 eşitleme de kullanılabilir.
 - Gözlemlenen sorgularda `Flow`, tek seferlik sorgu ve yazmalarda `suspend` kullan. Kullanıcı tercihlerini DataStore’da tut.
 
 ## Yedek & URI güvenliği (`data/backup`, `data/sync`)

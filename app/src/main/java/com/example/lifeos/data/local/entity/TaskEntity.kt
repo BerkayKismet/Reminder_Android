@@ -116,4 +116,5 @@ data class TaskEntity(
     val subtasks: List<SubTask> = emptyList(),
     /** Soft-delete zamanı (epoch ms); null = aktif. */
     val deletedAt: Long? = null,
+    val planTime: LocalTime? = null,
 )

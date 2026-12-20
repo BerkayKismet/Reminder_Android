@@ -48,6 +48,7 @@ data class AddTaskForm(
     val gtdStatus: GtdStatus = GtdStatus.INBOX,
     val blockedByTaskId: Long? = null,
     val subtasks: List<SubTask> = emptyList(),
+    val planTime: LocalTime? = null,
 )
 
 fun AddTaskForm.toAddTaskParams(dateOverride: LocalDate? = this.date): AddTaskParams = AddTaskParams(
@@ -58,6 +59,7 @@ fun AddTaskForm.toAddTaskParams(dateOverride: LocalDate? = this.date): AddTaskPa
     repeatInterval = repeatInterval,
     repeatType = repeatType,
     notificationTime = notificationTime,
+    planTime = planTime,
     hasNotification = hasNotification,
     remindBeforeOffsets = remindBeforeOffsets,
     categoryId = categoryId,
@@ -98,6 +100,7 @@ fun AddTaskForm.toUpdateTaskParams(existing: Task): UpdateTaskParams = UpdateTas
     repeatInterval = repeatInterval,
     repeatType = repeatType,
     notificationTime = notificationTime,
+    planTime = planTime,
     hasNotification = hasNotification,
     remindBeforeOffsets = remindBeforeOffsets,
     categoryId = categoryId,

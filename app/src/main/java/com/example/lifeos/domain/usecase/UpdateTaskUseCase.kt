@@ -54,6 +54,7 @@ data class UpdateTaskParams(
     val gtdStatus: GtdStatus = GtdStatus.INBOX,
     val blockedByTaskId: Long? = null,
     val subtasks: List<SubTask> = emptyList(),
+    val planTime: LocalTime? = existing.planTime,
 )
 
 data class UpdateTaskResult(
@@ -101,6 +102,7 @@ class UpdateTaskUseCase @Inject constructor(
             repeatInterval = if (repeating) params.repeatInterval else 0,
             repeatType = if (repeating) params.repeatType else RepeatType.NONE,
             notificationTime = params.notificationTime,
+            planTime = params.planTime.takeIf { resolvedDate != null && !isHabit && !isNote && !isContextReminder },
             hasNotification = UndatedInboxRules.shouldEnableNotification(
                 kind = params.kind,
                 date = resolvedDate,

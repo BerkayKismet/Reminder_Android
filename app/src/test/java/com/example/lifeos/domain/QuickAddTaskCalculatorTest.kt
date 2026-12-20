@@ -74,8 +74,17 @@ class QuickAddTaskCalculatorTest {
         assertEquals("doktor", params?.title)
         assertEquals(LocalDate.of(2026, 3, 11), params?.date)
         assertEquals(LocalTime.of(15, 0), params?.notificationTime)
+        assertEquals(LocalTime.of(15, 0), params?.planTime)
         assertEquals(listOf(0), params?.remindBeforeOffsets)
         assertEquals(LifeItemKind.TASK, params?.kind)
+    }
+
+    @Test
+    fun datedTaskWithoutExplicitTimeHasNoPlanTime() {
+        val params = plan("yarın market")
+        assertEquals(LocalDate.of(2026, 3, 11), params?.date)
+        assertEquals(LocalTime.of(9, 0), params?.notificationTime)
+        assertNull(params?.planTime)
     }
 
     @Test

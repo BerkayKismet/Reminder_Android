@@ -150,6 +150,7 @@ fun AddTaskScreen(
                     ?: defaultNotificationTime
                 planned?.let {
                     itemKind = it.kind
+                    planTime = it.planTime
                     contextTrigger = it.contextTrigger
                     it.placeKey?.let { key -> placeKey = key }
                     selectedCategoryId = it.categoryId
@@ -187,14 +188,10 @@ fun AddTaskScreen(
         }
     }
 
-    val showTimePicker = remember { mutableStateOf(value = false) }
+    val pickingPlanTime = rememberSaveable { mutableStateOf<Boolean?>(null) }
     val showDatePicker = remember { mutableStateOf(value = false) }
     val showSaveTemplateDialog = remember { mutableStateOf(value = false) }
     val templateName = remember { mutableStateOf(value = "") }
-    val timePickerState = rememberTimePickerState(
-        initialHour = state.notificationTime.hour,
-        initialMinute = state.notificationTime.minute,
-    )
     val datePickerState = rememberDatePickerState(
         initialSelectedDateMillis = (state.taskDate ?: LocalDate.now())
             .atStartOfDay(ZoneOffset.UTC)
@@ -229,15 +226,27 @@ fun AddTaskScreen(
         }
     }
 
-    if (showTimePicker.value) {
+    pickingPlanTime.value?.let { forPlan ->
+        val initialTime = if (forPlan) {
+            state.planTime ?: state.notificationTime
+        } else {
+            state.notificationTime
+        }
+        val timePickerState = rememberTimePickerState(
+            initialHour = initialTime.hour,
+            initialMinute = initialTime.minute,
+        )
         TimePickerDialog(
-            onCancel = { showTimePicker.value = false },
+            title = stringResource(if (forPlan) R.string.plan_time else R.string.notification_time),
+            onCancel = { pickingPlanTime.value = null },
             onConfirm = {
-                state.notificationTime = LocalTime.of(
-                    timePickerState.hour,
-                    timePickerState.minute,
-                )
-                showTimePicker.value = false
+                val time = LocalTime.of(timePickerState.hour, timePickerState.minute)
+                if (forPlan) {
+                    state.planTime = time
+                } else {
+                    state.notificationTime = time
+                }
+                pickingPlanTime.value = null
             },
         ) {
             TimePicker(state = timePickerState)
@@ -288,6 +297,7 @@ fun AddTaskScreen(
                                 state.selectedCategoryId = reset.selectedCategoryId
                                 state.hasNotification = reset.hasNotification
                                 state.notificationTime = reset.notificationTime
+                                state.planTime = reset.planTime
                                 state.isRepeating = reset.isRepeating
                                 state.repeatType = reset.repeatType
                                 state.customInterval = reset.customInterval
@@ -349,7 +359,8 @@ fun AddTaskScreen(
             onManageCategories = onManageCategories,
             onAddAttachment = onAddAttachment,
             onDeleteAttachment = onDeleteAttachment,
-            onPickTime = { showTimePicker.value = true },
+            onPickTime = { pickingPlanTime.value = false },
+            onPickPlanTime = { pickingPlanTime.value = true },
             onPickOtherDate = { showDatePicker.value = true },
             onSaveTemplateClick = {
                 templateName.value = state.taskItem.trim()
@@ -441,6 +452,7 @@ private fun AddTaskEditorForm(
     onAddAttachment: (Uri, String?, String?) -> Unit,
     onDeleteAttachment: (Long) -> Unit,
     onPickTime: () -> Unit,
+    onPickPlanTime: () -> Unit,
     onPickOtherDate: () -> Unit,
     onSaveTemplateClick: () -> Unit,
     onSaveTask: () -> Unit,
@@ -510,6 +522,9 @@ private fun AddTaskEditorForm(
         }
         if ((state.itemKind != LifeItemKind.NOTE) && (state.itemKind != LifeItemKind.REMINDER)) {
             AddTaskDateSection(state = state, onPickOtherDate = onPickOtherDate)
+            if (state.taskDate != null && (state.itemKind == LifeItemKind.TASK || state.itemKind == LifeItemKind.EVENT)) {
+                AddTaskPlanTimeSection(state = state, onPickTime = onPickPlanTime)
+            }
             AddTaskNotificationSection(state = state, onPickTime = onPickTime)
             if (showAdvanced) AddTaskRepeatSection(state = state)
         }

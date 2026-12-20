@@ -11,7 +11,7 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 | Bu README | Ürün özeti, tamamlanan özellikler, kurulum, izinler |
 | [AGENTS.md](AGENTS.md) | Proje mimarisi, kod sözleşmeleri ve IDE/ajan çalışma kuralları |
 
-Çekirdek + H–P + **Faz Q** (Q1–Q5) tamam. Room **11** (güncel şema; migration yok, destructive recreate), yedek **v22**. S1–S3, S5–S10, **T1**–**T11**, **X2**–**X3** eklendi.
+Çekirdek + H–P + **Faz Q** (Q1–Q5) tamam. Room **12** (güncel şema, 11 → 12 geçişi yerel veriyi korur), yedek **v23**. S1–S3, S5–S10, **T1**–**T11**, **X2**–**X3** eklendi.
 
 ## Özellikler
 
@@ -54,6 +54,7 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 ### Bugün, Plan, Alanlar
 - **Bugün** hub: gecikenler (toplu bugüne/yarına), görevler, etkinlikler, alışkanlıklar (üst üste gün), not inbox, bağlamlı hatırlatmalar, iletişim / bakım şeritleri, yük özeti, **bugün bitti** boş hali; tür/rutin chip’ler “Daha fazla” altında
 - **Plan** tek sekmede Takvim | Ajanda; geniş ekranda takvim + liste
+- **Plan saati ve bildirim saati** (U1). Tarihli görev ve etkinliklerde plan saati zaman bloğunun başlangıcını, bildirim saati hatırlatmayı belirler. Bildirim kapalıyken blok kalır. Plan saati boşsa blok oluşmaz.
 - Zaman blokları (`estimatedMinutes` / EVENT) ve haftalık yoğunluk ısı şeridi
 - Takvimde etkinlik ve **doğum günü** işaretleri
 - **Alanlar** yaşam alanı omurgası; **Daha fazla** hub (İnsanlar, Varlıklar, Finans, Projeler, Yerler, paylaşılan listeler, yedek, ayarlar)
@@ -85,8 +86,8 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 - Günlük digest; widget ile aynı truth
 
 ### Veri, yedek ve süreklilik
-- Room + DataStore; internet gerekmez. Şema değişince yerel DB yeniden oluşur — süreklilik yedek/sync ile
-- JSON yedek **v22** (`loggedMinutes` / X2; v21 `tags` korunur) ve .ics içe/dışa aktarma
+- Room + DataStore, çevrimdışı çalışır. Geçiş tanımlanmayan şema değişikliklerinde veri sürekliliği yedek ve eşitlemeyle sağlanır.
+- JSON yedek **v23** (`planTime` / U1; önceki yedeklerde plan saati boş açılır) ve .ics içe/dışa aktarma
 - Opt-in şifreli yedek (PBKDF2 + AES-GCM zarf). **Yedeği denetle** (S5): geri yüklemeden önce sürüm, tarih, kayıt/ek sayıları ve ek bütünlüğü (eksik/bozuk içerik) görünür; yanlış parola veya bozuk dosyada tekrar deneyebilir veya başka dosya seçebilirsin. Geri yükleme açık onayla başlar.
 - **Sürümlü yedekler** (S6): seçilen SAF klasöründe tarihli şifreli kopyalar listelenir; yeni kopya yazıldıktan sonra okunup doğrulanır. Doğrulama başarısızsa yalnızca yeni dosya silinir, son sağlam kopya korunur.
 - Opt-in sync: **SAF DocumentTree** veya **WebDAV** (varsayılan kapalı). WorkManager, uzak hedef boşsa veya kopya bu cihazın son gönderdiği ya da onaylayarak aldığı kopyaysa şifreli yedek gönderir. Diğer uzak kopyalar manuel inceleme bekler. Uzak kopyayı yerelde geri yüklemek için önizleme ve onay gerekir.

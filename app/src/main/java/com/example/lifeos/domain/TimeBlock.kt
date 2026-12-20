@@ -22,10 +22,10 @@ object TimeBlockPlanner {
                         it.kind == LifeItemKind.EVENT ||
                         it.kind == LifeItemKind.REMINDER)
             }
-            .map { task ->
+            .mapNotNull { task ->
+                val start = task.planTime ?: return@mapNotNull null
                 val minutes = task.estimatedMinutes?.takeIf { it > 0 }
                     ?: if (task.kind == LifeItemKind.EVENT) 60 else 30
-                val start = task.notificationTime
                 val end = start.plusMinutes(minutes.toLong())
                 TimeBlock(task = task, start = start, end = end, minutes = minutes)
             }

@@ -63,7 +63,7 @@ Her yeni ekranın tek bir amacı olsun. Aşağıdakiler kullanıcı açısından
 
 Önce zaman bilgisini netleştirelim. Boşluk önerileri ve otomatik planlama bu ayrımlara dayansın.
 
-- [ ] **U1 · Plan saati ve bildirim saati** — 14.00’te başlayacak bir işi 13.30’da hatırlatabilirim. Bildirimi kapatınca blok 14.00’te kalır, saatsiz iş varsayılan saatten blok üretmez.
+- [x] **U1 · Plan saati ve bildirim saati** — 14.00’te başlayacak bir işi 13.30’da hatırlatabilirim. Bildirimi kapatınca blok 14.00’te kalır, saatsiz iş varsayılan saatten blok üretmez.
 - [ ] **U2 · Son teslim tarihi** — Cuma teslimli işi çarşambaya planlayabilirim. İş gününü cumartesiye aldığımda teslim tarihi korunur ve aşım görünür.
 - [ ] **U3 · Tam gün ve çok günlük etkinlik** — Gece yarısını geçen etkinlik iki günün doğru saatlerinde görünür. Tam günlük kayıt saatli boşlukları yanlışlıkla doldurmaz.
 - [ ] **U4 · Haftalık çizelge** — Plan’da yedi günü saat ekseninde görebilir, bloğu sürükleyerek veya saat seçerek taşıyabilirim. Geri alınca alarm da eski saatine döner.

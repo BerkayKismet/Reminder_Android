@@ -4,7 +4,6 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -18,7 +17,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.FilterChip
@@ -70,6 +68,7 @@ internal fun AddTaskDateSection(
                 selected = state.taskDate == null,
                 onClick = {
                     state.taskDate = null
+                    state.planTime = null
                     state.hasNotification = false
                     state.isRepeating = false
                 },
@@ -120,6 +119,30 @@ internal fun AddTaskDateSection(
 }
 
 @Composable
+internal fun AddTaskPlanTimeSection(
+    state: AddTaskEditorState,
+    onPickTime: () -> Unit,
+) {
+    val time = state.planTime
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = onPickTime, modifier = Modifier.weight(1f)) {
+            Text(
+                if (time == null) {
+                    stringResource(R.string.plan_time_unset)
+                } else {
+                    stringResource(R.string.plan_time_value, time.format(DateTimeFormatter.ofPattern("HH:mm")))
+                },
+            )
+        }
+        if (time != null) {
+            TextButton(onClick = { state.planTime = null }) {
+                Text(stringResource(R.string.plan_time_clear))
+            }
+        }
+    }
+}
+
+@Composable
 internal fun AddTaskNotificationSection(
     state: AddTaskEditorState,
     onPickTime: () -> Unit,
@@ -157,22 +180,14 @@ private fun AddTaskNotificationDetails(
     state: AddTaskEditorState,
     onPickTime: () -> Unit,
 ) {
-    OutlinedTextField(
-        value = state.notificationTime.format(DateTimeFormatter.ofPattern("HH:mm")),
-        onValueChange = {},
-        readOnly = true,
-        label = { Text(stringResource(R.string.notification_time)) },
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 12.dp)
-            .clickable(onClick = onPickTime),
-        trailingIcon = {
-            Icon(
-                imageVector = Icons.Default.AccessTime,
-                contentDescription = stringResource(R.string.select_time),
-            )
-        },
-    )
+    TextButton(onClick = onPickTime) {
+        Text(
+            stringResource(
+                R.string.notification_time_value,
+                state.notificationTime.format(DateTimeFormatter.ofPattern("HH:mm")),
+            ),
+        )
+    }
     Text(
         text = stringResource(R.string.remind_before_label),
         fontSize = 14.sp,

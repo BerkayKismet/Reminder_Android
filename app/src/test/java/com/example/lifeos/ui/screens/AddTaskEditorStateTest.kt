@@ -19,6 +19,27 @@ import org.junit.Test
 
 class AddTaskEditorStateTest {
 
+    @Test
+    fun draftAndFormKeepPlanTimeWhenNotificationIsDisabled() {
+        val state = AddTaskEditorState().apply {
+            taskItem = "Toplantı"
+            selectedCategoryId = 1L
+            taskDate = LocalDate.of(2026, 12, 10)
+            planTime = LocalTime.of(14, 0)
+            notificationTime = LocalTime.of(13, 30)
+            hasNotification = false
+        }
+        val restored = AddTaskEditorState()
+        restored.applyDraft(state.toDraftSnapshot(editingTaskId = null))
+
+        val form = requireNotNull(
+            restored.buildFormOrNull(emptyList(), UserPreferences(), editingTask = null),
+        )
+        assertEquals(LocalTime.of(14, 0), form.planTime)
+        assertEquals(LocalTime.of(13, 30), form.notificationTime)
+        assertFalse(form.hasNotification)
+    }
+
     private val homePlace = Place(
         id = 1,
         key = SavedPlaceKeys.HOME,

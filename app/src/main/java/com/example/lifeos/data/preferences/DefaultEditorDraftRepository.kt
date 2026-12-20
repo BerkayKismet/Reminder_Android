@@ -71,6 +71,7 @@ internal fun encodeTaskDraft(draft: TaskEditorDraft): String =
         .put("kind", draft.kind.name)
         .put("categoryId", draft.categoryId)
         .put("notificationTime", draft.notificationTime.toString())
+        .put("planTime", draft.planTime?.toString())
         .put("hasNotification", draft.hasNotification)
         .put(
             "remindBeforeOffsets",
@@ -134,6 +135,9 @@ internal fun decodeTaskDraft(raw: String): TaskEditorDraft? = runCatching {
         notificationTime = runCatching {
             LocalTime.parse(obj.optString("notificationTime", "09:00"))
         }.getOrDefault(LocalTime.of(9, 0)),
+        planTime = obj.optString("planTime").takeIf { it.isNotBlank() }?.let {
+            runCatching { LocalTime.parse(it) }.getOrNull()
+        },
         hasNotification = obj.optBoolean("hasNotification", true),
         remindBeforeOffsets = obj.optJSONArray("remindBeforeOffsets").toIntList()
             .ifEmpty { listOf(0) },

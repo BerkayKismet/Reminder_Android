@@ -956,4 +956,9 @@
     <string name="multiline_add_created_checklist">Kontrol listesi eklendi</string>
     <string name="multiline_add_detect_hint">Birden fazla satır · önizle</string>
     <string name="share_capture_editor_hint">Paylaşımdan açıldı — düzenleyip kaydedebilirsin</string>
+    <string name="notification_time_value">Bildirim saati %1$s</string>
+    <string name="plan_time">Plan saati</string>
+    <string name="plan_time_unset">Plan saati ekle</string>
+    <string name="plan_time_value">Plan saati %1$s</string>
+    <string name="plan_time_clear">Plan saatini kaldır</string>
 </resources>

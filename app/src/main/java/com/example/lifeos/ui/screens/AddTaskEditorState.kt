@@ -50,6 +50,7 @@ internal class AddTaskEditorState {
     var customInterval by mutableStateOf("1")
     var hasNotification by mutableStateOf(value = true)
     var notificationTime by mutableStateOf<LocalTime>(LocalTime.of(9, 0))
+    var planTime by mutableStateOf<LocalTime?>(null)
     var remindBeforeOffsets by mutableStateOf(setOf(0))
     var selectedCategoryId by mutableStateOf<Long?>(null)
     var selectedPersonId by mutableStateOf<Long?>(null)
@@ -122,6 +123,7 @@ internal class AddTaskEditorState {
         customInterval = draft.repeatInterval.coerceAtLeast(1).toString()
         hasNotification = draft.hasNotification
         notificationTime = draft.notificationTime
+        planTime = draft.planTime
         remindBeforeOffsets = ReminderOffsets.normalize(draft.remindBeforeOffsets).toSet()
         selectedCategoryId = draft.categoryId
         selectedPersonId = draft.personId
@@ -146,6 +148,7 @@ internal class AddTaskEditorState {
             kind = itemKind,
             categoryId = selectedCategoryId,
             notificationTime = notificationTime,
+            planTime = planTime,
             hasNotification = hasNotification,
             remindBeforeOffsets = ReminderOffsets.normalize(remindBeforeOffsets),
             isRepeating = isRepeating,
@@ -219,6 +222,7 @@ internal class AddTaskEditorState {
             repeatInterval = interval,
             repeatType = if (isRepeating && timedKind) repeatType else RepeatType.NONE,
             notificationTime = notificationTime,
+            planTime = planTime,
             hasNotification = when {
                 itemKind == LifeItemKind.NOTE || isContextReminder -> false
                 else -> hasNotification
@@ -398,6 +402,7 @@ internal fun createAddTaskEditorState(
         else -> editingTask?.hasNotification ?: true
     }
     state.notificationTime = editingTask?.notificationTime ?: defaultNotificationTime
+    state.planTime = editingTask?.planTime
     state.remindBeforeOffsets = ReminderOffsets.normalize(
         editingTask?.remindBeforeOffsets ?: listOf(defaultRemindBeforeMinutes),
     ).toSet()
