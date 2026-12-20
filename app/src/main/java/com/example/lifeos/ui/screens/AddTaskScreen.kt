@@ -163,6 +163,7 @@ fun AddTaskScreen(
                     if (it.isRepeating) {
                         isRepeating = true
                         repeatType = it.repeatType
+                        applyRepeatOptions(it.repeatOptions)
                         customInterval = it.repeatInterval.coerceAtLeast(1).toString()
                     }
                 }
@@ -189,35 +190,45 @@ fun AddTaskScreen(
     }
 
     val pickingPlanTime = rememberSaveable { mutableStateOf<Boolean?>(null) }
-    val showDatePicker = remember { mutableStateOf(value = false) }
+    val dateField = rememberSaveable { mutableStateOf<EditorDateField?>(null) }
     val showSaveTemplateDialog = remember { mutableStateOf(value = false) }
     val templateName = remember { mutableStateOf(value = "") }
-    val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = (state.taskDate ?: LocalDate.now())
-            .atStartOfDay(ZoneOffset.UTC)
-            .toInstant()
-            .toEpochMilli(),
-    )
-
-    if (showDatePicker.value) {
+    dateField.value?.let { field ->
+        val selectedDate = when (field) {
+            EditorDateField.PLAN -> state.taskDate
+            EditorDateField.DEADLINE -> state.deadlineDate
+            EditorDateField.REPEAT_END -> state.repeatOptions.endDate
+        }
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = (selectedDate ?: state.taskDate ?: LocalDate.now())
+                .atStartOfDay(ZoneOffset.UTC)
+                .toInstant()
+                .toEpochMilli(),
+        )
         DatePickerDialog(
-            onDismissRequest = { showDatePicker.value = false },
+            onDismissRequest = { dateField.value = null },
             confirmButton = {
                 TextButton(
                     onClick = {
                         datePickerState.selectedDateMillis?.let { millis ->
-                            state.taskDate = Instant.ofEpochMilli(millis)
+                            val date = Instant.ofEpochMilli(millis)
                                 .atZone(ZoneOffset.UTC)
                                 .toLocalDate()
+                            when (field) {
+                                EditorDateField.PLAN -> state.taskDate = date
+                                EditorDateField.DEADLINE -> state.deadlineDate = date
+                                EditorDateField.REPEAT_END ->
+                                    state.repeatOptions = state.repeatOptions.copy(endDate = date)
+                            }
                         }
-                        showDatePicker.value = false
+                        dateField.value = null
                     },
                 ) {
                     Text(stringResource(R.string.ok))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker.value = false }) {
+                TextButton(onClick = { dateField.value = null }) {
                     Text(stringResource(R.string.cancel))
                 }
             },
@@ -298,8 +309,11 @@ fun AddTaskScreen(
                                 state.hasNotification = reset.hasNotification
                                 state.notificationTime = reset.notificationTime
                                 state.planTime = reset.planTime
+                                state.allDayEventDays = reset.allDayEventDays
+                                state.deadlineDate = reset.deadlineDate
                                 state.isRepeating = reset.isRepeating
                                 state.repeatType = reset.repeatType
+                                state.applyRepeatOptions(reset.repeatOptions)
                                 state.customInterval = reset.customInterval
                                 state.remindBeforeOffsets = reset.remindBeforeOffsets
                                 state.isStarred = reset.isStarred
@@ -361,7 +375,9 @@ fun AddTaskScreen(
             onDeleteAttachment = onDeleteAttachment,
             onPickTime = { pickingPlanTime.value = false },
             onPickPlanTime = { pickingPlanTime.value = true },
-            onPickOtherDate = { showDatePicker.value = true },
+            onPickOtherDate = { dateField.value = EditorDateField.PLAN },
+            onPickDeadline = { dateField.value = EditorDateField.DEADLINE },
+            onPickRepeatEnd = { dateField.value = EditorDateField.REPEAT_END },
             onSaveTemplateClick = {
                 templateName.value = state.taskItem.trim()
                 showSaveTemplateDialog.value = true
@@ -427,6 +443,8 @@ private fun SaveTemplateDialog(
     )
 }
 
+private enum class EditorDateField { PLAN, DEADLINE, REPEAT_END }
+
 @Composable
 private fun AddTaskEditorForm(
     innerPadding: PaddingValues,
@@ -454,6 +472,8 @@ private fun AddTaskEditorForm(
     onPickTime: () -> Unit,
     onPickPlanTime: () -> Unit,
     onPickOtherDate: () -> Unit,
+    onPickDeadline: () -> Unit,
+    onPickRepeatEnd: () -> Unit,
     onSaveTemplateClick: () -> Unit,
     onSaveTask: () -> Unit,
 ) {
@@ -522,11 +542,23 @@ private fun AddTaskEditorForm(
         }
         if ((state.itemKind != LifeItemKind.NOTE) && (state.itemKind != LifeItemKind.REMINDER)) {
             AddTaskDateSection(state = state, onPickOtherDate = onPickOtherDate)
-            if (state.taskDate != null && (state.itemKind == LifeItemKind.TASK || state.itemKind == LifeItemKind.EVENT)) {
+            if (state.itemKind == LifeItemKind.TASK) {
+                AddTaskDeadlineSection(state = state, onPickDate = onPickDeadline)
+            }
+            if (state.itemKind == LifeItemKind.EVENT) {
+                AddTaskAllDaySection(state)
+            }
+            val isTimedEvent = state.itemKind == LifeItemKind.EVENT && state.allDayEventDays == null
+            if (state.taskDate != null && (state.itemKind == LifeItemKind.TASK || isTimedEvent)) {
                 AddTaskPlanTimeSection(state = state, onPickTime = onPickPlanTime)
+                if (isTimedEvent) AddTaskDurationField(state)
             }
             AddTaskNotificationSection(state = state, onPickTime = onPickTime)
-            if (showAdvanced) AddTaskRepeatSection(state = state)
+            if ((showAdvanced || state.isRepeating) && !state.isSeriesMember &&
+                state.itemKind != LifeItemKind.HABIT && state.taskDate != null
+            ) {
+                AddTaskRepeatSection(state = state, onPickEndDate = onPickRepeatEnd)
+            }
         }
         AddTaskTagsSection(state = state)
         TextButton(

@@ -1,14 +1,98 @@
 package com.example.lifeos.domain
 
+import com.example.lifeos.domain.model.MonthlyRepeatPattern
+import com.example.lifeos.domain.model.RepeatOptions
 import com.example.lifeos.domain.model.RepeatType
+import com.example.lifeos.domain.model.Task
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import java.time.temporal.TemporalAdjusters
 
 /**
  * Pure scheduling rules for repeating tasks.
  * Kept free of Android/Room dependencies so it can be unit-tested.
  */
 object RepeatOccurrenceCalculator {
+
+    fun firstOnOrAfter(
+        start: LocalDate,
+        type: RepeatType,
+        options: RepeatOptions,
+    ): LocalDate = when {
+        type == RepeatType.WEEKLY && options.weekDaysMask != 0 ->
+            FlexibleRepeatRules.nextOnOrAfter(start, FlexibleRepeatRules.fromMask(options.weekDaysMask))
+                ?: start
+        type == RepeatType.MONTHLY && options.monthlyPattern != MonthlyRepeatPattern.DAY_OF_MONTH ->
+            monthlyDate(start, options.monthlyPattern).takeUnless { it.isBefore(start) }
+                ?: monthlyDate(start.plusMonths(1), options.monthlyPattern)
+        else -> start
+    }
+
+    fun seriesDates(
+        anchor: LocalDate,
+        type: RepeatType,
+        repeatInterval: Int,
+        options: RepeatOptions,
+    ): Sequence<LocalDate> {
+        if (type == RepeatType.NONE) return emptySequence()
+        val interval = repeatInterval.coerceAtLeast(1)
+        val days = FlexibleRepeatRules.fromMask(options.weekDaysMask)
+        val futureDates = when {
+            type == RepeatType.WEEKLY && days.isNotEmpty() -> {
+                val anchorWeek = anchor.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                generateSequence(anchorWeek) { it.plusWeeks(interval.toLong()) }
+                    .flatMap { week -> days.asSequence().map { week.plusDays(it.ordinal.toLong()) } }
+                    .dropWhile { !it.isAfter(anchor) }
+            }
+            type == RepeatType.MONTHLY && options.monthlyPattern != MonthlyRepeatPattern.DAY_OF_MONTH ->
+                generateSequence(anchor.withDayOfMonth(1)) { it.plusMonths(interval.toLong()) }
+                    .map { monthlyDate(it, options.monthlyPattern) }
+                    .dropWhile { !it.isAfter(anchor) }
+            else -> generateSequence(1L) { it + 1 }
+                .mapNotNull { occurrenceAt(anchor, type, interval, it) }
+        }
+        return (sequenceOf(anchor) + futureDates)
+            .take(options.totalOccurrences ?: Int.MAX_VALUE)
+            .takeWhile { options.endDate == null || !it.isAfter(options.endDate) }
+    }
+
+    fun occursOn(task: Task, targetDate: LocalDate): Boolean {
+        val anchor = task.date ?: return false
+        if (!targetDate.isAfter(anchor)) return false
+        val options = task.repeatOptions
+        if (options == RepeatOptions()) {
+            return occursOn(anchor, task.repeatType, task.repeatInterval, targetDate)
+        }
+        return seriesDates(anchor, task.repeatType, task.repeatInterval, options)
+            .firstOrNull { !it.isBefore(targetDate) } == targetDate
+    }
+
+    fun upcomingThrough(task: Task, endInclusive: LocalDate): List<LocalDate> {
+        val anchor = task.date ?: return emptyList()
+        if (task.repeatOptions == RepeatOptions()) {
+            return occurrencesBetween(anchor, task.repeatType, task.repeatInterval, anchor, endInclusive)
+        }
+        return seriesDates(anchor, task.repeatType, task.repeatInterval, task.repeatOptions)
+            .drop(1)
+            .takeWhile { !it.isAfter(endInclusive) }
+            .take(366)
+            .toList()
+    }
+
+    private fun monthlyDate(month: LocalDate, pattern: MonthlyRepeatPattern): LocalDate = when (pattern) {
+        MonthlyRepeatPattern.DAY_OF_MONTH -> month
+        MonthlyRepeatPattern.SECOND_MONDAY ->
+            month.with(TemporalAdjusters.dayOfWeekInMonth(2, DayOfWeek.MONDAY))
+        MonthlyRepeatPattern.LAST_WORKDAY -> {
+            val last = month.with(TemporalAdjusters.lastDayOfMonth())
+            when (last.dayOfWeek) {
+                DayOfWeek.SATURDAY -> last.minusDays(1)
+                DayOfWeek.SUNDAY -> last.minusDays(2)
+                else -> last
+            }
+        }
+    }
 
     fun occursOn(
         anchorDate: LocalDate,

@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.lifeos.domain.ReminderOffsets
 import com.example.lifeos.domain.TaskTemplateRules
+import com.example.lifeos.data.mapper.RepeatOptionsStorage
 import com.example.lifeos.domain.model.RepeatType
 import com.example.lifeos.domain.model.TaskTemplate
 import com.example.lifeos.domain.repository.TaskTemplateRepository
@@ -105,6 +106,7 @@ class DefaultTaskTemplateRepository @Inject constructor(
                                     }
                             ),
                             isRepeating = obj.optBoolean("isRepeating", false),
+                            repeatOptions = RepeatOptionsStorage.decode(obj.optString("repeatOptions")),
                             repeatType = runCatching {
                                 RepeatType.valueOf(
                                     obj.optString("repeatType", RepeatType.NONE.name)
@@ -141,6 +143,7 @@ class DefaultTaskTemplateRepository @Inject constructor(
                     )
                     .put("isRepeating", template.isRepeating)
                     .put("repeatType", template.repeatType.name)
+                    .put("repeatOptions", RepeatOptionsStorage.encode(template.repeatOptions))
                     .put("repeatInterval", template.repeatInterval)
                     .put(
                         "subtaskTitles",

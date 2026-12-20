@@ -117,4 +117,7 @@ data class TaskEntity(
     /** Soft-delete zamanı (epoch ms); null = aktif. */
     val deletedAt: Long? = null,
     val planTime: LocalTime? = null,
+    val deadlineDate: LocalDate? = null,
+    val allDayEventDays: Int? = null,
+    val repeatOptions: String? = null,
 )

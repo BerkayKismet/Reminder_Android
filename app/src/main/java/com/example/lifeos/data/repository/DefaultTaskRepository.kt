@@ -4,6 +4,7 @@ import com.example.lifeos.data.local.dao.TaskDao
 import com.example.lifeos.data.mapper.toDomain
 import com.example.lifeos.data.mapper.toEntity
 import com.example.lifeos.domain.TrashRules
+import com.example.lifeos.domain.eventLastDate
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.repository.TaskRepository
 import kotlinx.coroutines.flow.Flow
@@ -163,7 +164,18 @@ class DefaultTaskRepository @Inject constructor(
     override suspend fun getEventDatesInRange(
         startDate: LocalDate,
         endDate: LocalDate,
-    ): Set<LocalDate> = taskDao.getEventDatesInRange(startDate, endDate).toSet()
+    ): Set<LocalDate> = buildSet {
+        taskDao.getEventsStartingBy(startDate, endDate).forEach { entity ->
+            val first = entity.date ?: return@forEach
+            val last = entity.toDomain().eventLastDate() ?: return@forEach
+            var day = maxOf(first, startDate)
+            val end = minOf(last, endDate)
+            while (day <= end) {
+                add(day)
+                day = day.plusDays(1)
+            }
+        }
+    }
 
     override suspend fun getRepeatingSeriesAnchors(): List<Task> =
         taskDao.getRepeatingSeriesAnchors().map { it.toDomain() }

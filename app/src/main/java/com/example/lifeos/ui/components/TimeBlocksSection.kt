@@ -16,14 +16,17 @@ import androidx.compose.ui.unit.dp
 import com.example.lifeos.R
 import com.example.lifeos.domain.TimeBlockPlanner
 import com.example.lifeos.domain.model.Task
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 @Composable
 fun TimeBlocksSection(
     tasks: List<Task>,
+    date: LocalDate,
     modifier: Modifier = Modifier,
 ) {
-    val blocks = remember(tasks) { TimeBlockPlanner.blocksForDay(tasks) }
+    val blocks = remember(tasks, date) { TimeBlockPlanner.blocksForDay(tasks, date) }
+    val allDayEvents = remember(tasks, date) { TimeBlockPlanner.allDayEventsForDay(tasks, date) }
     val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm") }
 
     AppSurface(modifier = modifier, contentPadding = 16.dp) {
@@ -32,6 +35,13 @@ fun TimeBlocksSection(
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
         )
+        allDayEvents.forEach { event ->
+            Text(
+                text = stringResource(R.string.event_all_day_title, event.title),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
         if (blocks.isEmpty()) {
             Text(
                 text = stringResource(R.string.time_blocks_empty),
@@ -49,8 +59,9 @@ fun TimeBlocksSection(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        val end = if (block.endsAtDayBoundary) "24:00" else block.end.format(timeFormatter)
                         Text(
-                            text = "${block.start.format(timeFormatter)}–${block.end.format(timeFormatter)}",
+                            text = "${block.start.format(timeFormatter)}–$end",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )

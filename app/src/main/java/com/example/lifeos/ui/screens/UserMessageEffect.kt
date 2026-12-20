@@ -15,6 +15,7 @@ internal fun UserMessageEffect(
     userMessage: TaskUserMessage?,
     snackbarHostState: SnackbarHostState,
     onMessageShown: () -> Unit,
+    onUndoPlanBlockMove: (com.example.lifeos.domain.usecase.PlanBlockMove) -> Unit = {},
     onUndoDelete: () -> Unit = {},
     onDiscardUndoDelete: () -> Unit = {},
 ) {
@@ -109,6 +110,16 @@ internal fun UserMessageEffect(
     userMessage?.let { message ->
         LaunchedEffect(message) {
             when (message) {
+                is TaskUserMessage.PlanBlockMoved -> {
+                    val result = snackbarHostState.showSnackbar(
+                        message = resources.getString(R.string.plan_block_moved),
+                        actionLabel = undoLabel,
+                        duration = SnackbarDuration.Short,
+                    )
+                    onMessageShown()
+                    if (result == SnackbarResult.ActionPerformed) onUndoPlanBlockMove(message.move)
+                    return@LaunchedEffect
+                }
                 is TaskUserMessage.TaskDeleted -> {
                     val text = if (message.count <= 1) {
                         taskDeletedMessage
@@ -182,6 +193,9 @@ internal fun UserMessageEffect(
                         TaskUserMessage.TaskUpdated -> taskUpdatedMessage
                         TaskUserMessage.TaskUpdateFailed -> taskUpdateFailedMessage
                         TaskUserMessage.TaskRestored -> taskRestoredMessage
+                        TaskUserMessage.PlanBlockMoveReverted -> resources.getString(R.string.plan_block_move_reverted)
+                        is TaskUserMessage.WeeklyDistributionApplied ->
+                            resources.getString(R.string.weekly_distribution_applied, message.count)
                         is TaskUserMessage.TaskRescheduled -> {
                             if (message.count <= 1) {
                                 resources.getString(R.string.task_rescheduled)

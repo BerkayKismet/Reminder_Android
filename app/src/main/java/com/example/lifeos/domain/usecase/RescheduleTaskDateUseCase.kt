@@ -1,6 +1,7 @@
 package com.example.lifeos.domain.usecase
 
 import com.example.lifeos.domain.UndatedInboxRules
+import com.example.lifeos.domain.movedToPlanSlot
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.repository.TaskRepository
@@ -10,6 +11,8 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.temporal.TemporalAdjusters
 import javax.inject.Inject
+
+data class PlanBlockMove(val before: Task, val after: Task)
 
 /**
  * Görev tarihini bugün / yarın / +N gün / hafta sonuna kaydırır.
@@ -25,6 +28,35 @@ class RescheduleTaskDateUseCase @Inject constructor(
         val updated = UndatedInboxRules.planOntoDate(task, targetDate)
         taskRepository.updateTask(updated)
         return updated
+    }
+
+    suspend fun movePlanBlock(taskId: Long, date: LocalDate, time: LocalTime): PlanBlockMove? {
+        val task = taskRepository.getTaskById(taskId) ?: return null
+        if (!canMovePlanBlock(task)) return null
+        if (task.date == date && task.planTime == time) return null
+
+        val moved = task.movedToPlanSlot(date, time)
+        taskRepository.updateTask(moved)
+        return PlanBlockMove(before = task, after = moved)
+    }
+
+    suspend fun undoPlanBlockMove(move: PlanBlockMove): Task? {
+        val current = taskRepository.getTaskById(move.after.id) ?: return null
+        if (!canMovePlanBlock(current) ||
+            current.date != move.after.date ||
+            current.planTime != move.after.planTime ||
+            current.notificationTime != move.after.notificationTime ||
+            current.rescheduleCount != move.after.rescheduleCount
+        ) return null
+
+        val restored = current.copy(
+            date = move.before.date,
+            planTime = move.before.planTime,
+            notificationTime = move.before.notificationTime,
+            rescheduleCount = move.before.rescheduleCount,
+        )
+        taskRepository.updateTask(restored)
+        return restored
     }
 
     suspend fun toToday(taskId: Long, today: LocalDate = LocalDate.now()): Task? =
@@ -91,6 +123,10 @@ class RescheduleTaskDateUseCase @Inject constructor(
                 LifeItemKind.NOTE,
                 -> false
             }
+
+        fun canMovePlanBlock(task: Task): Boolean =
+            canReschedule(task) && !task.isSkipped && !task.isInTrash &&
+                task.date != null && task.planTime != null && task.allDayEventDays == null
 
         /** Bugün cumartesi/pazar ise bugün; değilse bir sonraki cumartesi. */
         fun nextWeekend(today: LocalDate = LocalDate.now()): LocalDate {

@@ -191,6 +191,7 @@ object GlobalSearchMatcher {
 
     private val rankedComparator =
         compareBy<RankedHit> { it.quality.ordinal }
+            .thenByDescending { it.hit.type == GlobalSearchHitType.COMMAND }
             .thenBy { it.hit.type.ordinal }
             .thenBy { it.hit.title.lowercase() }
 

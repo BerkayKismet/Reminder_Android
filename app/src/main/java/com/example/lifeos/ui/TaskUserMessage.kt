@@ -20,6 +20,9 @@ sealed interface TaskUserMessage {
     data object OccurrenceSkipped : TaskUserMessage
     data object TaskRestored : TaskUserMessage
     data object TaskCompleted : TaskUserMessage
+    data class PlanBlockMoved(val move: com.example.lifeos.domain.usecase.PlanBlockMove) : TaskUserMessage
+    data object PlanBlockMoveReverted : TaskUserMessage
+    data class WeeklyDistributionApplied(val count: Int) : TaskUserMessage
     data class TaskRescheduled(val count: Int = 1) : TaskUserMessage
     /** T10 toplu düzenleme. */
     data class BulkEditMoved(val count: Int) : TaskUserMessage

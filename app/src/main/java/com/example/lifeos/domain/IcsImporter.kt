@@ -5,9 +5,10 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 
 /**
- * Minimal ICS dosya içe aktarma (Faz I). Yalnızca VEVENT SUMMARY/DTSTART okur.
+ * Reads event titles, descriptions and date or date-time ranges from VEVENT entries.
  */
 object IcsImporter {
 
@@ -16,6 +17,8 @@ object IcsImporter {
         val description: String = "",
         val date: LocalDate,
         val time: LocalTime,
+        val allDayEventDays: Int? = null,
+        val durationMinutes: Int? = null,
     )
 
     private val utcDateTime = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
@@ -28,23 +31,38 @@ object IcsImporter {
         var summary: String? = null
         var description: String? = null
         var dtStart: String? = null
+        var dtEnd: String? = null
 
         fun flush() {
             val title = summary?.trim().orEmpty()
             val startRaw = dtStart?.trim().orEmpty()
             if (title.isNotEmpty() && startRaw.isNotEmpty()) {
                 parseDateTime(startRaw)?.let { pair ->
+                    val endRaw = dtEnd?.trim().orEmpty()
+                    val allDay = startRaw.length == 8
+                    val end = parseDateTime(endRaw)?.takeIf { (endRaw.length == 8) == allDay }
+                    val days = if (allDay) {
+                        end?.let { ChronoUnit.DAYS.between(pair.first, it.first) }
+                            ?.takeIf { it in 1..Int.MAX_VALUE.toLong() }?.toInt() ?: 1
+                    } else null
+                    val minutes = if (!allDay && end != null) {
+                        ChronoUnit.MINUTES.between(pair.first.atTime(pair.second), end.first.atTime(end.second))
+                            .takeIf { it in 1..Int.MAX_VALUE.toLong() }?.toInt()
+                    } else null
                     events += ParsedEvent(
                         title = unescape(title),
                         description = unescape(description.orEmpty()),
                         date = pair.first,
                         time = pair.second,
+                        allDayEventDays = days,
+                        durationMinutes = minutes,
                     )
                 }
             }
             summary = null
             description = null
             dtStart = null
+            dtEnd = null
         }
 
         ics.lineSequence().forEach { rawLine ->
@@ -55,6 +73,7 @@ object IcsImporter {
                     summary = null
                     description = null
                     dtStart = null
+                    dtEnd = null
                 }
                 line.equals("END:VEVENT", ignoreCase = true) -> {
                     if (inEvent) flush()
@@ -68,6 +87,9 @@ object IcsImporter {
                 }
                 inEvent && line.startsWith("DTSTART", ignoreCase = true) -> {
                     dtStart = valueOf(line)
+                }
+                inEvent && line.startsWith("DTEND", ignoreCase = true) -> {
+                    dtEnd = valueOf(line)
                 }
             }
         }
@@ -95,7 +117,7 @@ object IcsImporter {
                     local.toLocalDate() to local.toLocalTime()
                 }
                 else -> {
-                    val date = LocalDate.parse(value.take(8), dateOnly)
+                    val date = LocalDate.parse(value, dateOnly)
                     date to LocalTime.of(9, 0)
                 }
             }

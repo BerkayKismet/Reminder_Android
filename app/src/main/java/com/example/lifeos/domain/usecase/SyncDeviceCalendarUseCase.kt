@@ -6,6 +6,7 @@ import com.example.lifeos.domain.calendar.DeviceCalendarUids
 import com.example.lifeos.domain.model.CalendarConflictPolicy
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Task
+import com.example.lifeos.domain.plannedDurationMinutes
 import com.example.lifeos.domain.repository.CategoryRepository
 import com.example.lifeos.domain.repository.TaskRepository
 import com.example.lifeos.domain.repository.UserPreferencesRepository
@@ -14,6 +15,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 
 sealed interface CalendarSyncResult {
@@ -89,10 +92,20 @@ class SyncDeviceCalendarUseCase @Inject constructor(
             }
             if (!shouldPush) return@forEach
             val date = task.date ?: return@forEach
-            val start = LocalDateTime.of(date, task.notificationTime)
-                .atZone(zoneId).toInstant().toEpochMilli()
-            val minutes = task.estimatedMinutes?.takeIf { it > 0 } ?: DEFAULT_DURATION_MINUTES
-            val end = start + minutes * 60_000L
+            val eventDays = task.allDayEventDays?.takeIf { task.kind == LifeItemKind.EVENT && it > 0 }
+            val start = if (eventDays != null) {
+                date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            } else {
+                val time = task.planTime.takeIf { task.kind == LifeItemKind.EVENT } ?: task.notificationTime
+                date.atTime(time).atZone(zoneId).toInstant().toEpochMilli()
+            }
+            val end = if (eventDays != null) {
+                date.plusDays(eventDays.toLong()).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            } else {
+                val minutes = if (task.kind == LifeItemKind.EVENT) task.plannedDurationMinutes()
+                    else task.estimatedMinutes?.takeIf { it > 0 } ?: DEFAULT_DURATION_MINUTES
+                start + minutes * 60_000L
+            }
             gateway.upsertEvent(
                 calendarId = calendarId,
                 event = DeviceCalendarEvent(
@@ -102,6 +115,7 @@ class SyncDeviceCalendarUseCase @Inject constructor(
                     startEpochMillis = start,
                     endEpochMillis = end,
                     uid = uid,
+                    allDay = eventDays != null,
                 ),
             )
             pushed += 1
@@ -113,6 +127,13 @@ class SyncDeviceCalendarUseCase @Inject constructor(
             ?: return CalendarSyncResult.Success(pushed = pushed, pulled = 0, updated = 0)
 
         remote.forEach { event ->
+            val eventZone = if (event.allDay) ZoneOffset.UTC else zoneId
+            val start = LocalDateTime.ofInstant(Instant.ofEpochMilli(event.startEpochMillis), eventZone)
+            val end = LocalDateTime.ofInstant(Instant.ofEpochMilli(event.endEpochMillis), eventZone)
+            val eventDays = if (event.allDay) {
+                ChronoUnit.DAYS.between(start.toLocalDate(), end.toLocalDate()).coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
+            } else null
+            val durationMinutes = ChronoUnit.MINUTES.between(start, end).coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
             val ownedTaskId = DeviceCalendarUids.taskIdOrNull(event.uid)
             if (ownedTaskId != null) {
                 if (preferences.calendarConflictPolicy != CalendarConflictPolicy.CALENDAR_PRIMARY) {
@@ -121,15 +142,18 @@ class SyncDeviceCalendarUseCase @Inject constructor(
                 val local = taskRepository.getTaskById(ownedTaskId) ?: return@forEach
                 val remoteModified = event.lastModifiedEpochMillis ?: 0L
                 if (remoteModified > 0L && remoteModified < local.createdAt) return@forEach
-                val start = LocalDateTime.ofInstant(
-                    Instant.ofEpochMilli(event.startEpochMillis),
-                    zoneId,
-                )
                 val patched = local.copy(
                     title = event.title.ifBlank { local.title },
                     description = event.description.ifBlank { local.description },
                     date = start.toLocalDate(),
-                    notificationTime = start.toLocalTime(),
+                    notificationTime = if (event.allDay || local.planTime != null) {
+                        local.notificationTime
+                    } else {
+                        start.toLocalTime()
+                    },
+                    planTime = start.toLocalTime().takeUnless { event.allDay },
+                    allDayEventDays = eventDays,
+                    estimatedMinutes = durationMinutes.takeUnless { event.allDay },
                     kind = LifeItemKind.EVENT,
                 )
                 if (patched != local) {
@@ -139,10 +163,6 @@ class SyncDeviceCalendarUseCase @Inject constructor(
                 return@forEach
             }
 
-            val start = LocalDateTime.ofInstant(
-                Instant.ofEpochMilli(event.startEpochMillis),
-                zoneId,
-            )
             val date = start.toLocalDate()
             val time = start.toLocalTime()
             val title = event.title.trim()
@@ -150,23 +170,26 @@ class SyncDeviceCalendarUseCase @Inject constructor(
             val duplicate = localTasks.any {
                 it.title.equals(title, ignoreCase = true) &&
                     it.date == date &&
-                    it.notificationTime.hour == time.hour &&
-                    it.notificationTime.minute == time.minute
+                    if (event.allDay) {
+                        it.allDayEventDays == eventDays
+                    } else {
+                        val localTime = it.planTime.takeIf { _ -> it.kind == LifeItemKind.EVENT } ?: it.notificationTime
+                        it.allDayEventDays == null && localTime.hour == time.hour && localTime.minute == time.minute
+                    }
             }
             if (duplicate) return@forEach
-            val durationMinutes = ((event.endEpochMillis - event.startEpochMillis) / 60_000L)
-                .toInt()
-                .coerceIn(15, 8 * 60)
             taskRepository.insertTask(
                 Task(
                     title = title,
                     description = event.description,
                     date = date,
                     notificationTime = time,
-                    hasNotification = true,
+                    hasNotification = !event.allDay,
+                    planTime = time.takeUnless { event.allDay },
+                    allDayEventDays = eventDays,
                     categoryId = defaultCategoryId,
                     kind = LifeItemKind.EVENT,
-                    estimatedMinutes = durationMinutes,
+                    estimatedMinutes = durationMinutes.takeUnless { event.allDay },
                 ),
             )
             pulled += 1

@@ -2,33 +2,85 @@ package com.example.lifeos.domain
 
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Task
+import java.time.DayOfWeek
+import java.time.Duration
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
-
+import java.time.temporal.TemporalAdjusters
 
 data class TimeBlock(
     val task: Task,
     val start: LocalTime,
     val end: LocalTime,
     val minutes: Int,
-)
+) {
+    val endsAtDayBoundary: Boolean get() = end == LocalTime.MIDNIGHT
+}
 
 object TimeBlockPlanner {
-    fun blocksForDay(tasks: List<Task>): List<TimeBlock> {
-        return tasks
-            .filter {
-                !it.isArchived &&
-                    UndatedInboxRules.canAppearInTimeBlocks(it) &&
-                    (it.kind == LifeItemKind.TASK ||
-                        it.kind == LifeItemKind.EVENT ||
-                        it.kind == LifeItemKind.REMINDER)
-            }
-            .mapNotNull { task ->
-                val start = task.planTime ?: return@mapNotNull null
-                val minutes = task.estimatedMinutes?.takeIf { it > 0 }
-                    ?: if (task.kind == LifeItemKind.EVENT) 60 else 30
-                val end = start.plusMinutes(minutes.toLong())
-                TimeBlock(task = task, start = start, end = end, minutes = minutes)
-            }
-            .sortedBy { it.start }
+    private val timedKinds = setOf(LifeItemKind.TASK, LifeItemKind.EVENT, LifeItemKind.REMINDER)
+
+    fun weekDates(anchor: LocalDate): List<LocalDate> {
+        val monday = anchor.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        return List(7) { monday.plusDays(it.toLong()) }
     }
+
+    fun blocksForDay(tasks: List<Task>, date: LocalDate): List<TimeBlock> {
+        val dayStart = date.atStartOfDay()
+        val nextDayStart = dayStart.plusDays(1)
+        return tasks.mapNotNull { task ->
+            if (task.isArchived || task.isSkipped || task.isInTrash || !UndatedInboxRules.canAppearInTimeBlocks(task)) {
+                return@mapNotNull null
+            }
+            if (task.kind != LifeItemKind.EVENT && task.date != date) return@mapNotNull null
+            val start = timedBlockStart(task) ?: return@mapNotNull null
+            val end = start.plusMinutes(task.plannedDurationMinutes().toLong())
+            val visibleStart = maxOf(start, dayStart)
+            val visibleEnd = if (task.kind == LifeItemKind.EVENT) minOf(end, nextDayStart) else end
+            if (visibleEnd <= visibleStart) return@mapNotNull null
+            TimeBlock(
+                task = task,
+                start = visibleStart.toLocalTime(),
+                end = visibleEnd.toLocalTime(),
+                minutes = Duration.between(visibleStart, visibleEnd).toMinutes().toInt(),
+            )
+        }.sortedBy { it.start }
+    }
+
+    internal fun timedBlockStart(task: Task): LocalDateTime? =
+        task.timedPlanStart()?.takeIf { task.kind in timedKinds }
+
+    fun allDayEventsForDay(tasks: List<Task>, date: LocalDate): List<Task> =
+        tasks.filter {
+            !it.isArchived && !it.isSkipped && !it.isInTrash &&
+                it.kind == LifeItemKind.EVENT && it.allDayEventDays != null && it.eventSpans(date)
+        }
+}
+
+internal const val DEFAULT_TASK_DURATION_MINUTES = 30
+
+internal fun Task.plannedDurationMinutes(): Int =
+    estimatedMinutes?.takeIf { it > 0 } ?: if (kind == LifeItemKind.EVENT) 60 else DEFAULT_TASK_DURATION_MINUTES
+
+private fun Task.timedPlanStart(): LocalDateTime? {
+    val startDate = date ?: return null
+    val time = planTime ?: return null
+    if (kind == LifeItemKind.EVENT && allDayEventDays != null) return null
+    return startDate.atTime(time)
+}
+
+/** Inclusive final calendar day, excluding an ending exactly at midnight. */
+fun Task.eventLastDate(): LocalDate? {
+    if (kind != LifeItemKind.EVENT) return null
+    val start = date ?: return null
+    allDayEventDays?.takeIf { it > 0 }?.let { return start.plusDays(it.toLong() - 1) }
+    return timedPlanStart()?.plusMinutes(plannedDurationMinutes().toLong())
+        ?.minusNanos(1)?.toLocalDate() ?: start
+}
+
+fun Task.eventSpans(day: LocalDate): Boolean {
+    val start = date ?: return false
+    val last = eventLastDate() ?: return false
+    return day in start..last
 }

@@ -108,10 +108,12 @@ class BackupManager @Inject constructor(
                     description = event.description,
                     date = event.date,
                     notificationTime = event.time,
-                    hasNotification = true,
+                    hasNotification = event.allDayEventDays == null,
+                    planTime = event.time.takeIf { event.allDayEventDays == null },
+                    allDayEventDays = event.allDayEventDays,
                     categoryId = defaultCategoryId,
                     kind = LifeItemKind.EVENT,
-                    estimatedMinutes = 60,
+                    estimatedMinutes = (event.durationMinutes ?: 60).takeIf { event.allDayEventDays == null },
                 ),
             )
             imported += 1

@@ -1,5 +1,6 @@
 package com.example.lifeos.domain
 
+import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Task
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -40,16 +41,22 @@ object IcsExporter {
 
     private fun appendEvent(builder: StringBuilder, task: Task, stamp: String) {
         val date = task.date ?: return
-        val start = LocalDateTime.of(date, task.notificationTime)
-            .atZone(ZoneOffset.systemDefault())
-            .withZoneSameInstant(ZoneOffset.UTC)
-        val end = start.plusHours(1)
-
         builder.appendLine("BEGIN:VEVENT")
         builder.appendLine("UID:task-${task.id}@yasam-isletim-sistemi")
         builder.appendLine("DTSTAMP:$stamp")
-        builder.appendLine("DTSTART:${start.format(dateTimeUtc)}")
-        builder.appendLine("DTEND:${end.format(dateTimeUtc)}")
+        val days = task.allDayEventDays?.takeIf { task.kind == LifeItemKind.EVENT && it > 0 }
+        if (days != null) {
+            val formatter = DateTimeFormatter.BASIC_ISO_DATE
+            builder.appendLine("DTSTART;VALUE=DATE:${date.format(formatter)}")
+            builder.appendLine("DTEND;VALUE=DATE:${date.plusDays(days.toLong()).format(formatter)}")
+        } else {
+            val start = date.atTime(task.planTime.takeIf { task.kind == LifeItemKind.EVENT } ?: task.notificationTime)
+                .atZone(ZoneOffset.systemDefault())
+            val minutes = if (task.kind == LifeItemKind.EVENT) task.plannedDurationMinutes() else 60
+            val end = start.toLocalDateTime().plusMinutes(minutes.toLong()).atZone(start.zone)
+            builder.appendLine("DTSTART:${start.withZoneSameInstant(ZoneOffset.UTC).format(dateTimeUtc)}")
+            builder.appendLine("DTEND:${end.withZoneSameInstant(ZoneOffset.UTC).format(dateTimeUtc)}")
+        }
         builder.appendLine("SUMMARY:${escape(task.title)}")
         if (task.description.isNotBlank()) {
             builder.appendLine("DESCRIPTION:${escape(task.description)}")

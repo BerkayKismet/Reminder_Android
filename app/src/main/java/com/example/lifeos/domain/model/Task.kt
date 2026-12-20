@@ -92,7 +92,16 @@ data class Task(
     val deletedAt: Long? = null,
     /** Explicit start time for a Plan block, independent of reminders. */
     val planTime: LocalTime? = null,
+    val deadlineDate: LocalDate? = null,
+    /** Number of calendar days for an all-day event, including the start date. */
+    val allDayEventDays: Int? = null,
+    val repeatOptions: RepeatOptions = RepeatOptions(),
 ) {
+    fun missesDeadline(today: LocalDate): Boolean {
+        val deadline = deadlineDate ?: return false
+        return !isCompleted && (today.isAfter(deadline) || date?.isAfter(deadline) == true)
+    }
+
     val isInTrash: Boolean
         get() = deletedAt != null
 

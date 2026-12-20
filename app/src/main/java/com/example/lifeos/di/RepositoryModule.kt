@@ -25,6 +25,7 @@ import com.example.lifeos.data.repository.DefaultPlaceRepository
 import com.example.lifeos.data.repository.DefaultProjectRepository
 import com.example.lifeos.data.repository.DefaultSharedListRepository
 import com.example.lifeos.data.repository.DefaultTaskRepository
+import com.example.lifeos.data.repository.RoomWeeklyDistributionRepository
 import com.example.lifeos.domain.attachment.ContentAttachmentReader
 import com.example.lifeos.domain.health.HealthConnectGateway
 import com.example.lifeos.domain.ocr.ReceiptTextRecognizer
@@ -46,6 +47,7 @@ import com.example.lifeos.domain.repository.SharedListRepository
 import com.example.lifeos.domain.repository.TaskRepository
 import com.example.lifeos.domain.repository.TaskTemplateRepository
 import com.example.lifeos.domain.repository.UserPreferencesRepository
+import com.example.lifeos.domain.repository.WeeklyDistributionRepository
 import com.example.lifeos.data.sync.DefaultSyncSettingsGateway
 import com.example.lifeos.data.sync.GatedSyncTransport
 import com.example.lifeos.domain.sync.SyncCheckpointStore
@@ -78,6 +80,11 @@ abstract class RepositoryModule {
     abstract fun bindTaskRepository(
         impl: DefaultTaskRepository,
     ): TaskRepository
+
+    @Binds
+    abstract fun bindWeeklyDistributionRepository(
+        impl: RoomWeeklyDistributionRepository,
+    ): WeeklyDistributionRepository
 
     @Binds
     @Singleton

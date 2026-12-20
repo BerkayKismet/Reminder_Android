@@ -28,6 +28,7 @@ import com.example.lifeos.domain.model.SharedList
 import com.example.lifeos.domain.model.Task
 
 fun TaskEntity.toDomain(): Task {
+    val storedRepeatOptions = RepeatOptionsStorage.decode(repeatOptions)
     val offsets = ReminderOffsets.normalize(remindBeforeOffsets)
     return Task(
         id = id,
@@ -37,10 +38,13 @@ fun TaskEntity.toDomain(): Task {
         isCompleted = isCompleted,
         isRepeating = isRepeating,
         repeatInterval = repeatInterval,
+        repeatOptions = storedRepeatOptions,
         repeatType = repeatType,
         createdAt = createdAt,
         notificationTime = notificationTime,
         planTime = planTime,
+        deadlineDate = deadlineDate,
+        allDayEventDays = allDayEventDays,
         hasNotification = hasNotification,
         remindBeforeOffsets = offsets,
         categoryId = categoryId,
@@ -81,6 +85,7 @@ fun TaskEntity.toDomain(): Task {
 }
 
 fun Task.toEntity(): TaskEntity {
+    val storedRepeatOptions = RepeatOptionsStorage.encode(repeatOptions)
     val offsets = ReminderOffsets.normalize(remindBeforeOffsets)
     return TaskEntity(
         id = id,
@@ -90,10 +95,13 @@ fun Task.toEntity(): TaskEntity {
         isCompleted = isCompleted,
         isRepeating = isRepeating,
         repeatInterval = repeatInterval,
+        repeatOptions = storedRepeatOptions,
         repeatType = repeatType,
         createdAt = createdAt,
         notificationTime = notificationTime,
         planTime = planTime,
+        deadlineDate = deadlineDate,
+        allDayEventDays = allDayEventDays,
         hasNotification = hasNotification,
         remindBeforeOffsets = offsets,
         categoryId = categoryId,

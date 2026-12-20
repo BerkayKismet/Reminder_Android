@@ -223,16 +223,28 @@ internal fun AddTaskTitleFields(state: AddTaskEditorState) {
 }
 
 @Composable
-internal fun AddTaskEffortSection(state: AddTaskEditorState) {
+internal fun AddTaskDurationField(state: AddTaskEditorState) {
     OutlinedTextField(
         value = state.estimatedMinutesText,
-        onValueChange = { state.estimatedMinutesText = it.filter(Char::isDigit).take(3) },
+        onValueChange = { input ->
+            val digits = input.filter(Char::isDigit)
+            if (state.itemKind != LifeItemKind.EVENT) {
+                state.estimatedMinutesText = digits.take(3)
+            } else if (digits.isEmpty() || digits.toIntOrNull() != null) {
+                state.estimatedMinutesText = digits
+            }
+        },
         label = { Text(stringResource(R.string.estimated_minutes_label)) },
         singleLine = true,
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 12.dp),
     )
+}
+
+@Composable
+internal fun AddTaskEffortSection(state: AddTaskEditorState) {
+    if (state.itemKind != LifeItemKind.EVENT) AddTaskDurationField(state)
     Text(
         text = stringResource(R.string.energy_label),
         fontSize = 14.sp,

@@ -9,6 +9,7 @@ import com.example.lifeos.domain.model.ContextTriggerType
 import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.JournalEditorDraft
 import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.data.mapper.RepeatOptionsStorage
 import com.example.lifeos.domain.model.RepeatType
 import com.example.lifeos.domain.model.SubTask
 import com.example.lifeos.domain.model.TaskEditorDraft
@@ -72,6 +73,8 @@ internal fun encodeTaskDraft(draft: TaskEditorDraft): String =
         .put("categoryId", draft.categoryId)
         .put("notificationTime", draft.notificationTime.toString())
         .put("planTime", draft.planTime?.toString())
+        .put("deadlineDate", draft.deadlineDate?.toString())
+        .put("allDayEventDays", draft.allDayEventDays)
         .put("hasNotification", draft.hasNotification)
         .put(
             "remindBeforeOffsets",
@@ -79,6 +82,7 @@ internal fun encodeTaskDraft(draft: TaskEditorDraft): String =
         )
         .put("isRepeating", draft.isRepeating)
         .put("repeatType", draft.repeatType.name)
+        .put("repeatOptions", RepeatOptionsStorage.encode(draft.repeatOptions))
         .put("repeatInterval", draft.repeatInterval)
         .put("estimatedMinutes", draft.estimatedMinutes)
         .put("habitTargetPerDay", draft.habitTargetPerDay)
@@ -135,6 +139,8 @@ internal fun decodeTaskDraft(raw: String): TaskEditorDraft? = runCatching {
         notificationTime = runCatching {
             LocalTime.parse(obj.optString("notificationTime", "09:00"))
         }.getOrDefault(LocalTime.of(9, 0)),
+        deadlineDate = obj.optLocalDate("deadlineDate"),
+        allDayEventDays = obj.optInt("allDayEventDays").takeIf { it > 0 },
         planTime = obj.optString("planTime").takeIf { it.isNotBlank() }?.let {
             runCatching { LocalTime.parse(it) }.getOrNull()
         },
@@ -142,6 +148,7 @@ internal fun decodeTaskDraft(raw: String): TaskEditorDraft? = runCatching {
         remindBeforeOffsets = obj.optJSONArray("remindBeforeOffsets").toIntList()
             .ifEmpty { listOf(0) },
         isRepeating = obj.optBoolean("isRepeating", false),
+        repeatOptions = RepeatOptionsStorage.decode(obj.optString("repeatOptions")),
         repeatType = runCatching {
             RepeatType.valueOf(obj.optString("repeatType", RepeatType.NONE.name))
         }.getOrDefault(RepeatType.NONE),

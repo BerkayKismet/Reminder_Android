@@ -1,76 +1,26 @@
 # LifeOS — Sıradaki işler
 
-Yalnızca **bundan sonra eklenecekler**. Mevcut ürün ve tamamlananlar: [README.md](../README.md). Mimari: [AGENTS.md](../AGENTS.md).
+Tamamlanan özellikler [README.md](../README.md) dosyasında, çalışma kuralları [AGENTS.md](../AGENTS.md#yeni-özellikler) dosyasında yer alır. Room geçişleri, yedek sürümleri ve eşitleme kuralları için [veri, yedek ve eşitleme rehberine](data-backup-sync.md) bak.
 
-Kişisel uygulama. Ağır entegrasyonlar kullanıcı tercihiyle açılır. Room şeması ve yedek biçimi değişikliklerinde ilgili sürümleri ayrı değerlendir. Güncel faz ve sürüm bilgileri README’de yer alır.
-
-### STI
-Zamanlı taahhüt → `tasks` / `LifeItemKind` veya alan. Kalıcı ilişki · envanter · medya → ayrı tablo (`LifeItemKind` şişirme).
-
-### DoD (her faz)
-Kullanıcıya dönük her yeni akış için plan maddesine bir veya iki gözlemlenebilir kabul ölçütü yaz. Akışta bir hata durumundan dönülebiliyorsa bunu ölçütlerden birine yansıt. Örneğin “Fiş okunamadığında kullanıcı tutarı elle girebilir.”
-
-[AGENTS.md kontrol listesini](../AGENTS.md#yeni-özellik-kontrol-listesi) uygula. Kabul ölçütlerini ve değişiklikten etkilenen [doğrulama senaryolarını](../AGENTS.md#riskli-akışlarda-doğrulama-senaryoları) kontrol ettikten sonra sonucu README’ye taşı ve plan maddesini çıkar.
-
-### Dışarıda
-Sosyal feed/beğeni, tam e-posta istemcisi, tam banka agregasyonu, rozet marketi, parolasız yedek arka kapısı.
-
----
-
-## Kilitli kararlar
-
-| Konu | Karar |
-| --- | --- |
-| Room | Migration yok; `version` bump + destructive recreate. Süreklilik yedek/sync ile |
-| Journal | Ayrı `journal_entries` (NOTE inbox’tan ayrı) |
-| Ek depolama | İçerik `app files` altına **kopyalanır**; DB’de app-relative path + MIME. Yedek = meta + dosya içerikleri |
-| Bulut | Tek taşıyıcı ailesi: **SAF + WebDAV** (opt-in). Firebase/Drive API yok |
-| Abonelik/fatura | Yeni kind yok; mevcut tekrarlayan TASK + Finans + `CreateBillReminderUseCase` + pano/OCR |
-| Faz Q | Yeni kind / sosyal / banka yok. Önce sürtünme ve güven |
-
-```text
-Alan → Proje → Görev/… ↔ Kişi ↔ Varlık ↔ Liste ↔ Hedef ↔ Ek ↔ Finans/sağlık
-Hatırlatma tetik: saat | konum/places | Wi‑Fi | araç/BT
-```
-
----
-
-## Sıradaki
-
-Her yeni ekranın tek bir amacı olsun. Aşağıdakiler kullanıcı açısından önerilen işlerdir. Henüz takvim veya sürüm taahhüdü yok. Her kutuda kalın yazılan işin ardından kabul ölçütleri gelir.
+## Öncelikler
 
 | Öncelik | Kullanıcı ihtiyacı | İlgili işler |
 | --- | --- | --- |
-| P0 | İşimi bulayım, dikkatimi ve verimi kaybetmeyeyim | [odak sayacı](#x) |
-| P1 | Aklımdakini yazayım, gerçekçi bir gün planlayayım | [takvim](#u), [hatırlatmalar](#v) |
-| P1 | Uzun işleri sürdüreyim, yazdığımı bulayım | [Projeler](#w), [rutinler](#x), [notlar ve günlük](#y) |
+| P1 | Gerçekçi bir gün planlayayım, hatırlatmalarımı yöneteyim | [Takvim](#u), [hatırlatmalar](#v) |
+| P1 | Uzun işleri sürdüreyim, rutinlerimi ve notlarımı yöneteyim | [Projeler](#w), [odak ve rutinler](#x), [notlar ve günlük](#y) |
 | P2 | Evde işleri birlikte yönetelim | [İnsanlar ve aile](#z), [envanter](#aa), [mutfak](#ab) |
 | P2 | İhtiyacım olan alanları seçeyim | [Bütçe](#ac), [kişisel takip](#ad), [okul, iş ve seyahat](#ae) |
 | P1–P2 | Uygulamayı kendime uyarlayayım | [Erişilebilirlik ve kişiselleştirme](#af), [otomasyon ve taşınabilirlik](#ag) |
 
-**Sıralama ve kapsam**
-
-- Önce temel akışları düzelt. Erişilebilirlik ve gizlilik her işin parçası. P2 araçları ilgili alan veya şablon içinden açılır. Her özellik için ayrı sekme, FAB seçeneği, ayar veya günlük kart ekleme.
-- U1 ile plan saatini ayırdıktan sonra boşluk ve kapasiteyi hesapla (U5–U6). Haftaya dağıtmayı (U7) bunların üzerine kur. U8 seçili hafta günü serisini T4 NL girişi ve FlexibleRepeatRules üzerine tamamlasın.
-- Seçerek kurtarma (AG6) yedek denetimine dayanır. Şema gerektiren işleri birlikte değerlendir. Yerel veritabanını yeniden oluşturan güncellemeden **önce** eski sürümde alınmış yedeğin yeni sürümde açıldığını kontrol et.
-- Ortak liste paketini ve çakışma incelemesini (Z4–Z5) sorumlu atama ve dönüşümden (Z6–Z7) önce tamamla. Aile panosunda son alınan kopyanın zamanını koru. Otomatik gönderimde G1’in uzak kopyayı koruma kuralı geçerli.
-- Görev, etkinlik, not, hatırlatma ve alışkanlık türlerini tekrar kullan. Örneğin ders bir etkinlik, sınava çalışma bir proje, abonelik bir Finans görevi olabilir. Bağımsız geçmiş ve envanter kayıtlarını ayrı değerlendir.
-- Bir işi README’ye taşırken bu özetteki ilgili atıfları da güncelle. Kalan maddelerin kimliklerini değiştirme.
+- Z4 ve Z5’i Z6 ve Z7’den önce tamamla. Sorumlu atama ve dönüşümlü işler, liste paylaşımı ve çakışma çözümüne dayanır.
+- P2 araçlarını ilgili alan veya şablondan aç.
+- Bir madde tamamlandığında sonucu README’ye taşı, maddeyi ve ilgili atıfları plandan çıkar. Kalan kimlikleri koru.
 
 <a id="u"></a>
 
 ### U — Zaman, takvim ve tekrarlar
 
-Önce zaman bilgisini netleştirelim. Boşluk önerileri ve otomatik planlama bu ayrımlara dayansın.
-
-- [x] **U1 · Plan saati ve bildirim saati** — 14.00’te başlayacak bir işi 13.30’da hatırlatabilirim. Bildirimi kapatınca blok 14.00’te kalır, saatsiz iş varsayılan saatten blok üretmez.
-- [ ] **U2 · Son teslim tarihi** — Cuma teslimli işi çarşambaya planlayabilirim. İş gününü cumartesiye aldığımda teslim tarihi korunur ve aşım görünür.
-- [ ] **U3 · Tam gün ve çok günlük etkinlik** — Gece yarısını geçen etkinlik iki günün doğru saatlerinde görünür. Tam günlük kayıt saatli boşlukları yanlışlıkla doldurmaz.
-- [ ] **U4 · Haftalık çizelge** — Plan’da yedi günü saat ekseninde görebilir, bloğu sürükleyerek veya saat seçerek taşıyabilirim. Geri alınca alarm da eski saatine döner.
-- [ ] **U5 · Çakışma ve boşluk bulma** — Yol ve hazırlık payı dahil çakışan kayıtları görürüm. Uygun aralık yoksa mevcut işler taşınmadan başka gün seçebilirim.
-- [ ] **U6 · Günlük kapasite** — Kullanılabilir üç saate dört saatlik iş koyarsam bir saatlik taşma görünür. Süresi bilinmeyenler ayrıca sayılır.
-- [ ] **U7 · Haftaya dağıt** — Gecikenler arasından seçtiklerimi boş aralıklara dağıtılmış halde önizleyebilirim. Onaylamadan hiçbir tarih değişmez, sığmayanlar açıkça listelenir.
-- [ ] **U8 · Esnek tekrar** — Seçili hafta günleri, ayın son iş günü veya ikinci pazartesi için gelecek beş oluşumu görebilirim. Bitiş tarihi ya da tekrar sayısından sonra yeni iş üretilmez.
+- [x] **U7 · Haftaya dağıt** — Gecikenler arasından seçtiklerimi boş aralıklara dağıtılmış halde önizleyebilirim. Onaylamadan hiçbir tarih değişmez, sığmayanlar açıkça listelenir.
 - [ ] **U9 · Seri düzenleme** — “Yalnız bu”, “Bu ve sonrası” veya “Tüm seri” kapsamını işlemden önce seçebilirim. Tamamlanmış ve atlanmış geçmiş korunur, aynı güne çift alarm kurulmaz.
 - [ ] **U10 · Tamamlamaya bağlı tekrar** — “Bakımı yaptıktan 30 gün sonra” seçeneğinde yeni tarih gerçek tamamlanma gününden hesaplanır. Tamamlamayı geri almak fazladan kopya bırakmaz.
 - [ ] **U11 · Saat dilimi ve seyahat** — Yerel saatte sabit rutin ile başka şehirdeki toplantının saat dilimini ayrı seçebilirim. Yaz saati geçişinde geçersiz saat için düzeltmeyi onaylayabilirim.
@@ -262,11 +212,4 @@ Tekrarlanan işleri kurallarla azaltalım. Her öneri açıklanabilir ve geri al
 
 ### Kapsam sınırları
 
-- Yeni `LifeItemKind`, sosyal feed, push sunucusu, banka, rozet marketi
-- Ayarlar’a onlarca yeni toggle yığmak (Q1 birleştirmeyi bozar)
-- Haftalık life review’ı zorunlu akış yapmak
-- Dialog duvarı onboarding (Q5: yaparak öğren)
-
-## FAB
-
-İhtiyaç oldukça menüye ekle. Ek ayrı FAB maddesi değil; ilgili formdan eklenir.
+Push sunucusu, rozet marketi ve yedek parolasını atlama kapsam dışıdır. Haftalık değerlendirme isteğe bağlı kalır. Karşılama akışı örnek kayıtlarla ilerler.

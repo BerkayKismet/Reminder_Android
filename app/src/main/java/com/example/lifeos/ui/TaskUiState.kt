@@ -1,5 +1,7 @@
 package com.example.lifeos.ui
 
+import com.example.lifeos.domain.DailyCapacityCalculator
+
 import com.example.lifeos.domain.LifeReview
 import com.example.lifeos.domain.SavedViewRules
 import com.example.lifeos.domain.SearchTextRules
@@ -28,6 +30,7 @@ enum class HomeTab {
 enum class PlanPane {
     CALENDAR,
     AGENDA,
+    WEEK,
 }
 
 data class TaskUiState(
@@ -86,9 +89,14 @@ data class TaskUiState(
     /** S2: yarım kalan görev formu taslağı. */
     val pendingTaskDraft: TaskEditorDraft? = null,
     val userMessage: TaskUserMessage? = null,
+    val weeklyDistribution: WeeklyDistributionState? = null,
+    val planDailyCapacityMinutes: Int = DailyCapacityCalculator.DEFAULT_AVAILABLE_MINUTES,
 ) {
     val filteredTasks: List<Task>
         get() = applyFiltersAndSort(tasksForSelectedDate)
+
+    val filteredWeekTasks: List<Task>
+        get() = applyFiltersAndSort(activeTasks)
 
     val filteredUpcomingTasks: List<Task>
         get() = applyFiltersAndSort(upcomingTasks)

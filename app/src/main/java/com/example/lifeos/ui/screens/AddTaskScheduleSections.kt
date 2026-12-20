@@ -43,7 +43,68 @@ import com.example.lifeos.domain.model.Attachment
 import com.example.lifeos.domain.model.RepeatType
 import java.time.format.DateTimeFormatter
 
+@Composable
+internal fun AddTaskAllDaySection(state: AddTaskEditorState) {
+    val days = state.allDayEventDays
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = stringResource(R.string.event_all_day),
+            modifier = Modifier.weight(1f),
+        )
+        Switch(
+            checked = days != null,
+            onCheckedChange = { state.allDayEventDays = if (it) 1 else null },
+        )
+    }
+    if (days != null) {
+        OutlinedTextField(
+            value = days.takeIf { it > 0 }?.toString().orEmpty(),
+            onValueChange = { input ->
+                val digits = input.filter(Char::isDigit)
+                if (digits.isEmpty()) {
+                    state.allDayEventDays = 0
+                } else {
+                    digits.toIntOrNull()?.let { state.allDayEventDays = it }
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.event_all_day_duration)) },
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+            ),
+            singleLine = true,
+        )
+    }
+}
+
 private val remindBeforeOptions = ReminderOffsets.OPTIONS
+
+@Composable
+internal fun AddTaskDeadlineSection(
+    state: AddTaskEditorState,
+    onPickDate: () -> Unit,
+) {
+    val deadline = state.deadlineDate
+    Row {
+        TextButton(onClick = onPickDate) {
+            Text(
+                if (deadline == null) {
+                    stringResource(R.string.task_deadline_add)
+                } else {
+                    stringResource(
+                        R.string.task_deadline_label,
+                        deadline.format(DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)),
+                    )
+                },
+            )
+        }
+        if (deadline != null) {
+            TextButton(onClick = { state.deadlineDate = null }) {
+                Text(stringResource(R.string.task_deadline_clear))
+            }
+        }
+    }
+}
 
 @Composable
 internal fun AddTaskDateSection(
@@ -228,7 +289,7 @@ private fun AddTaskNotificationDetails(
 }
 
 @Composable
-internal fun AddTaskRepeatSection(state: AddTaskEditorState) {
+internal fun AddTaskRepeatSection(state: AddTaskEditorState, onPickEndDate: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -247,6 +308,7 @@ internal fun AddTaskRepeatSection(state: AddTaskEditorState) {
     }
     if (state.isRepeating) {
         AddTaskRepeatDetails(state = state)
+        AddTaskRepeatOptions(state, onPickEndDate)
     }
 }
 
@@ -274,7 +336,7 @@ private fun AddTaskRepeatDetails(state: AddTaskEditorState) {
                 onClick = { state.repeatType = type },
             )
             Text(
-                text = type.name,
+                text = stringResource(type.repeatLabel()),
                 modifier = Modifier.padding(start = 8.dp),
             )
         }
@@ -282,7 +344,7 @@ private fun AddTaskRepeatDetails(state: AddTaskEditorState) {
     if (state.repeatType == RepeatType.CUSTOM) {
         OutlinedTextField(
             value = state.customInterval,
-            onValueChange = { state.customInterval = it },
+            onValueChange = { state.customInterval = it.filter(Char::isDigit) },
             label = { Text(stringResource(R.string.custom_interval_label)) },
             modifier = Modifier
                 .fillMaxWidth()

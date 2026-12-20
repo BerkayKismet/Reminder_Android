@@ -34,6 +34,7 @@ import com.example.lifeos.domain.usecase.ApplyRoutineTemplateUseCase
 import com.example.lifeos.domain.usecase.CopyTaskUseCase
 import com.example.lifeos.domain.usecase.DeleteTaskUseCase
 import com.example.lifeos.domain.usecase.PromoteNoteToTaskUseCase
+import com.example.lifeos.domain.usecase.PlanBlockMove
 import com.example.lifeos.domain.usecase.RescheduleTaskDateUseCase
 import com.example.lifeos.domain.usecase.ToggleHabitCompletionUseCase
 import com.example.lifeos.domain.usecase.ToggleSubTaskUseCase
@@ -215,7 +216,8 @@ class TaskWrites @Inject constructor(
                 val existing = taskRepository.getTaskById(pendingId)
                 if (existing != null) {
                     touchedTaskId = existing.id
-                    val result = updateTaskUseCase(form.toUpdateTaskParams(existing))
+                    val params = form.toUpdateTaskParams(existing).copy(date = existing.date)
+                    val result = updateTaskUseCase(params)
                     tasksToSchedule = result.tasksToSchedule
                     reloadDates = result.newOccurrences.isNotEmpty()
                 } else {
@@ -363,6 +365,40 @@ class TaskWrites @Inject constructor(
         syncAlarmsAfterReschedule(listOf(updated))
         return TaskWriteOutcome(
             message = TaskUserMessage.TaskRescheduled(),
+            reloadDates = true,
+            refreshStats = true,
+            refreshWidget = true,
+            syncGeofences = true,
+        )
+    }
+
+    fun weeklyDistributionApplied(tasks: List<Task>): TaskWriteOutcome {
+        syncAlarmsAfterReschedule(tasks)
+        return TaskWriteOutcome(
+            message = TaskUserMessage.WeeklyDistributionApplied(tasks.size),
+            reloadDates = true,
+            refreshStats = true,
+            refreshWidget = true,
+            syncGeofences = true,
+        )
+    }
+
+    suspend fun movePlanBlock(taskId: Long, date: LocalDate, time: LocalTime): TaskWriteOutcome {
+        val move = rescheduleTaskDateUseCase.movePlanBlock(taskId, date, time)
+            ?: return TaskWriteOutcome()
+        return applyPlanBlockSchedule(move.after, TaskUserMessage.PlanBlockMoved(move))
+    }
+
+    suspend fun undoPlanBlockMove(move: PlanBlockMove): TaskWriteOutcome {
+        val restored = rescheduleTaskDateUseCase.undoPlanBlockMove(move)
+            ?: return TaskWriteOutcome(message = TaskUserMessage.TaskUpdateFailed)
+        return applyPlanBlockSchedule(restored, TaskUserMessage.PlanBlockMoveReverted)
+    }
+
+    private fun applyPlanBlockSchedule(task: Task, message: TaskUserMessage): TaskWriteOutcome {
+        syncAlarmsAfterReschedule(listOf(task))
+        return TaskWriteOutcome(
+            message = message,
             reloadDates = true,
             refreshStats = true,
             refreshWidget = true,
@@ -762,6 +798,7 @@ class TaskWrites @Inject constructor(
                     isRepeating = template.isRepeating,
                     repeatInterval = template.repeatInterval,
                     repeatType = template.repeatType,
+                    repeatOptions = template.repeatOptions,
                     notificationTime = preferences.defaultNotificationTime,
                     hasNotification = template.hasNotification,
                     remindBeforeOffsets = template.remindBeforeOffsets.ifEmpty {
@@ -974,6 +1011,7 @@ class TaskWrites @Inject constructor(
                 remindBeforeOffsets = form.remindBeforeOffsets,
                 isRepeating = form.isRepeating,
                 repeatType = form.repeatType,
+                repeatOptions = form.repeatOptions,
                 repeatInterval = form.repeatInterval,
                 subtaskTitles = form.subtasks
                     .asSequence()

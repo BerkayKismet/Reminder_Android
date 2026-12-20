@@ -11,7 +11,7 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 | Bu README | Ürün özeti, tamamlanan özellikler, kurulum, izinler |
 | [AGENTS.md](AGENTS.md) | Proje mimarisi, kod sözleşmeleri ve IDE/ajan çalışma kuralları |
 
-Çekirdek + H–P + **Faz Q** (Q1–Q5) tamam. Room **12** (güncel şema, 11 → 12 geçişi yerel veriyi korur), yedek **v23**. S1–S3, S5–S10, **T1**–**T11**, **X2**–**X3** eklendi.
+Çekirdek + H–P + **Faz Q** (Q1–Q5) tamam. Room **15** (11 → 12 → 13 → 14 → 15 geçişleri yerel veriyi korur), yedek **v26**. S1–S3, S5–S10, **T1**–**T11**, **X2**–**X3** eklendi.
 
 ## Özellikler
 
@@ -52,9 +52,18 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 - Haftalık **life review** sihirbazı
 
 ### Bugün, Plan, Alanlar
+
+- **Esnek tekrar (U8)**. Tarihli görev veya etkinlikte Tekrar’ı aç. Haftalık tekrar için birden çok gün, aylık tekrar için ayın son iş günü (pazartesi–cuma) veya ikinci pazartesi seçilebilir. Düzenleyici sıradaki en fazla beş tarihi gösterir. Yeni seri, planlanan güne denk gelen ya da onu izleyen ilk uygun tarihte başlar. Bitiş tarihi dahildir ve toplam sayıya ilk kayıt dahildir. İki sınır da varsa önce dolan uygulanır. Hızlı eklemede belirtilen hafta günleri de seriye aktarılır. Seri kuralındaki değişiklik, bundan sonra üretilecek oluşumlara uygulanır.
+
+- **Tam gün ve çok günlük etkinlik (U3)**. Etkinlik düzenleyicisinde Tam gün seçeneğiyle gün sayısı belirlenir. Plan, tam günlük etkinlikleri kapsadıkları günlerde ayrı gösterir. Saatli etkinlikler plan saati ve dakika cinsinden süreyle tanımlanır. Gece yarısını geçen bloklar ilgili günlere bölünür.
+- **Son teslim tarihi (U2)**. Göreve planlanan günden bağımsız bir teslim tarihi eklenebilir. Görev taşındığında teslim tarihi korunur. Açık görevlerde planlanan gün veya bugünün tarihi teslim tarihini aştığında görev satırında uyarı görünür. Tekrarlanan görevde teslim tarihi düzenlenen oluşuma aittir.
 - **Bugün** hub: gecikenler (toplu bugüne/yarına), görevler, etkinlikler, alışkanlıklar (üst üste gün), not inbox, bağlamlı hatırlatmalar, iletişim / bakım şeritleri, yük özeti, **bugün bitti** boş hali; tür/rutin chip’ler “Daha fazla” altında
-- **Plan** tek sekmede Takvim | Ajanda; geniş ekranda takvim + liste
+- **Plan** sekmesinde Takvim, Ajanda ve Hafta görünümleri bulunur. Geniş ekranda takvim ve liste yan yana açılır.
+- **Haftalık çizelge (U4)**. Hafta görünümü pazartesiden pazara saatli blokları ve tam günlük etkinlikleri gösterir. Bloğa dokunarak hedef gün ve saat seçilebilir. Geri al, planı ve alarmı önceki zamanına döndürür.
 - **Plan saati ve bildirim saati** (U1). Tarihli görev ve etkinliklerde plan saati zaman bloğunun başlangıcını, bildirim saati hatırlatmayı belirler. Bildirim kapalıyken blok kalır. Plan saati boşsa blok oluşmaz.
+- **Günlük kapasite (U6)**. Plan, seçili güne ait açık görevlerin bilinen tahmini sürelerini toplar ve süresi bilinmeyen görevleri ayrı sayar. Kapasiteye dokunarak görevlere ayırabileceğin net süreyi dakika olarak gir. Başlangıç değeri 480 dakikadır ve Plan’da gün değiştirirken aynı değer kullanılır. 180 dakika kapasiteye 240 dakikalık görev planlandığında 60 dakika aşım görünür.
+- **Çakışma ve boşluk bulma (U5)**. Plan sekmesinde aranan süreyi ve isteğe bağlı hazırlık ile yol paylarını gir. Araç, saatli blokların önüne hazırlık ve sonuna yol payı ekleyerek çakışan kayıtları ve yeterli uzunluktaki aralıkları gösterir. Tam günlük etkinlikler günü kapatır. Başka bir gün seçimi yalnızca aramayı değiştirir. Arama ayarları açık aramaya aittir.
+- **Haftaya dağıt (U7)**. Bugün ekranındaki Gecikenler bölümünde tek seferlik görevleri seçip önizle. Bugün dahil yedi günün 09:00–21:00 aralığındaki mevcut plan blokları ve tüm gün etkinlikleri korunur. Dağıtım, Plan’daki günlük kapasiteyi kullanır. Tahmini süresi olmayan görev için 30 dakika ayrılır. Sığmayan görevler önizlemede görünür. Onay sırasında boş saatler tekrar kontrol edilir ve yalnızca önizlemede yerleştirilmiş görevlerin planı güncellenir.
 - Zaman blokları (`estimatedMinutes` / EVENT) ve haftalık yoğunluk ısı şeridi
 - Takvimde etkinlik ve **doğum günü** işaretleri
 - **Alanlar** yaşam alanı omurgası; **Daha fazla** hub (İnsanlar, Varlıklar, Finans, Projeler, Yerler, paylaşılan listeler, yedek, ayarlar)
@@ -87,7 +96,7 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 
 ### Veri, yedek ve süreklilik
 - Room + DataStore, çevrimdışı çalışır. Geçiş tanımlanmayan şema değişikliklerinde veri sürekliliği yedek ve eşitlemeyle sağlanır.
-- JSON yedek **v23** (`planTime` / U1; önceki yedeklerde plan saati boş açılır) ve .ics içe/dışa aktarma
+- JSON yedek **v26**, G1 eşitleme kopyasıyla birlikte esnek tekrar kurallarını taşır. Eski yedeklerde tekrarlar önceki kurallarıyla açılır. Plan saati, teslim tarihi ve tam gün bilgileri de yedeğe dahildir. .ics içe/dışa aktarma desteklenir.
 - Opt-in şifreli yedek (PBKDF2 + AES-GCM zarf). **Yedeği denetle** (S5): geri yüklemeden önce sürüm, tarih, kayıt/ek sayıları ve ek bütünlüğü (eksik/bozuk içerik) görünür; yanlış parola veya bozuk dosyada tekrar deneyebilir veya başka dosya seçebilirsin. Geri yükleme açık onayla başlar.
 - **Sürümlü yedekler** (S6): seçilen SAF klasöründe tarihli şifreli kopyalar listelenir; yeni kopya yazıldıktan sonra okunup doğrulanır. Doğrulama başarısızsa yalnızca yeni dosya silinir, son sağlam kopya korunur.
 - Opt-in sync: **SAF DocumentTree** veya **WebDAV** (varsayılan kapalı). WorkManager, uzak hedef boşsa veya kopya bu cihazın son gönderdiği ya da onaylayarak aldığı kopyaysa şifreli yedek gönderir. Diğer uzak kopyalar manuel inceleme bekler. Uzak kopyayı yerelde geri yüklemek için önizleme ve onay gerekir.

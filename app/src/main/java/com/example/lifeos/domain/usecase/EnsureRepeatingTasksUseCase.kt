@@ -21,16 +21,7 @@ class EnsureRepeatingTasksUseCase @Inject constructor(
         for (anchor in anchors) {
             if (anchor.isArchived) continue
             if ((anchor.kind == LifeItemKind.HABIT) || (anchor.kind == LifeItemKind.NOTE)) continue
-            val anchorDate = anchor.date ?: continue
-            if (!RepeatOccurrenceCalculator.occursOn(
-                    anchorDate = anchorDate,
-                    repeatType = anchor.repeatType,
-                    repeatInterval = anchor.repeatInterval,
-                    targetDate = targetDate,
-                )
-            ) {
-                continue
-            }
+            if (!RepeatOccurrenceCalculator.occursOn(anchor, targetDate)) continue
             val seriesId = anchor.seriesId ?: anchor.id
             if (!repository.hasOccurrence(seriesId, targetDate)) {
                 created += repository.insertTask(occurrenceFrom(anchor, targetDate, seriesId))
@@ -40,15 +31,8 @@ class EnsureRepeatingTasksUseCase @Inject constructor(
     }
 
     suspend fun materializeUpcoming(anchor: Task, until: LocalDate): List<Task> {
-        val anchorDate = anchor.date ?: return emptyList()
         val seriesId = anchor.seriesId ?: anchor.id
-        val dates = RepeatOccurrenceCalculator.occurrencesBetween(
-            anchorDate = anchorDate,
-            repeatType = anchor.repeatType,
-            repeatInterval = anchor.repeatInterval,
-            startExclusive = anchorDate,
-            endInclusive = until,
-        )
+        val dates = RepeatOccurrenceCalculator.upcomingThrough(anchor, until)
 
         val created = ArrayList<Task>()
         for (date in dates) {
@@ -63,6 +47,7 @@ class EnsureRepeatingTasksUseCase @Inject constructor(
         return anchor.copy(
             id = 0,
             date = date,
+            deadlineDate = null,
             isCompleted = false,
             createdAt = System.currentTimeMillis(),
             seriesId = seriesId,

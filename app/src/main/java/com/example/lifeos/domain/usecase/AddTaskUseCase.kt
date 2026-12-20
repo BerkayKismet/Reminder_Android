@@ -2,12 +2,14 @@ package com.example.lifeos.domain.usecase
 
 import com.example.lifeos.domain.LifeLinkRules
 import com.example.lifeos.domain.ReminderOffsets
+import com.example.lifeos.domain.RepeatOccurrenceCalculator
 import com.example.lifeos.domain.TaskTagRules
 import com.example.lifeos.domain.UndatedInboxRules
 import com.example.lifeos.domain.model.ContextTags
 import com.example.lifeos.domain.model.ContextTriggerType
 import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.domain.model.RepeatOptions
 import com.example.lifeos.domain.model.RepeatType
 import com.example.lifeos.domain.model.SubTask
 import com.example.lifeos.domain.model.Task
@@ -54,6 +56,9 @@ data class AddTaskParams(
     val blockedByTaskId: Long? = null,
     val subtasks: List<SubTask> = emptyList(),
     val planTime: LocalTime? = null,
+    val deadlineDate: LocalDate? = null,
+    val allDayEventDays: Int? = null,
+    val repeatOptions: RepeatOptions = RepeatOptions(),
 )
 
 data class AddTaskResult(
@@ -83,6 +88,7 @@ class AddTaskUseCase @Inject constructor(
         val isWifiReminder = isReminder && (contextTrigger == ContextTriggerType.WIFI)
         val isBluetoothReminder = isReminder && (contextTrigger == ContextTriggerType.BLUETOOTH)
         val isContextReminder = isLocationReminder || isWifiReminder || isBluetoothReminder
+        val allDayEventDays = params.allDayEventDays?.takeIf { params.kind == LifeItemKind.EVENT && it > 0 }
         val resolvedDate = UndatedInboxRules.resolvePersistedDate(
             kind = params.kind,
             requestedDate = params.date,
@@ -93,15 +99,26 @@ class AddTaskUseCase @Inject constructor(
             date = resolvedDate,
             requestedRepeating = params.isRepeating && !isHabit && !isNote && !isContextReminder,
         )
+        val repeatType = if (repeating) params.repeatType else RepeatType.NONE
+        val repeatOptions = params.repeatOptions.forType(repeatType)
+        val seriesStart = resolvedDate?.let {
+            RepeatOccurrenceCalculator.firstOnOrAfter(it, repeatType, repeatOptions)
+        }
+        require(repeatOptions.endDate == null || seriesStart == null || !seriesStart.isAfter(repeatOptions.endDate))
         val draft = Task(
             title = params.title,
             description = params.description,
-            date = resolvedDate,
+            date = seriesStart,
             isRepeating = repeating,
             repeatInterval = if (repeating) params.repeatInterval else 0,
-            repeatType = if (repeating) params.repeatType else RepeatType.NONE,
+            repeatType = repeatType,
+            repeatOptions = repeatOptions,
             notificationTime = params.notificationTime,
-            planTime = params.planTime.takeIf { resolvedDate != null && !isHabit && !isNote && !isContextReminder },
+            planTime = params.planTime.takeIf {
+                resolvedDate != null && !isHabit && !isNote && !isContextReminder && allDayEventDays == null
+            },
+            allDayEventDays = allDayEventDays,
+            deadlineDate = params.deadlineDate.takeIf { params.kind == LifeItemKind.TASK },
             hasNotification = UndatedInboxRules.shouldEnableNotification(
                 kind = params.kind,
                 date = resolvedDate,
@@ -115,7 +132,7 @@ class AddTaskUseCase @Inject constructor(
             manualOrder = taskRepository.nextManualOrder(resolvedDate),
             seriesId = null,
             kind = params.kind,
-            estimatedMinutes = if (isNote) null else params.estimatedMinutes,
+            estimatedMinutes = params.estimatedMinutes.takeIf { !isNote && allDayEventDays == null },
             habitTargetPerDay = params.habitTargetPerDay.coerceAtLeast(1),
             habitTargetPerWeek = if (isHabit) {
                 params.habitTargetPerWeek.coerceIn(0, 7)

@@ -136,7 +136,15 @@ sealed interface TaskUserAction {
         val taskId: Long,
         val targetDate: LocalDate,
     ) : TaskUserAction
+    data class MovePlanBlock(val taskId: Long, val date: LocalDate, val time: LocalTime) : TaskUserAction
+    data class UndoPlanBlockMove(val move: com.example.lifeos.domain.usecase.PlanBlockMove) : TaskUserAction
     data class RescheduleTaskThisEvening(val taskId: Long) : TaskUserAction
+    data class SetPlanDailyCapacity(val minutes: Int) : TaskUserAction
+    data object OpenWeeklyDistribution : TaskUserAction
+    data object CloseWeeklyDistribution : TaskUserAction
+    data object EditWeeklyDistribution : TaskUserAction
+    data class PreviewWeeklyDistribution(val selectedIds: Set<Long>) : TaskUserAction
+    data object ApplyWeeklyDistribution : TaskUserAction
     data object RescheduleOverdueToToday : TaskUserAction
     data object RescheduleOverdueToTomorrow : TaskUserAction
     data object RescheduleSelectedToToday : TaskUserAction

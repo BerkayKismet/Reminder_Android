@@ -5,6 +5,7 @@ import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Task
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,6 +36,28 @@ class RescheduleTaskDateUseCaseTest {
         assertEquals(today.plusDays(1), updated?.date)
         assertEquals(2, updated?.rescheduleCount)
         assertEquals(today.plusDays(1), tasks.getTaskById(task.id)?.date)
+    }
+
+    @Test
+    fun movingWednesdayTaskPastFridayDeadlineKeepsDeadlineAndShowsMiss() = runBlocking {
+        val wednesday = today.plusDays(1)
+        val friday = wednesday.plusDays(2)
+        val saturday = friday.plusDays(1)
+        val tasks = FakeTaskRepository()
+        val task = tasks.insertTask(
+            Task(title = "Teslim", date = wednesday, deadlineDate = friday, categoryId = 1L),
+        )
+
+        assertFalse(task.missesDeadline(wednesday))
+        assertFalse(task.copy(date = friday).missesDeadline(friday))
+        assertTrue(task.copy(date = null).missesDeadline(saturday))
+
+        val updated = requireNotNull(RescheduleTaskDateUseCase(tasks)(task.id, saturday))
+
+        assertEquals(saturday, updated.date)
+        assertEquals(friday, tasks.getTaskById(task.id)?.deadlineDate)
+        assertTrue(updated.missesDeadline(wednesday))
+        assertFalse(updated.copy(isCompleted = true).missesDeadline(saturday))
     }
 
     @Test

@@ -40,6 +40,9 @@ data class TaskEditorDraft(
     val subtasks: List<SubTask> = emptyList(),
     val updatedAtEpochMillis: Long = 0L,
     val planTime: LocalTime? = null,
+    val deadlineDate: LocalDate? = null,
+    val allDayEventDays: Int? = null,
+    val repeatOptions: RepeatOptions = RepeatOptions(),
 )
 
 /** Günlük editör yerel taslağı (S2). */

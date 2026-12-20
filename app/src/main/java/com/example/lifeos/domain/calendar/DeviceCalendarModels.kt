@@ -15,6 +15,7 @@ data class DeviceCalendarEvent(
     val uid: String? = null,
     /** Sağlayıcı last-modified; yoksa null. */
     val lastModifiedEpochMillis: Long? = null,
+    val allDay: Boolean = false,
 )
 
 object DeviceCalendarUids {

@@ -210,15 +210,16 @@ interface TaskDao {
 
     @Query(
         """
-        SELECT DISTINCT date FROM tasks
-        WHERE date BETWEEN :startDate AND :endDate
+        SELECT * FROM tasks
+        WHERE date <= :endDate
+          AND (date >= :startDate OR planTime IS NOT NULL OR allDayEventDays IS NOT NULL)
           AND deletedAt IS NULL
           AND isArchived = 0
           AND isSkipped = 0
           AND kind = 'EVENT'
         """,
     )
-    suspend fun getEventDatesInRange(startDate: LocalDate, endDate: LocalDate): List<LocalDate>
+    suspend fun getEventsStartingBy(startDate: LocalDate, endDate: LocalDate): List<TaskEntity>
 
     @Query("UPDATE tasks SET seriesId = :seriesId WHERE id = :id")
     suspend fun updateSeriesId(id: Long, seriesId: Long)

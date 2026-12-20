@@ -14,6 +14,8 @@ import com.example.lifeos.domain.model.ContextTriggerType
 import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Place
+import com.example.lifeos.domain.RepeatOccurrenceCalculator
+import com.example.lifeos.domain.model.RepeatOptions
 import com.example.lifeos.domain.model.RepeatType
 import com.example.lifeos.domain.model.SavedPlaceKeys
 import com.example.lifeos.domain.model.SubTask
@@ -48,9 +50,43 @@ internal class AddTaskEditorState {
     var isRepeating by mutableStateOf(value = false)
     var repeatType by mutableStateOf(RepeatType.DAILY)
     var customInterval by mutableStateOf("1")
+    var repeatOptions by mutableStateOf(RepeatOptions())
+    var repeatCountText by mutableStateOf("")
+    var isSeriesMember = false
+    var hasExistingSeries = false
+
+    fun applyRepeatOptions(options: RepeatOptions) {
+        repeatOptions = options
+        repeatCountText = options.totalOccurrences?.toString().orEmpty()
+    }
+
+    fun repeatInterval(): Int = if (repeatType == RepeatType.CUSTOM) {
+        customInterval.toIntOrNull()?.coerceAtLeast(1) ?: 1
+    } else {
+        1
+    }
+
+    fun seriesStart(): LocalDate? = taskDate?.let {
+        if (hasExistingSeries) it
+        else RepeatOccurrenceCalculator.firstOnOrAfter(it, repeatType, repeatOptions)
+    }
+
+    fun repeatCountInvalid(): Boolean =
+        repeatCountText.isNotEmpty() && (repeatCountText.toIntOrNull() ?: 0) < 1
+
+    fun repeatEndInvalid(): Boolean {
+        val end = repeatOptions.endDate ?: return false
+        return seriesStart()?.isAfter(end) == true
+    }
+
+    fun currentRepeatOptions(): RepeatOptions = repeatOptions.copy(
+        totalOccurrences = repeatCountText.toIntOrNull()?.takeIf { it > 0 },
+    ).forType(repeatType)
     var hasNotification by mutableStateOf(value = true)
     var notificationTime by mutableStateOf<LocalTime>(LocalTime.of(9, 0))
     var planTime by mutableStateOf<LocalTime?>(null)
+    var allDayEventDays by mutableStateOf<Int?>(null)
+    var deadlineDate by mutableStateOf<LocalDate?>(null)
     var remindBeforeOffsets by mutableStateOf(setOf(0))
     var selectedCategoryId by mutableStateOf<Long?>(null)
     var selectedPersonId by mutableStateOf<Long?>(null)
@@ -74,6 +110,7 @@ internal class AddTaskEditorState {
         taskItem = template.title
         description = template.description
         isRepeating = template.isRepeating
+        applyRepeatOptions(template.repeatOptions)
         repeatType = template.repeatType.takeIf { it != RepeatType.NONE } ?: RepeatType.DAILY
         customInterval = template.repeatInterval.coerceAtLeast(1).toString()
         hasNotification = template.hasNotification
@@ -119,11 +156,14 @@ internal class AddTaskEditorState {
         taskItem = draft.title
         description = draft.description
         isRepeating = draft.isRepeating
+        applyRepeatOptions(draft.repeatOptions)
         repeatType = draft.repeatType.takeIf { it != RepeatType.NONE } ?: RepeatType.DAILY
         customInterval = draft.repeatInterval.coerceAtLeast(1).toString()
         hasNotification = draft.hasNotification
         notificationTime = draft.notificationTime
         planTime = draft.planTime
+        allDayEventDays = draft.allDayEventDays
+        deadlineDate = draft.deadlineDate
         remindBeforeOffsets = ReminderOffsets.normalize(draft.remindBeforeOffsets).toSet()
         selectedCategoryId = draft.categoryId
         selectedPersonId = draft.personId
@@ -149,11 +189,14 @@ internal class AddTaskEditorState {
             categoryId = selectedCategoryId,
             notificationTime = notificationTime,
             planTime = planTime,
+            allDayEventDays = allDayEventDays?.coerceAtLeast(1).takeIf { itemKind == LifeItemKind.EVENT },
+            deadlineDate = deadlineDate.takeIf { itemKind == LifeItemKind.TASK },
             hasNotification = hasNotification,
             remindBeforeOffsets = ReminderOffsets.normalize(remindBeforeOffsets),
             isRepeating = isRepeating,
             repeatType = if (isRepeating) repeatType else RepeatType.NONE,
-            repeatInterval = customInterval.toIntOrNull()?.coerceAtLeast(1) ?: 1,
+            repeatInterval = repeatInterval(),
+            repeatOptions = currentRepeatOptions(),
             estimatedMinutes = estimatedMinutesText.toIntOrNull()?.takeIf { it > 0 },
             habitTargetPerDay = habitTargetPerDay.coerceAtLeast(1),
             habitTargetPerWeek = habitTargetPerWeek.coerceIn(0, 7),
@@ -180,6 +223,9 @@ internal class AddTaskEditorState {
 
     fun canSave(places: List<Place>, preferences: UserPreferences): Boolean = when {
         taskItem.isBlank() || (selectedCategoryId == null) -> false
+        isRepeating && !isSeriesMember && taskDate != null &&
+            (itemKind == LifeItemKind.TASK || itemKind == LifeItemKind.EVENT) &&
+            (repeatCountInvalid() || repeatEndInvalid()) -> false
         itemKind != LifeItemKind.REMINDER -> true
         contextTrigger == ContextTriggerType.WIFI -> wifiSsid.trim().isNotEmpty()
         contextTrigger == ContextTriggerType.BLUETOOTH -> bluetoothName.trim().isNotEmpty()
@@ -192,12 +238,8 @@ internal class AddTaskEditorState {
         editingTask: Task?,
     ): AddTaskForm? {
         val categoryId = selectedCategoryId ?: return null
-        if (taskItem.isBlank()) return null
-        val interval = if (isRepeating && (repeatType == RepeatType.CUSTOM)) {
-            customInterval.toIntOrNull() ?: 1
-        } else {
-            1
-        }
+        if (!canSave(places, preferences)) return null
+        val interval = repeatInterval()
         val isLocationReminder = (itemKind == LifeItemKind.REMINDER) &&
             ((contextTrigger == ContextTriggerType.ARRIVE) ||
                 (contextTrigger == ContextTriggerType.EXIT))
@@ -221,8 +263,11 @@ internal class AddTaskEditorState {
             isRepeating = isRepeating && timedKind,
             repeatInterval = interval,
             repeatType = if (isRepeating && timedKind) repeatType else RepeatType.NONE,
+            repeatOptions = if (isRepeating && timedKind) currentRepeatOptions() else RepeatOptions(),
             notificationTime = notificationTime,
             planTime = planTime,
+            allDayEventDays = allDayEventDays?.coerceAtLeast(1).takeIf { itemKind == LifeItemKind.EVENT },
+            deadlineDate = deadlineDate.takeIf { itemKind == LifeItemKind.TASK },
             hasNotification = when {
                 itemKind == LifeItemKind.NOTE || isContextReminder -> false
                 else -> hasNotification
@@ -394,6 +439,9 @@ internal fun createAddTaskEditorState(
     state.taskItem = editingTask?.title.orEmpty()
     state.description = editingTask?.description.orEmpty()
     state.isRepeating = editingTask?.isRepeating == true
+    state.hasExistingSeries = editingTask?.seriesId != null
+    state.isSeriesMember = editingTask?.let { it.seriesId != null && it.seriesId != it.id } == true
+    state.applyRepeatOptions(editingTask?.repeatOptions ?: RepeatOptions())
     state.repeatType = editingTask?.repeatType?.takeIf { it != RepeatType.NONE }
         ?: RepeatType.DAILY
     state.customInterval = (editingTask?.repeatInterval ?: 1).toString()
@@ -403,6 +451,8 @@ internal fun createAddTaskEditorState(
     }
     state.notificationTime = editingTask?.notificationTime ?: defaultNotificationTime
     state.planTime = editingTask?.planTime
+    state.allDayEventDays = editingTask?.allDayEventDays
+    state.deadlineDate = editingTask?.deadlineDate
     state.remindBeforeOffsets = ReminderOffsets.normalize(
         editingTask?.remindBeforeOffsets ?: listOf(defaultRemindBeforeMinutes),
     ).toSet()

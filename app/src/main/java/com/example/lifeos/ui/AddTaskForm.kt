@@ -3,6 +3,7 @@ package com.example.lifeos.ui
 import com.example.lifeos.domain.model.ContextTriggerType
 import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.domain.model.RepeatOptions
 import com.example.lifeos.domain.model.RepeatType
 import com.example.lifeos.domain.model.SubTask
 import com.example.lifeos.domain.model.Task
@@ -49,6 +50,9 @@ data class AddTaskForm(
     val blockedByTaskId: Long? = null,
     val subtasks: List<SubTask> = emptyList(),
     val planTime: LocalTime? = null,
+    val deadlineDate: LocalDate? = null,
+    val allDayEventDays: Int? = null,
+    val repeatOptions: RepeatOptions = RepeatOptions(),
 )
 
 fun AddTaskForm.toAddTaskParams(dateOverride: LocalDate? = this.date): AddTaskParams = AddTaskParams(
@@ -58,8 +62,11 @@ fun AddTaskForm.toAddTaskParams(dateOverride: LocalDate? = this.date): AddTaskPa
     isRepeating = isRepeating,
     repeatInterval = repeatInterval,
     repeatType = repeatType,
+    repeatOptions = repeatOptions,
     notificationTime = notificationTime,
     planTime = planTime,
+    deadlineDate = deadlineDate,
+    allDayEventDays = allDayEventDays,
     hasNotification = hasNotification,
     remindBeforeOffsets = remindBeforeOffsets,
     categoryId = categoryId,
@@ -99,8 +106,11 @@ fun AddTaskForm.toUpdateTaskParams(existing: Task): UpdateTaskParams = UpdateTas
     isRepeating = isRepeating,
     repeatInterval = repeatInterval,
     repeatType = repeatType,
+    repeatOptions = repeatOptions,
     notificationTime = notificationTime,
     planTime = planTime,
+    deadlineDate = deadlineDate,
+    allDayEventDays = allDayEventDays,
     hasNotification = hasNotification,
     remindBeforeOffsets = remindBeforeOffsets,
     categoryId = categoryId,

@@ -49,6 +49,7 @@ import com.example.lifeos.domain.MedicationDoseCalculator
 import com.example.lifeos.domain.NowSuggestion
 import com.example.lifeos.domain.NowSuggestionRules
 import com.example.lifeos.domain.TodayFocusRules
+import com.example.lifeos.domain.WeeklyDistributionPlanner
 import com.example.lifeos.domain.model.Asset
 import com.example.lifeos.domain.model.Category
 import com.example.lifeos.domain.model.ContextTriggerType
@@ -61,6 +62,7 @@ import com.example.lifeos.domain.model.RoutineSlot
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.model.TodayHabitStatus
 import com.example.lifeos.domain.model.TodayHub
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -81,6 +83,7 @@ fun TodayHubSection(
     onPlanUndatedTomorrow: (Task) -> Unit = {},
     onRescheduleOverdueToToday: () -> Unit = {},
     onRescheduleOverdueToTomorrow: () -> Unit = {},
+    onOpenWeeklyDistribution: (() -> Unit)? = null,
     onMarkPersonContacted: (Long) -> Unit = {},
     onOpenPeople: () -> Unit = {},
     onOpenAssets: () -> Unit = {},
@@ -196,6 +199,7 @@ fun TodayHubSection(
             categories = categories,
             onRescheduleOverdueToToday = onRescheduleOverdueToToday,
             onRescheduleOverdueToTomorrow = onRescheduleOverdueToTomorrow,
+            onOpenWeeklyDistribution = onOpenWeeklyDistribution,
             onTaskCompleted = onTaskCompleted,
             onTaskClick = onTaskClick,
             onPostponeTomorrow = onPostponeTomorrow,
@@ -455,6 +459,7 @@ private fun TodayOverdueSection(
     categories: List<Category>,
     onRescheduleOverdueToToday: () -> Unit,
     onRescheduleOverdueToTomorrow: () -> Unit,
+    onOpenWeeklyDistribution: (() -> Unit)?,
     onTaskCompleted: (Long, Boolean) -> Unit,
     onTaskClick: (Task) -> Unit,
     onPostponeTomorrow: (Task) -> Unit,
@@ -474,6 +479,14 @@ private fun TodayOverdueSection(
                 }
                 TextButton(onClick = onRescheduleOverdueToTomorrow) {
                     Text(stringResource(R.string.reschedule_all_tomorrow))
+                }
+            }
+            val today = LocalDate.now()
+            if (onOpenWeeklyDistribution != null &&
+                overdueTasks.any { WeeklyDistributionPlanner.canDistribute(it, today) }
+            ) {
+                TextButton(onClick = onOpenWeeklyDistribution) {
+                    Text(stringResource(R.string.weekly_distribution_title))
                 }
             }
             overdueTasks.forEach { task ->

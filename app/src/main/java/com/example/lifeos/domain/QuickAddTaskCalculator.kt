@@ -5,6 +5,7 @@ import com.example.lifeos.domain.model.ContextTriggerType
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Person
 import com.example.lifeos.domain.model.Place
+import com.example.lifeos.domain.model.RepeatOptions
 import com.example.lifeos.domain.model.RepeatType
 import com.example.lifeos.domain.model.SavedPlaceKeys
 import com.example.lifeos.domain.model.UserPreferences
@@ -99,6 +100,9 @@ object QuickAddTaskCalculator {
             isRepeating = recurring,
             repeatInterval = if (recurring) 1 else 0,
             repeatType = if (recurring) RepeatType.WEEKLY else RepeatType.NONE,
+            repeatOptions = RepeatOptions(
+                weekDaysMask = if (recurring) FlexibleRepeatRules.toMask(parsed.weekDays) else 0,
+            ),
             notificationTime = time,
             planTime = resolvedTime.takeUnless {
                 kind == LifeItemKind.NOTE || kind == LifeItemKind.HABIT || isContextReminder

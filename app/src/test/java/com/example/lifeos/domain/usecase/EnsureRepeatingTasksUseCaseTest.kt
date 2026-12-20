@@ -1,6 +1,7 @@
 package com.example.lifeos.domain.usecase
 
 import com.example.lifeos.domain.FakeTaskRepository
+import com.example.lifeos.domain.model.RepeatOptions
 import com.example.lifeos.domain.model.RepeatType
 import com.example.lifeos.domain.model.SubTask
 import com.example.lifeos.domain.model.Task
@@ -10,8 +11,59 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
+import java.time.LocalTime
 
 class EnsureRepeatingTasksUseCaseTest {
+
+    @Test
+    fun addAndLazyGenerationUseSelectedDaysAndStopAtTotalCount() = runBlocking {
+        val repository = FakeTaskRepository()
+        val ensure = EnsureRepeatingTasksUseCase(repository)
+        val start = LocalDate.of(2026, 3, 9)
+        val result = AddTaskUseCase(repository, ensure)(
+            AddTaskParams(
+                title = "Weekly",
+                description = "",
+                date = start,
+                isRepeating = true,
+                repeatType = RepeatType.WEEKLY,
+                repeatInterval = 1,
+                repeatOptions = RepeatOptions(weekDaysMask = 2 or 8, totalOccurrences = 4),
+                notificationTime = LocalTime.of(9, 0),
+                hasNotification = true,
+                remindBeforeOffsets = listOf(0),
+                categoryId = 1L,
+            ),
+        )
+
+        assertEquals(start.plusDays(1), result.primary.date)
+        assertEquals(listOf(1L, 3L, 8L, 10L).map(start::plusDays), result.tasksToSchedule.map { it.date })
+        assertTrue(ensure(start.plusDays(3)).isEmpty())
+        assertTrue(ensure(start.plusDays(15)).isEmpty())
+        assertEquals(4, repository.tasks.size)
+    }
+
+    @Test
+    fun lazyGenerationIncludesEndDateAndSkipsFollowingMatchingDate() = runBlocking {
+        val repository = FakeTaskRepository()
+        val start = LocalDate.of(2026, 3, 9)
+        val anchor = repository.insertTask(
+            Task(
+                title = "Weekly",
+                date = start,
+                categoryId = 1L,
+                isRepeating = true,
+                repeatType = RepeatType.WEEKLY,
+                repeatInterval = 1,
+                repeatOptions = RepeatOptions(weekDaysMask = 1, endDate = start.plusWeeks(1)),
+            ),
+        )
+        repository.assignSeriesId(anchor.id, anchor.id)
+        val ensure = EnsureRepeatingTasksUseCase(repository)
+
+        assertEquals(start.plusWeeks(1), ensure(start.plusWeeks(1)).single().date)
+        assertTrue(ensure(start.plusWeeks(2)).isEmpty())
+    }
 
     @Test
     fun invoke_createsMissingOccurrenceForTargetDate() = runBlocking {

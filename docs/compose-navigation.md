@@ -1,0 +1,38 @@
+# Compose ve navigasyon
+
+- Navigation 3, `Navigator` ve SaveableState + ViewModelStore entry decorator’larıyla Bugün, Plan, Alanlar ve Daha fazla sekmelerinin geri yığınlarını ayrı tutar.
+
+## UDF + MVVM (`ui/`)
+
+- Route, ilgili ViewModel’i veya üst navigasyon akışının sağladığı state ve aksiyonları kullanır. Yeniden kullanılabilir composable’lara state ve callback geçir.
+- ViewModel ekran durumunu `StateFlow` ile sunar. Görev akışında `TaskUiState` ve `stateIn` + `WhileSubscribed(5_000)` düzenini koru. Flow’ları `collectAsStateWithLifecycle()` ile topla.
+- Görev aksiyonlarını sealed `TaskUserAction` ile `viewModel.onAction(...)` üzerinden işle. Repository erişimini ViewModel veya UseCase üzerinden yap.
+- Snackbar mesajını state içinde sealed `TaskUserMessage` olarak tut. UI, `uiState.userMessage` değerini `LaunchedEffect` ile işler ve `stringResource` ile yerelleştirir. Gösterimden sonra `TaskUserAction.UserMessageShown` ile `userMessage` değerini temizle.
+- Uzun işleri `viewModelScope.launch` ile başlat. ViewModel’e `Context` veya `Resources` koyma. Filtre ve dropdown gibi geçici UI durumları Compose `remember` ile kalabilir.
+
+## Compose + Material 3 (`ui/`)
+
+- Renk, tipografi, şekil: `ui/theme` — hardcoded renk / font ekleme.
+- Material 3: `MaterialTheme`, `Scaffold`, `TopAppBar`, `FloatingActionButton`, dialogs.
+- Edge-to-edge: `enableEdgeToEdge()` + Manifest `windowSoftInputMode=adjustResize`.
+- Listelerde Scaffold `innerPadding` değerini `contentPadding` ve `consumeWindowInsets` ile uygula. Klavye gerektiğinde IME insets’ini ele al ve iç içe bileşenlerde aynı inset’i iki kez uygulamaktan kaçın.
+- Üst düzey sekmeler: `NavigationSuiteScaffold` (telefon bar / tablet rail). Özel `HomeTabSelector` geri getirme.
+- Her ekranın tek bir ana amacı olsun. Yeni araçları ilgili alan veya mevcut akış içinden aç. Dosya ekleme işlemini ilgili formda sun.
+- Geniş pencere: takvim + görev listesi yan yana (`currentWindowAdaptiveInfo`).
+- Config change: `rememberSaveable`; scroll: `rememberLazyListState`.
+- Startup: ana içerikte `ReportDrawn` / `ReportDrawnWhen`.
+- Tema: `ThemeMode` + DataStore; yeni tema baypas’ı yazma.
+- Ekranları `ui/screens`, yeniden kullanılabilir parçaları `ui/components` altında tut.
+
+## Erişilebilirlik (`ui/`)
+
+- Etkileşimli ikon: `contentDescription = stringResource(...)`. Dekoratif: `null`.
+- Hardcoded TR/EN yerine `res/values/strings.xml`.
+- Etkileşimli öğelerde en az `48.dp` dokunma hedefi sağla. Standart bileşenlerin erişilebilirlik semantiğini koru ve yalnızca gerektiğinde tamamla.
+
+## Kod giriş noktaları
+
+- Ana navigasyon `ui/navigation/ReminderNavHost`. Bugün ve Plan için `ui/screens/MainScreen` ile `ui/TaskViewModel` üzerinden başla.
+- Projeler `ui/catalog/CatalogViewModel`, günlük `ui/journal/JournalViewModel`, ayarlar `ui/settings/SettingsViewModel`.
+
+Genel çalışma kuralları için [AGENTS.md](../AGENTS.md) dosyasına bak.

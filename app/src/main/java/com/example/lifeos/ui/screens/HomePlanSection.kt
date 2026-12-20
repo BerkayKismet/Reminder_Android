@@ -27,6 +27,10 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -92,12 +96,36 @@ internal fun PlanTabContent(
                                 when (pane) {
                                     PlanPane.CALENDAR -> R.string.plan_pane_calendar
                                     PlanPane.AGENDA -> R.string.plan_pane_agenda
+                                    PlanPane.WEEK -> R.string.plan_pane_week
                                 },
                             ),
                         )
                     },
                 )
             }
+        }
+
+        PlanDailyCapacity(
+            date = uiState.selectedDate,
+            tasks = uiState.activeTasks,
+            availableMinutes = uiState.planDailyCapacityMinutes,
+            onAvailableMinutesChange = { onAction(TaskUserAction.SetPlanDailyCapacity(it)) },
+            modifier = Modifier.padding(horizontal = 20.dp),
+        )
+
+        var showAvailability by rememberSaveable { mutableStateOf(false) }
+        TextButton(
+            onClick = { showAvailability = true },
+            modifier = Modifier.padding(horizontal = 20.dp),
+        ) {
+            Text(stringResource(R.string.plan_availability_title))
+        }
+        if (showAvailability) {
+            PlanAvailabilityDialog(
+                initialDate = uiState.selectedDate,
+                tasks = uiState.activeTasks,
+                onClose = { showAvailability = false },
+            )
         }
 
         when (uiState.planPane) {
@@ -110,6 +138,14 @@ internal fun PlanTabContent(
                     onOpenFocus = onOpenFocus,
                     useTwoPane = useTwoPaneCalendar,
                     modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            PlanPane.WEEK -> {
+                WeeklySchedule(
+                    uiState = uiState,
+                    onAction = onAction,
+                    onOpenTask = onOpenEditTask,
+                    modifier = Modifier.padding(horizontal = 20.dp),
                 )
             }
             PlanPane.AGENDA -> {
@@ -243,7 +279,7 @@ private fun CalendarDestination(
                     tasks = uiState.activeTasks,
                     anchorDate = uiState.selectedDate,
                 )
-                TimeBlocksSection(tasks = uiState.filteredTasks)
+                TimeBlocksSection(tasks = uiState.filteredTasks, date = uiState.selectedDate)
             }
             TaskPane(Modifier.weight(1f))
         }
@@ -269,6 +305,7 @@ private fun CalendarDestination(
             )
             TimeBlocksSection(
                 tasks = uiState.filteredTasks,
+                date = uiState.selectedDate,
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
             TaskPane(

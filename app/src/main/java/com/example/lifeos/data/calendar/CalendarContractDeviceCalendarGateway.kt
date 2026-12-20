@@ -83,7 +83,8 @@ class CalendarContractDeviceCalendarGateway @Inject constructor(
                 put(CalendarContract.Events.DESCRIPTION, event.description)
                 put(CalendarContract.Events.DTSTART, event.startEpochMillis)
                 put(CalendarContract.Events.DTEND, event.endEpochMillis)
-                put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
+                put(CalendarContract.Events.ALL_DAY, if (event.allDay) 1 else 0)
+                put(CalendarContract.Events.EVENT_TIMEZONE, if (event.allDay) "UTC" else TimeZone.getDefault().id)
                 event.uid?.let { put(CalendarContract.Events.UID_2445, it) }
             }
             val existingId = event.eventId
@@ -143,12 +144,16 @@ class CalendarContractDeviceCalendarGateway @Inject constructor(
         } else {
             null
         }
+        val allDay = getInt(getColumnIndexOrThrow(CalendarContract.Events.ALL_DAY)) != 0
+        val start = getLong(startIdx)
+        val defaultDuration = if (allDay) 86_400_000L else 3_600_000L
         return DeviceCalendarEvent(
             eventId = getLong(idIdx),
             title = title,
             description = description,
-            startEpochMillis = getLong(startIdx),
-            endEpochMillis = getLong(endIdx).takeIf { it > 0L } ?: (getLong(startIdx) + 3_600_000L),
+            startEpochMillis = start,
+            endEpochMillis = getLong(endIdx).takeIf { !isNull(endIdx) && it > start } ?: (start + defaultDuration),
+            allDay = allDay,
             uid = uid,
             lastModifiedEpochMillis = lastModified,
         )
@@ -173,6 +178,7 @@ class CalendarContractDeviceCalendarGateway @Inject constructor(
             CalendarContract.Events.DESCRIPTION,
             CalendarContract.Events.DTSTART,
             CalendarContract.Events.DTEND,
+            CalendarContract.Events.ALL_DAY,
             CalendarContract.Events.UID_2445,
             CalendarContract.Events.DIRTY,
         )

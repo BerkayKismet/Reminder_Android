@@ -234,10 +234,20 @@ fun HomeScreen(
             }
     }
 
+    uiState.weeklyDistribution?.takeIf { homeTab == HomeTab.TODAY }?.let { state ->
+        WeeklyDistributionDialog(
+            overdueTasks = uiState.todayHub.overdueTasks,
+            dailyCapacityMinutes = uiState.planDailyCapacityMinutes,
+            state = state,
+            onAction = onAction,
+        )
+    }
+
     UserMessageEffect(
         userMessage = uiState.userMessage,
         snackbarHostState = snackbarHostState,
         onMessageShown = { onAction(TaskUserAction.UserMessageShown) },
+        onUndoPlanBlockMove = { onAction(TaskUserAction.UndoPlanBlockMove(it)) },
         onUndoDelete = { onAction(TaskUserAction.UndoDelete) },
     ) {
         onAction(TaskUserAction.DiscardUndoDelete)
@@ -840,6 +850,9 @@ fun HomeScreen(
                             },
                             onRescheduleOverdueToToday = {
                                 onAction(TaskUserAction.RescheduleOverdueToToday)
+                            },
+                            onOpenWeeklyDistribution = {
+                                onAction(TaskUserAction.OpenWeeklyDistribution)
                             },
                             onRescheduleOverdueToTomorrow = {
                                 onAction(TaskUserAction.RescheduleOverdueToTomorrow)

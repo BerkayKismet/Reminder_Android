@@ -1,5 +1,6 @@
 package com.example.lifeos.ui
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.lifeos.domain.LifeReview
@@ -7,8 +8,11 @@ import com.example.lifeos.domain.LifeReviewComposer
 import com.example.lifeos.domain.SavedViewRules
 import com.example.lifeos.domain.ShareCaptureInput
 import com.example.lifeos.domain.TaskTagRules
+import com.example.lifeos.domain.DailyCapacityCalculator
+import com.example.lifeos.domain.WeeklyDistributionPlanner
 import com.example.lifeos.domain.WeeklyInsight
 import com.example.lifeos.domain.EditorDraftRules
+import com.example.lifeos.domain.eventSpans
 import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.HealthHabitContext
 import com.example.lifeos.domain.model.LifeItemKind
@@ -34,8 +38,11 @@ import com.example.lifeos.domain.usecase.GetTodayHubUseCase
 import com.example.lifeos.domain.usecase.GetWeeklyInsightUseCase
 import com.example.lifeos.domain.usecase.MergeTaskTagsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import com.example.lifeos.domain.repository.WeeklyDistributionRepository
 import java.time.LocalDate
+import java.time.LocalDateTime
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -70,6 +77,8 @@ class TaskViewModel @Inject constructor(
     private val mergeTaskTagsUseCase: MergeTaskTagsUseCase,
     private val editorDraftRepository: EditorDraftRepository,
     private val savedViewRepository: SavedViewRepository,
+    private val weeklyDistributionRepository: WeeklyDistributionRepository,
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
     private data class UiControls(
@@ -103,10 +112,17 @@ class TaskViewModel @Inject constructor(
         val pendingOpenJournal: Boolean = false,
         val pendingOpenFocusTaskId: Long? = null,
         val userMessage: TaskUserMessage? = null,
+        val weeklyDistribution: WeeklyDistributionState? = null,
+        val planDailyCapacityMinutes: Int = DailyCapacityCalculator.DEFAULT_AVAILABLE_MINUTES,
     )
 
     private val plan = TaskPlanState(taskRepository, viewModelScope, LocalDate.now())
-    private val controls = MutableStateFlow(UiControls())
+    private val controls = MutableStateFlow(
+        UiControls(
+            planDailyCapacityMinutes = savedStateHandle["planDailyCapacityMinutes"]
+                ?: DailyCapacityCalculator.DEFAULT_AVAILABLE_MINUTES,
+        ),
+    )
     private val editor = MutableStateFlow(TaskEditorState())
     val editorState: StateFlow<TaskEditorState> = editor
         .flatMapLatest { state ->
@@ -215,7 +231,9 @@ class TaskViewModel @Inject constructor(
         pendingTaskDraft: TaskEditorDraft? = null,
     ): TaskUiState = TaskUiState(
         selectedDate = lists.selectedDate,
-        tasksForSelectedDate = lists.tasksForDate,
+        tasksForSelectedDate = lists.tasksForDate + activeTasks.filter {
+            it.date != lists.selectedDate && it.eventSpans(lists.selectedDate)
+        },
         upcomingTasks = lists.upcoming,
         overdueTasks = lists.overdue,
         activeTasks = activeTasks,
@@ -254,6 +272,8 @@ class TaskViewModel @Inject constructor(
         healthHabitContext = healthHabitContext,
         pendingTaskDraft = pendingTaskDraft,
         userMessage = userMessage,
+        weeklyDistribution = weeklyDistribution,
+        planDailyCapacityMinutes = planDailyCapacityMinutes,
     )
 
     fun onAction(action: TaskUserAction) {
@@ -438,9 +458,34 @@ class TaskViewModel @Inject constructor(
             is TaskUserAction.RescheduleTask -> launchWrite {
                 taskWrites.reschedule(action.taskId, action.targetDate)
             }
+            is TaskUserAction.MovePlanBlock -> launchWrite {
+                taskWrites.movePlanBlock(action.taskId, action.date, action.time)
+            }
+            is TaskUserAction.UndoPlanBlockMove -> launchWrite {
+                taskWrites.undoPlanBlockMove(action.move)
+            }
             is TaskUserAction.RescheduleTaskThisEvening -> launchWrite {
                 taskWrites.rescheduleThisEvening(action.taskId)
             }
+            is TaskUserAction.SetPlanDailyCapacity -> {
+                if (action.minutes in 0..DailyCapacityCalculator.MAX_AVAILABLE_MINUTES) {
+                    savedStateHandle["planDailyCapacityMinutes"] = action.minutes
+                    controls.update { it.copy(planDailyCapacityMinutes = action.minutes) }
+                }
+            }
+            TaskUserAction.OpenWeeklyDistribution -> controls.update {
+                it.copy(weeklyDistribution = it.weeklyDistribution ?: WeeklyDistributionState())
+            }
+            TaskUserAction.CloseWeeklyDistribution -> controls.update {
+                if (it.weeklyDistribution?.busy == true) it else it.copy(weeklyDistribution = null)
+            }
+            TaskUserAction.EditWeeklyDistribution -> controls.update {
+                if (it.weeklyDistribution?.busy == false) {
+                    it.copy(weeklyDistribution = WeeklyDistributionState())
+                } else it
+            }
+            is TaskUserAction.PreviewWeeklyDistribution -> previewWeeklyDistribution(action.selectedIds)
+            TaskUserAction.ApplyWeeklyDistribution -> applyWeeklyDistribution()
             TaskUserAction.RescheduleOverdueToToday -> launchWrite {
                 val today = agendaAnchorDate.value
                 taskWrites.rescheduleMany(
@@ -518,6 +563,64 @@ class TaskViewModel @Inject constructor(
                 taskWrites.deleteAttachment(action.attachmentId)
             }
         }
+    }
+
+    private fun previewWeeklyDistribution(ids: Set<Long>) {
+        val state = controls.value.weeklyDistribution ?: return
+        if (state.busy || ids.isEmpty()) return
+        setWeeklyDistribution(WeeklyDistributionState(busy = true))
+        viewModelScope.launch {
+            try {
+                val tasks = taskRepository.getAllTasks()
+                val now = LocalDateTime.now()
+                val stillEligible = tasks.count {
+                    it.id in ids && WeeklyDistributionPlanner.canDistribute(it, now.toLocalDate())
+                }
+                if (stillEligible != ids.size) {
+                    setWeeklyDistribution(WeeklyDistributionState(error = WeeklyDistributionState.Error.STALE))
+                } else {
+                    val preview = WeeklyDistributionPlanner.preview(
+                        tasks, ids, now, controls.value.planDailyCapacityMinutes,
+                    )
+                    setWeeklyDistribution(WeeklyDistributionState(preview = preview))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                setWeeklyDistribution(WeeklyDistributionState(error = WeeklyDistributionState.Error.RETRY))
+            }
+        }
+    }
+
+    private fun applyWeeklyDistribution() {
+        val state = controls.value.weeklyDistribution ?: return
+        val preview = state.preview ?: return
+        if (state.busy || preview.placements.isEmpty()) return
+        if (preview.dailyCapacityMinutes != controls.value.planDailyCapacityMinutes) {
+            setWeeklyDistribution(WeeklyDistributionState(error = WeeklyDistributionState.Error.STALE))
+            return
+        }
+        setWeeklyDistribution(state.copy(busy = true, error = null))
+        viewModelScope.launch {
+            val updated = try {
+                weeklyDistributionRepository.apply(preview)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                setWeeklyDistribution(state.copy(error = WeeklyDistributionState.Error.RETRY))
+                return@launch
+            }
+            if (updated == null) {
+                setWeeklyDistribution(WeeklyDistributionState(error = WeeklyDistributionState.Error.STALE))
+            } else {
+                setWeeklyDistribution(null)
+                applyWriteOutcome(taskWrites.weeklyDistributionApplied(updated))
+            }
+        }
+    }
+
+    private fun setWeeklyDistribution(state: WeeklyDistributionState?) {
+        controls.update { it.copy(weeklyDistribution = state) }
     }
 
     private fun launchWrite(block: suspend () -> TaskWriteOutcome) {
@@ -1005,6 +1108,14 @@ class TaskViewModel @Inject constructor(
             HomeTab.AREAS -> state.activeTasks.map { it.id }
             HomeTab.CALENDAR -> when (state.planPane) {
                 PlanPane.CALENDAR -> state.filteredTasks.map { it.id }
+                PlanPane.WEEK -> {
+                    val planner = com.example.lifeos.domain.TimeBlockPlanner
+                    val tasks = state.filteredWeekTasks
+                    planner.weekDates(state.selectedDate).flatMap { day ->
+                        planner.blocksForDay(tasks, day).map { it.task.id } +
+                            planner.allDayEventsForDay(tasks, day).map { it.id }
+                    }
+                }
                 PlanPane.AGENDA -> {
                     (state.filteredOverdueTasks + state.filteredUpcomingTasks).map { it.id }
                 }

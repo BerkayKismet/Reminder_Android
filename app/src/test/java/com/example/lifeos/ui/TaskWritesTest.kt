@@ -136,6 +136,65 @@ class TaskWritesTest {
     }
 
     @Test
+    fun movePlanBlockAndUndo_restoreDateTimeAndAlarm() = runBlocking {
+        val (tasks, writes, schedule) = harness()
+        val originalTime = LocalTime.of(14, 0)
+        val newTime = LocalTime.of(16, 30)
+        val task = tasks.insertTask(
+            Task(
+                title = "Block",
+                date = date,
+                planTime = originalTime,
+                notificationTime = originalTime,
+                hasNotification = true,
+                categoryId = 1L,
+                deadlineDate = date.plusDays(5),
+            ),
+        )
+        val message = writes.movePlanBlock(task.id, date.plusDays(2), newTime)
+            .message as TaskUserMessage.PlanBlockMoved
+
+        val moved = tasks.getTaskById(task.id)
+        assertEquals(date.plusDays(2), moved?.date)
+        assertEquals(newTime, moved?.planTime)
+        assertEquals(task.deadlineDate, moved?.deadlineDate)
+        assertEquals(newTime, schedule.scheduled.single().notificationTime)
+        assertEquals(date.plusDays(2), schedule.scheduled.single().date)
+
+        assertEquals(TaskUserMessage.PlanBlockMoveReverted, writes.undoPlanBlockMove(message.move).message)
+        assertEquals(task, tasks.getTaskById(task.id))
+        assertEquals(listOf(task.id, task.id), schedule.cancelled)
+        assertEquals(originalTime, schedule.scheduled.last().notificationTime)
+        assertEquals(date, schedule.scheduled.last().date)
+    }
+
+    @Test
+    fun movePlanBlock_keepsCustomAlarmAndRejectsStaleUndo() = runBlocking {
+        val (tasks, writes, schedule) = harness()
+        val alarm = LocalTime.of(9, 0)
+        val task = tasks.insertTask(
+            Task(
+                title = "Block",
+                date = date,
+                planTime = LocalTime.NOON,
+                notificationTime = alarm,
+                hasNotification = true,
+                categoryId = 1L,
+            ),
+        )
+
+        val first = writes.movePlanBlock(task.id, date, LocalTime.of(13, 0))
+            .message as TaskUserMessage.PlanBlockMoved
+        val second = writes.movePlanBlock(task.id, date, LocalTime.of(15, 0))
+            .message as TaskUserMessage.PlanBlockMoved
+
+        assertEquals(alarm, schedule.scheduled.last().notificationTime)
+        assertEquals(TaskUserMessage.TaskUpdateFailed, writes.undoPlanBlockMove(first.move).message)
+        assertEquals(second.move.after, tasks.getTaskById(task.id))
+        assertEquals(2, schedule.scheduled.size)
+    }
+
+    @Test
     fun copyToDate_keepsSourceAndSelectsTargetDate() = runBlocking {
         val (tasks, writes, schedule) = harness()
         val source = tasks.insertTask(

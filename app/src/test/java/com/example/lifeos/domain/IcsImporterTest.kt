@@ -8,6 +8,31 @@ import java.time.LocalTime
 
 class IcsImporterTest {
     @Test
+    fun exportAndImportPreserveAllDayAndOvernightRanges() {
+        val date = LocalDate.of(2026, 12, 10)
+        val allDay = com.example.lifeos.domain.model.Task(
+            title = "All day",
+            date = date,
+            categoryId = 1,
+            kind = com.example.lifeos.domain.model.LifeItemKind.EVENT,
+            allDayEventDays = 2,
+        )
+        val overnight = allDay.copy(
+            title = "Overnight",
+            planTime = LocalTime.of(23, 30),
+            estimatedMinutes = 90,
+            allDayEventDays = null,
+        )
+        val ics = IcsExporter.export(listOf(allDay, overnight))
+        assertTrue(ics.contains("DTEND;VALUE=DATE:20261212"))
+        val events = IcsImporter.parse(ics).associateBy { it.title }
+        assertEquals(date, events.getValue("All day").date)
+        assertEquals(2, events.getValue("All day").allDayEventDays)
+        assertEquals(LocalTime.of(23, 30), events.getValue("Overnight").time)
+        assertEquals(90, events.getValue("Overnight").durationMinutes)
+    }
+
+    @Test
     fun parse_readsSummaryAndDtStart() {
         val ics = """
             BEGIN:VCALENDAR

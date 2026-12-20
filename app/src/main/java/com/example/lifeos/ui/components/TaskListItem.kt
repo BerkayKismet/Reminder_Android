@@ -399,6 +399,20 @@ internal fun TaskItemContent(
                 color = textColor,
                 maxLines = 2,
             )
+            task.deadlineDate?.let { deadline ->
+                val missed = task.missesDeadline(java.time.LocalDate.now())
+                Text(
+                    text = stringResource(
+                        if (missed) R.string.task_deadline_missed else R.string.task_deadline_label,
+                        deadline.format(
+                            java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM),
+                        ),
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (missed) MaterialTheme.colorScheme.error else metaColor,
+                    modifier = Modifier.padding(top = 3.dp),
+                )
+            }
             if (metaParts.isNotEmpty()) {
                 Text(
                     text = metaParts.joinToString(" · "),

@@ -16,5 +16,6 @@ data class TaskTemplate(
     val repeatType: RepeatType = RepeatType.NONE,
     val repeatInterval: Int = 0,
     val subtaskTitles: List<String> = emptyList(),
-    val builtIn: Boolean = false
+    val builtIn: Boolean = false,
+    val repeatOptions: RepeatOptions = RepeatOptions(),
 )

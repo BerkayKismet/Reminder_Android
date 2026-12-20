@@ -173,6 +173,7 @@ class QuickAddTaskCalculatorTest {
         assertEquals(LocalDate.of(2026, 3, 10), params?.date)
         assertTrue(params?.isRepeating == true)
         assertEquals(RepeatType.WEEKLY, params?.repeatType)
+        assertEquals(2 or 8, params?.repeatOptions?.weekDaysMask)
         assertEquals(listOf(0), params?.remindBeforeOffsets)
     }
 

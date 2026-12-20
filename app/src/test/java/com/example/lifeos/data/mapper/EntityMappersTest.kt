@@ -32,6 +32,7 @@ class EntityMappersTest {
             createdAt = 1_700_000_000_000L,
             notificationTime = LocalTime.of(9, 15),
             planTime = LocalTime.of(10, 0),
+            allDayEventDays = 3,
             hasNotification = true,
             remindBeforeOffsets = listOf(15, 0, 15),
             categoryId = 2L,
@@ -71,6 +72,7 @@ class EntityMappersTest {
         assertEquals("Call", restored.title)
         assertEquals(LocalTime.of(9, 15), restored.notificationTime)
         assertEquals(LocalTime.of(10, 0), restored.planTime)
+        assertEquals(3, restored.allDayEventDays)
         assertEquals(listOf(0, 15), restored.remindBeforeOffsets)
         assertEquals(0, restored.rescheduleCount)
         assertEquals(1, restored.habitTargetPerDay)

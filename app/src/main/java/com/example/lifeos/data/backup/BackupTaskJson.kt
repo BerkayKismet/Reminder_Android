@@ -1,5 +1,6 @@
 package com.example.lifeos.data.backup
 
+import com.example.lifeos.data.mapper.RepeatOptionsStorage
 import com.example.lifeos.domain.ReminderOffsets
 import com.example.lifeos.domain.TaskTagRules
 import com.example.lifeos.domain.backup.BackupFieldParsers
@@ -27,9 +28,12 @@ internal object BackupTaskJson {
                         title = obj.optString("title").ifBlank { obj.getString("taskItem") },
                         description = obj.optString("description", ""),
                         date = obj.optLocalDate("date"),
+                        deadlineDate = obj.optLocalDate("deadlineDate"),
+                        allDayEventDays = obj.optInt("allDayEventDays").takeIf { it > 0 },
                         isCompleted = obj.optBoolean("isCompleted", false),
                         isRepeating = obj.optBoolean("isRepeating", false),
                         repeatInterval = obj.optInt("repeatInterval", 0),
+                        repeatOptions = RepeatOptionsStorage.decode(obj.optString("repeatOptions")),
                         repeatType = runCatching {
                             RepeatType.valueOf(obj.optString("repeatType", RepeatType.NONE.name))
                         }.getOrDefault(RepeatType.NONE),
@@ -131,9 +135,12 @@ internal object BackupTaskJson {
             .put("isRepeating", task.isRepeating)
             .put("repeatInterval", task.repeatInterval)
             .put("repeatType", task.repeatType.name)
+            .put("repeatOptions", RepeatOptionsStorage.encode(task.repeatOptions))
             .put("createdAt", task.createdAt)
             .put("notificationTime", task.notificationTime.toString())
             .put("planTime", task.planTime?.toString())
+            .put("deadlineDate", task.deadlineDate?.toString())
+            .put("allDayEventDays", task.allDayEventDays)
             .put("hasNotification", task.hasNotification)
             .put(
                 "remindBeforeOffsets",

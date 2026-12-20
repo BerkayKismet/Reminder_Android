@@ -1,6 +1,7 @@
 package com.example.lifeos.domain
 
 import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.domain.model.RepeatOptions
 import com.example.lifeos.domain.model.RepeatType
 import com.example.lifeos.domain.model.Task
 import java.time.LocalDate
@@ -41,6 +42,7 @@ object TaskCopyRules {
             date = targetDate,
             isCompleted = false,
             isRepeating = false,
+            repeatOptions = RepeatOptions(),
             repeatInterval = 0,
             repeatType = RepeatType.NONE,
             createdAt = nowEpochMillis,
