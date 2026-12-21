@@ -27,6 +27,9 @@ sealed interface TaskUserAction {
     ) : TaskUserAction
 
     data class OpenTaskFromNotification(val taskId: Long) : TaskUserAction
+    data class OpenReminder(val taskId: Long) : TaskUserAction
+    data class SetReminder(val timeMillis: Long) : TaskUserAction
+    data object CloseReminder : TaskUserAction
 
     data class MonthChanged(val yearMonth: YearMonth) : TaskUserAction
     data class SelectDate(val date: LocalDate) : TaskUserAction

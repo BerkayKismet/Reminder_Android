@@ -45,6 +45,7 @@ class BootCompletedReceiver : BroadcastReceiver() {
                 // A fixed-zone item can still be in the future after its stored date locally.
                 repository.getSchedulableTasks(LocalDate.now().minusDays(2)),
             )
+            alarmScheduler.restoreOneTimeReminders(repository)
             val preferences = userPreferencesRepository.preferencesFlow.first()
             geofenceReminderScheduler.sync(
                 reminders = repository.getSchedulableContextReminders(),

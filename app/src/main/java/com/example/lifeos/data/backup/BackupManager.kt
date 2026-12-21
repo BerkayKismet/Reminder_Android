@@ -299,7 +299,7 @@ class BackupManager @Inject constructor(
         }
 
         withContext(NonCancellable) {
-            alarmScheduler.cancelNotifications(previousTaskIds)
+            alarmScheduler.clearAfterRestore(previousTaskIds)
             alarmScheduler.rescheduleTasks(taskRepository.getSchedulableTasks(today.minusDays(2)))
         }
 

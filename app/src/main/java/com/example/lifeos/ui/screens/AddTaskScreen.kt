@@ -107,6 +107,7 @@ fun AddTaskScreen(
     onDeleteAttachment: (Long) -> Unit = {},
     onSaveDraft: (TaskEditorDraft) -> Unit = {},
     onDiscardDraft: () -> Unit = {},
+    onOpenReminder: (() -> Unit)? = null,
 ) {
     val isEditing = editingTask != null
     var draftBannerVisible by rememberSaveable(editingTask?.id, restoredDraft?.updatedAtEpochMillis) {
@@ -318,6 +319,14 @@ fun AddTaskScreen(
                     }
                 },
                 actions = {
+                    if (onOpenReminder != null) {
+                        IconButton(onClick = onOpenReminder) {
+                            Icon(
+                                painter = androidx.compose.ui.res.painterResource(R.drawable.ic_notification),
+                                contentDescription = stringResource(R.string.reminder_history),
+                            )
+                        }
+                    }
                     if (draftBannerVisible) {
                         TextButton(
                             onClick = {
@@ -666,7 +675,13 @@ private fun AddTaskEditorForm(
                 AddTaskPlanTimeSection(state = state, onPickTime = onPickPlanTime)
                 if (isTimedEvent) AddTaskDurationField(state)
             }
-            AddTaskNotificationSection(state = state, onPickTime = onPickTime)
+            AddTaskNotificationSection(
+                state = state,
+                preferences = preferences,
+                includeNewOccurrences = !isEditing,
+                onPickTime = onPickTime,
+                onPickDate = onPickOtherDate,
+            )
             if (state.showsScheduleZone()) AddTaskScheduleZone(state)
             if ((showAdvanced || state.isRepeating) &&
                 state.itemKind != LifeItemKind.HABIT && state.taskDate != null

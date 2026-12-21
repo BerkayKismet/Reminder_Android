@@ -46,7 +46,6 @@ import com.example.lifeos.domain.model.FocusSession
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.model.UserPreferences
 import kotlinx.coroutines.delay
-import java.time.LocalTime
 
 @Composable
 fun FocusScreen(
@@ -91,18 +90,7 @@ fun FocusScreen(
     }
     val allRoundsDone = finishedSession != null
 
-    val quietNote = remember(
-        preferences.quietHoursEnabled,
-        preferences.quietHoursStart,
-        preferences.quietHoursEnd,
-    ) {
-        FocusSessionRules.quietHoursNote(
-            enabled = preferences.quietHoursEnabled,
-            start = preferences.quietHoursStart,
-            end = preferences.quietHoursEnd,
-            now = LocalTime.now(),
-        )
-    }
+    val quietNote = FocusSessionRules.quietHoursNote(preferences, nowMillis)
 
     LaunchedEffect(session) {
         val active = session ?: return@LaunchedEffect

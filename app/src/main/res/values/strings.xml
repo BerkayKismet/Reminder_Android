@@ -446,7 +446,17 @@
     <string name="settings_snooze_duration">Erteleme süresi</string>
     <string name="settings_snooze_minutes">%1$d dk</string>
     <string name="settings_quiet_hours">Sessiz saatler</string>
-    <string name="settings_quiet_hours_hint">Bu aralıkta hatırlatmalar ertelenir</string>
+    <string name="settings_quiet_hours_hint">Hatırlatmalar aralık bitene kadar bekler. Gece yarısını aşan aralık başladığı güne aittir. Başlangıç ve bitiş aynıysa o gün yeni bir sessiz aralık başlamaz.</string>
+    <string name="settings_quiet_hours_weekday">Hafta içi</string>
+    <string name="settings_quiet_hours_weekend">Hafta sonu</string>
+    <string name="settings_quiet_hours_release">Bekleyen uyarılar en erken %1$s tarihinde gösterilir.</string>
+    <string name="reminder_preview_title">Sıradaki bildirimler (cihaz saati)</string>
+    <string name="reminder_preview_deferred">%1$s yerine %2$s (sessiz saatler)</string>
+    <string name="reminder_preview_past">%1$s geçti. Bu uyarı kurulmayacak.</string>
+    <string name="reminder_preview_blocked">Bildirimler kapalı. Uyarıları almak için ayarlardan izin verin.</string>
+    <string name="reminder_preview_inexact">Tam zamanlı alarm izni kapalı. Bildirimler gösterilen saatlerden sonra gelebilir.</string>
+    <string name="reminder_preview_change_time">Uyarı saatini değiştir</string>
+    <string name="reminder_preview_change_date">Tarihi değiştir</string>
     <string name="settings_quiet_hours_start">Başlangıç</string>
     <string name="settings_quiet_hours_end">Bitiş</string>
     <string name="settings_daily_digest">Günlük özet</string>
@@ -1075,4 +1085,16 @@
     <string name="schedule_gap_description">Saatler ileri alındığı için seçilen saat bu tarihte geçersiz. Bu kayıt için aşağıdaki düzeltmeyi onaylayabilirsin. Tekrarlar normal günlerde seçtiğin saati kullanır.</string>
     <string name="schedule_gap_change">%1$s: %2$s → %3$s</string>
     <string name="schedule_gap_confirm">Düzeltmeyi onayla</string>
+    <string name="reminder_history">Bildirim geçmişi ve erteleme</string>
+    <string name="reminder_history_empty">Bu kayıt için henüz bildirim bilgisi yok.</string>
+    <string name="reminder_choose_time">Tarih ve saat seç</string>
+    <string name="reminder_planned">Planlandı: %1$s</string>
+    <string name="reminder_requested">Gösterim istendi: %1$s</string>
+    <string name="reminder_snoozed">Ertelendi: %1$s</string>
+    <string name="reminder_skipped">Atlandı: %1$s</string>
+    <string name="reminder_past">Bildirim zamanı geçmişte. İleri bir saat seç.</string>
+    <string name="reminder_blocked">Görev bildirimleri kapalı.</string>
+    <string name="reminder_quiet">Sessiz saatler nedeniyle ertelendi.</string>
+    <string name="reminder_inactive">Bu kayıt için bildirim planlanamıyor.</string>
+    <string name="reminder_settings">Bildirim ayarlarını aç</string>
 </resources>

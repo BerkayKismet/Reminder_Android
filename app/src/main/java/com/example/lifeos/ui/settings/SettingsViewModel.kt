@@ -109,9 +109,9 @@ class SettingsViewModel @Inject constructor(
             is SettingsUserAction.SetQuietHoursEnabled ->
                 launch { userPreferencesRepository.setQuietHoursEnabled(action.enabled) }
             is SettingsUserAction.SetQuietHoursStart ->
-                launch { userPreferencesRepository.setQuietHoursStart(action.time) }
+                launch { userPreferencesRepository.setQuietHoursStart(action.time, action.weekend) }
             is SettingsUserAction.SetQuietHoursEnd ->
-                launch { userPreferencesRepository.setQuietHoursEnd(action.time) }
+                launch { userPreferencesRepository.setQuietHoursEnd(action.time, action.weekend) }
             is SettingsUserAction.SetDailyDigestEnabled -> setDailyDigestEnabled(action.enabled)
             is SettingsUserAction.SetDailyDigestTime -> setDailyDigestTime(action.time)
             is SettingsUserAction.SetLocationRemindersEnabled ->

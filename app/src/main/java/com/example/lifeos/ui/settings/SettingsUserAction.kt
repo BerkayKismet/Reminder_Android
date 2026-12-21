@@ -32,8 +32,8 @@ sealed interface SettingsUserAction {
     /** S8: hedef erişimini yeniden kontrol et (onarım sonrası). */
     data object CheckSyncConnection : SettingsUserAction
     data class SetQuietHoursEnabled(val enabled: Boolean) : SettingsUserAction
-    data class SetQuietHoursStart(val time: LocalTime) : SettingsUserAction
-    data class SetQuietHoursEnd(val time: LocalTime) : SettingsUserAction
+    data class SetQuietHoursStart(val time: LocalTime, val weekend: Boolean = false) : SettingsUserAction
+    data class SetQuietHoursEnd(val time: LocalTime, val weekend: Boolean = false) : SettingsUserAction
     data class SetDailyDigestEnabled(val enabled: Boolean) : SettingsUserAction
     data class SetDailyDigestTime(val time: LocalTime) : SettingsUserAction
     data class SetLocationRemindersEnabled(val enabled: Boolean) : SettingsUserAction

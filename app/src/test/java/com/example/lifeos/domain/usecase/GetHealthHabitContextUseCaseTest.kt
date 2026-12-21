@@ -74,8 +74,8 @@ class GetHealthHabitContextUseCaseTest {
         override suspend fun setSnoozeMinutes(minutes: Int) = Unit
         override suspend fun setAppLockEnabled(enabled: Boolean) = Unit
         override suspend fun setQuietHoursEnabled(enabled: Boolean) = Unit
-        override suspend fun setQuietHoursStart(time: LocalTime) = Unit
-        override suspend fun setQuietHoursEnd(time: LocalTime) = Unit
+        override suspend fun setQuietHoursStart(time: LocalTime, weekend: Boolean) = Unit
+        override suspend fun setQuietHoursEnd(time: LocalTime, weekend: Boolean) = Unit
         override suspend fun setDailyDigestEnabled(enabled: Boolean) = Unit
         override suspend fun setDailyDigestTime(time: LocalTime) = Unit
         override suspend fun setLocationRemindersEnabled(enabled: Boolean) = Unit

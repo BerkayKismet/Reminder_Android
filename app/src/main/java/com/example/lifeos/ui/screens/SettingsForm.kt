@@ -22,6 +22,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -30,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import com.example.lifeos.R
+import com.example.lifeos.domain.QuietHoursCalculator
 import com.example.lifeos.domain.ReminderOffsets
 import com.example.lifeos.domain.model.CalendarConflictPolicy
 import com.example.lifeos.domain.model.Category
@@ -38,17 +41,23 @@ import com.example.lifeos.domain.model.ThemeMode
 import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.ui.settings.SettingsUiState
 import com.example.lifeos.ui.settings.SettingsUserAction
+import java.time.Instant
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.delay
 
 private val remindBeforeOptions = ReminderOffsets.OPTIONS
 private val snoozeOptions = listOf(5, 10, 15, 30)
 private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+private val quietHoursEndFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
 
 internal enum class SettingsTimeTarget {
     DefaultNotification,
     QuietStart,
     QuietEnd,
+    QuietWeekendStart,
+    QuietWeekendEnd,
     Digest,
 }
 
@@ -309,6 +318,7 @@ internal fun SettingsForm(
                 )
             }
             if (preferences.quietHoursEnabled) {
+                Text(stringResource(R.string.settings_quiet_hours_weekday))
                 TimeSettingField(
                     label = stringResource(R.string.settings_quiet_hours_start),
                     time = preferences.quietHoursStart,
@@ -319,6 +329,34 @@ internal fun SettingsForm(
                     time = preferences.quietHoursEnd,
                     onClick = { onPickTime(SettingsTimeTarget.QuietEnd) },
                 )
+                Text(stringResource(R.string.settings_quiet_hours_weekend))
+                TimeSettingField(
+                    label = stringResource(R.string.settings_quiet_hours_start),
+                    time = preferences.quietHoursWeekendStart,
+                    onClick = { onPickTime(SettingsTimeTarget.QuietWeekendStart) },
+                )
+                TimeSettingField(
+                    label = stringResource(R.string.settings_quiet_hours_end),
+                    time = preferences.quietHoursWeekendEnd,
+                    onClick = { onPickTime(SettingsTimeTarget.QuietWeekendEnd) },
+                )
+                val now by produceState(System.currentTimeMillis()) {
+                    while (true) {
+                        value = System.currentTimeMillis()
+                        delay(30_000)
+                    }
+                }
+                val zone = ZoneId.systemDefault()
+                val release = QuietHoursCalculator.deferIfNeeded(now, preferences, zone)
+                if (release > now) {
+                    Text(
+                        stringResource(
+                            R.string.settings_quiet_hours_release,
+                            Instant.ofEpochMilli(release).atZone(zone).format(quietHoursEndFormatter),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
 
             Row(

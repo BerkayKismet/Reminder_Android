@@ -611,6 +611,9 @@ fun ReminderNavHost(
                 onManageTemplates = dropUnlessResumed { navigator.navigate(TemplatesRoute) },
                 onManageCategories = dropUnlessResumed { navigator.navigate(CategoriesRoute()) },
                 editingTask = editingTask,
+                onOpenReminder = editingTask?.let { task ->
+                    { onAction(TaskUserAction.OpenReminder(task.id)) }
+                },
                 preferredKind = editingTask?.kind ?: editorState.editorPreferredKind,
                 restoredDraft = editorState.restoredDraft
                     ?.takeIf { it.editingTaskId == key.taskId },

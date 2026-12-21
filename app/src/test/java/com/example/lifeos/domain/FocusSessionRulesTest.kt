@@ -7,7 +7,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
-import java.time.LocalTime
+import com.example.lifeos.domain.model.UserPreferences
+import java.time.ZoneId
 
 class FocusSessionRulesTest {
 
@@ -38,20 +39,16 @@ class FocusSessionRulesTest {
 
     @Test
     fun quietHoursNoteReflectsActiveWindow() {
-        val note = FocusSessionRules.quietHoursNote(
-            enabled = true,
-            start = LocalTime.of(22, 0),
-            end = LocalTime.of(7, 0),
-            now = LocalTime.of(23, 0),
+        val zone = ZoneId.systemDefault()
+        val preferences = UserPreferences(
+            quietHoursEnabled = true,
+            quietHoursWeekendStart = java.time.LocalTime.of(19, 0),
         )
+        val saturday = LocalDate.of(2026, 12, 12)
+        val note = FocusSessionRules.quietHoursNote(preferences, saturday.atTime(20, 0).atZone(zone).toInstant().toEpochMilli())
         assertTrue(note.quietHoursActive)
 
-        val outside = FocusSessionRules.quietHoursNote(
-            enabled = true,
-            start = LocalTime.of(22, 0),
-            end = LocalTime.of(7, 0),
-            now = LocalTime.of(12, 0),
-        )
+        val outside = FocusSessionRules.quietHoursNote(preferences, saturday.atTime(12, 0).atZone(zone).toInstant().toEpochMilli())
         assertFalse(outside.quietHoursActive)
     }
 

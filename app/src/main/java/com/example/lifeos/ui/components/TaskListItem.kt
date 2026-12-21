@@ -82,6 +82,7 @@ fun SwipeToDeleteTaskItem(
     onFocusClick: () -> Unit = {},
     onShareClick: () -> Unit = {},
     onPostponeThisEvening: () -> Unit = {},
+    onOpenReminder: (() -> Unit)? = null,
     onCopyClick: () -> Unit = {},
     onSkipOccurrence: () -> Unit = {},
     onSubTaskCheckedChange: (String, Boolean) -> Unit = { _, _ -> },
@@ -199,6 +200,7 @@ fun SwipeToDeleteTaskItem(
                     onFocusClick = onFocusClick,
                     onShareClick = onShareClick,
                     onPostponeThisEvening = onPostponeThisEvening,
+                    onOpenReminder = onOpenReminder,
                     onCopyClick = onCopyClick,
                     onSkipOccurrence = onSkipOccurrence,
                     onSubTaskCheckedChange = onSubTaskCheckedChange,
@@ -293,6 +295,7 @@ internal fun TaskItemContent(
     onFocusClick: () -> Unit = {},
     onShareClick: () -> Unit = {},
     onPostponeThisEvening: () -> Unit = {},
+    onOpenReminder: (() -> Unit)? = null,
     onCopyClick: () -> Unit = {},
     onSkipOccurrence: () -> Unit = {},
     onSubTaskCheckedChange: (String, Boolean) -> Unit = { _, _ -> },
@@ -529,6 +532,15 @@ internal fun TaskItemContent(
                         onPostponeThisEvening()
                     },
                 )
+                if (onOpenReminder != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.reminder_history)) },
+                        onClick = {
+                            showMenu = false
+                            onOpenReminder()
+                        },
+                    )
+                }
                 if (TaskCopyRules.canCopy(task)) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.copy_task)) },

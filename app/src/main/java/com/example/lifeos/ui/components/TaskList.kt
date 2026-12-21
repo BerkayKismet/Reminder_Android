@@ -65,6 +65,7 @@ fun TaskList(
     onTaskStarred: (Long) -> Unit = {},
     onTaskFocus: (Task) -> Unit = {},
     onTaskPostponeThisEvening: (Task) -> Unit = {},
+    onOpenReminder: ((Long) -> Unit)? = null,
     onTaskCopyToDate: (Task, LocalDate) -> Unit = { _, _ -> },
     onSubTaskCompleted: (Long, String, Boolean) -> Unit = { _, _, _ -> },
     selectionMode: Boolean = false,
@@ -258,6 +259,7 @@ fun TaskList(
                                         onShareClick = {
                                             TaskShareHelper.share(shareContext, task)
                                         },
+                                        onOpenReminder = onOpenReminder?.let { open -> { open(task.id) } },
                                         onPostponeThisEvening = {
                                             onTaskPostponeThisEvening(task)
                                         },

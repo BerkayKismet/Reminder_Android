@@ -169,6 +169,7 @@ internal fun PlanTabContent(
                     onTaskStarred = {
                         onAction(TaskUserAction.ToggleTaskStarred(it))
                     },
+                    onOpenReminder = { onAction(TaskUserAction.OpenReminder(it)) },
                     onTaskPostponeThisEvening = { (id) ->
                         onAction(TaskUserAction.RescheduleTaskThisEvening(id))
                     },
@@ -228,6 +229,7 @@ private fun CalendarDestination(
             onTaskStarred = {
                 onAction(TaskUserAction.ToggleTaskStarred(it))
             },
+            onOpenReminder = { onAction(TaskUserAction.OpenReminder(it)) },
             onTaskPostponeThisEvening = { (id) ->
                 onAction(TaskUserAction.RescheduleTaskThisEvening(id))
             },

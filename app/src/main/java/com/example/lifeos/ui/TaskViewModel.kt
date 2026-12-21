@@ -37,6 +37,7 @@ import com.example.lifeos.domain.usecase.GetTaskStatsUseCase
 import com.example.lifeos.domain.usecase.GetTodayHubUseCase
 import com.example.lifeos.domain.usecase.GetWeeklyInsightUseCase
 import com.example.lifeos.domain.usecase.MergeTaskTagsUseCase
+import com.example.lifeos.notification.AlarmScheduleResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import com.example.lifeos.domain.repository.WeeklyDistributionRepository
 import java.time.LocalDate
@@ -48,8 +49,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
@@ -80,6 +83,45 @@ class TaskViewModel @Inject constructor(
     private val weeklyDistributionRepository: WeeklyDistributionRepository,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
+
+    val reminderTaskId = savedStateHandle.getStateFlow<Long?>("reminderTaskId", null)
+    val reminderStatus = reminderTaskId.flatMapLatest { id ->
+        flow {
+            val task = id?.let { taskRepository.getTaskById(it) }
+            emit(id to null)
+            if (task != null) emitAll(schedule.observeReminder(task).map { id to it })
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _reminderError = MutableStateFlow<AlarmScheduleResult?>(null)
+    val reminderError: StateFlow<AlarmScheduleResult?> = _reminderError
+    private val _reminderSaving = MutableStateFlow(false)
+    val reminderSaving: StateFlow<Boolean> = _reminderSaving
+
+    private fun setReminder(millis: Long) {
+        val id = reminderTaskId.value ?: return
+        if (!_reminderSaving.compareAndSet(expect = false, update = true)) return
+        viewModelScope.launch {
+            try {
+                val task = taskRepository.getTaskById(id)
+                val result = if (task == null) {
+                    AlarmScheduleResult.Skipped
+                } else {
+                    schedule.scheduleOneTimeReminder(task, millis)
+                }
+                if (reminderTaskId.value == id) {
+                    _reminderError.value = result.takeUnless { it == AlarmScheduleResult.Scheduled }
+                }
+            } finally {
+                _reminderSaving.value = false
+            }
+        }
+    }
+
+    private fun setReminderDialog(taskId: Long?) {
+        _reminderError.value = null
+        savedStateHandle["reminderTaskId"] = taskId
+    }
 
     private data class UiControls(
         val selectedCategoryFilter: Set<Long> = emptySet(),
@@ -289,6 +331,9 @@ class TaskViewModel @Inject constructor(
                 exactAlarmsAllowed = action.exactAlarmsAllowed,
             )
             is TaskUserAction.OpenTaskFromNotification -> openTaskFromNotification(action.taskId)
+            is TaskUserAction.OpenReminder -> setReminderDialog(action.taskId)
+            is TaskUserAction.SetReminder -> setReminder(action.timeMillis)
+            TaskUserAction.CloseReminder -> setReminderDialog(null)
             is TaskUserAction.MonthChanged -> plan.showMonth(action.yearMonth)
             is TaskUserAction.SelectDate -> selectDate(action.date)
             is TaskUserAction.SetHomeTab -> setHomeTab(action.tab)

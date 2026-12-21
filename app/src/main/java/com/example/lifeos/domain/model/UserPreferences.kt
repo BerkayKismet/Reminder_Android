@@ -19,6 +19,8 @@ data class UserPreferences(
     val quietHoursEnabled: Boolean = false,
     val quietHoursStart: LocalTime = LocalTime.of(22, 0),
     val quietHoursEnd: LocalTime = LocalTime.of(7, 0),
+    val quietHoursWeekendStart: LocalTime = quietHoursStart,
+    val quietHoursWeekendEnd: LocalTime = quietHoursEnd,
     val dailyDigestEnabled: Boolean = false,
     val dailyDigestTime: LocalTime = LocalTime.of(8, 0),
     /** Bağlamlı (konum + Wi‑Fi) hatırlatmalar; Ayarlar’dan kapatılabilir. */

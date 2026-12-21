@@ -1,6 +1,9 @@
 package com.example.lifeos.domain
 
+import com.example.lifeos.domain.model.UserPreferences
+import java.time.DayOfWeek
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 
@@ -9,6 +12,35 @@ import java.time.ZoneId
  * start == end ise sessiz saat yok kabul edilir.
  */
 object QuietHoursCalculator {
+
+    fun deferIfNeeded(
+        nowEpochMilli: Long,
+        preferences: UserPreferences,
+        zoneId: ZoneId = ZoneId.systemDefault(),
+    ): Long {
+        if (!preferences.quietHoursEnabled) return nowEpochMilli
+
+        fun windowStartingOn(date: LocalDate): Pair<Long, Long>? {
+            val weekend = date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY
+            val start = if (weekend) preferences.quietHoursWeekendStart else preferences.quietHoursStart
+            val end = if (weekend) preferences.quietHoursWeekendEnd else preferences.quietHoursEnd
+            if (start == end) return null
+
+            val endDate = if (end < start) date.plusDays(1) else date
+            return date.atTime(start).atZone(zoneId).toInstant().toEpochMilli() to
+                endDate.atTime(end).atZone(zoneId).toInstant().toEpochMilli()
+        }
+
+        val date = Instant.ofEpochMilli(nowEpochMilli).atZone(zoneId).toLocalDate()
+        var release = nowEpochMilli
+        // Check yesterday first, then join any touching or overlapping windows.
+        for (offset in -1L..2L) {
+            val (start, end) = windowStartingOn(date.plusDays(offset)) ?: continue
+            if (release >= start && release < end) release = end
+        }
+        return release
+    }
+
 
     fun isActive(enabled: Boolean, start: LocalTime, end: LocalTime): Boolean =
         enabled && start != end

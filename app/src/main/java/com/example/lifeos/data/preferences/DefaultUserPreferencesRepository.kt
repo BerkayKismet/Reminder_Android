@@ -34,6 +34,8 @@ class DefaultUserPreferencesRepository @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : UserPreferencesRepository, SyncCheckpointStore {
     override val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
+        val weekdayStart = prefs.readTime(Keys.QUIET_HOURS_START_HOUR, Keys.QUIET_HOURS_START_MINUTE, LocalTime.of(22, 0))
+        val weekdayEnd = prefs.readTime(Keys.QUIET_HOURS_END_HOUR, Keys.QUIET_HOURS_END_MINUTE, LocalTime.of(7, 0))
         UserPreferences(
             themeMode = ThemeMode.entries.find {
                 it.name == prefs[Keys.THEME_MODE]
@@ -49,16 +51,12 @@ class DefaultUserPreferencesRepository @Inject constructor(
             snoozeMinutes = prefs[Keys.SNOOZE_MINUTES] ?: 10,
             appLockEnabled = prefs[Keys.APP_LOCK_ENABLED] ?: false,
             quietHoursEnabled = prefs[Keys.QUIET_HOURS_ENABLED] ?: false,
-            quietHoursStart = prefs.readTime(
-                hourKey = Keys.QUIET_HOURS_START_HOUR,
-                minuteKey = Keys.QUIET_HOURS_START_MINUTE,
-                fallback = LocalTime.of(22, 0),
-            ),
-            quietHoursEnd = prefs.readTime(
-                hourKey = Keys.QUIET_HOURS_END_HOUR,
-                minuteKey = Keys.QUIET_HOURS_END_MINUTE,
-                fallback = LocalTime.of(7, 0),
-            ),
+            quietHoursStart = weekdayStart,
+            quietHoursEnd = weekdayEnd,
+            quietHoursWeekendStart = prefs[Keys.QUIET_HOURS_WEEKEND_START]?.let { LocalTime.ofSecondOfDay(it * 60L) }
+                ?: weekdayStart,
+            quietHoursWeekendEnd = prefs[Keys.QUIET_HOURS_WEEKEND_END]?.let { LocalTime.ofSecondOfDay(it * 60L) }
+                ?: weekdayEnd,
             dailyDigestEnabled = prefs[Keys.DAILY_DIGEST_ENABLED] ?: false,
             dailyDigestTime = prefs.readTime(
                 hourKey = Keys.DAILY_DIGEST_HOUR,
@@ -146,17 +144,25 @@ class DefaultUserPreferencesRepository @Inject constructor(
         context.dataStore.edit { it[Keys.QUIET_HOURS_ENABLED] = enabled }
     }
 
-    override suspend fun setQuietHoursStart(time: LocalTime) {
+    override suspend fun setQuietHoursStart(time: LocalTime, weekend: Boolean) {
         context.dataStore.edit { prefs ->
-            prefs[Keys.QUIET_HOURS_START_HOUR] = time.hour
-            prefs[Keys.QUIET_HOURS_START_MINUTE] = time.minute
+            if (weekend) {
+                prefs[Keys.QUIET_HOURS_WEEKEND_START] = time.toSecondOfDay() / 60
+            } else {
+                prefs[Keys.QUIET_HOURS_START_HOUR] = time.hour
+                prefs[Keys.QUIET_HOURS_START_MINUTE] = time.minute
+            }
         }
     }
 
-    override suspend fun setQuietHoursEnd(time: LocalTime) {
+    override suspend fun setQuietHoursEnd(time: LocalTime, weekend: Boolean) {
         context.dataStore.edit { prefs ->
-            prefs[Keys.QUIET_HOURS_END_HOUR] = time.hour
-            prefs[Keys.QUIET_HOURS_END_MINUTE] = time.minute
+            if (weekend) {
+                prefs[Keys.QUIET_HOURS_WEEKEND_END] = time.toSecondOfDay() / 60
+            } else {
+                prefs[Keys.QUIET_HOURS_END_HOUR] = time.hour
+                prefs[Keys.QUIET_HOURS_END_MINUTE] = time.minute
+            }
         }
     }
 
@@ -400,6 +406,8 @@ class DefaultUserPreferencesRepository @Inject constructor(
         val DEFAULT_CATEGORY_ID = longPreferencesKey("default_category_id")
         val SNOOZE_MINUTES = intPreferencesKey("snooze_minutes")
         val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
+        val QUIET_HOURS_WEEKEND_START = intPreferencesKey("quiet_hours_weekend_start")
+        val QUIET_HOURS_WEEKEND_END = intPreferencesKey("quiet_hours_weekend_end")
         val QUIET_HOURS_ENABLED = booleanPreferencesKey("quiet_hours_enabled")
         val QUIET_HOURS_START_HOUR = intPreferencesKey("quiet_hours_start_hour")
         val QUIET_HOURS_START_MINUTE = intPreferencesKey("quiet_hours_start_minute")

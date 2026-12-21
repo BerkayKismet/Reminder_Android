@@ -4,9 +4,8 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
+import android.net.Uri
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import com.example.lifeos.R
 import com.example.lifeos.domain.NotificationTriggerCalculator
 import com.example.lifeos.domain.scheduleZone
@@ -14,6 +13,12 @@ import com.example.lifeos.domain.PrivateContentRules
 import com.example.lifeos.domain.ReminderOffsets
 import com.example.lifeos.domain.UndatedInboxRules
 import com.example.lifeos.domain.model.Task
+import com.example.lifeos.domain.model.TaskReminderReason
+import com.example.lifeos.domain.model.TaskReminderState
+import com.example.lifeos.domain.model.TaskReminderStatus
+import com.example.lifeos.domain.model.canSetOneTimeReminder
+import com.example.lifeos.domain.model.oneTimeReminderRejection
+import com.example.lifeos.domain.repository.TaskRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -28,33 +33,33 @@ enum class AlarmScheduleResult {
 @Singleton
 class TaskAlarmScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val reminderStore: TaskReminderStore,
 ) {
 
     private val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
+    @Synchronized
     fun scheduleNotification(task: Task): AlarmScheduleResult {
+        if (reminderStore.pending(task) != null) return AlarmScheduleResult.Scheduled
         if (!UndatedInboxRules.canScheduleTimedAlarm(task)) {
             return AlarmScheduleResult.Skipped
         }
         val date = task.date ?: return AlarmScheduleResult.Skipped
-        if (!hasNotificationPermission()) return AlarmScheduleResult.SkippedNoPermission
+        cancelSlots(task.id, CONTEXT_DEFER_REMINDER_INDEX)
+        if (!canDeliverTaskReminders(context)) {
+            return recordSkipped(task, AlarmScheduleResult.SkippedNoPermission)
+        }
 
-        cancelNotification(task.id)
-
-        val offsets = ReminderOffsets.normalize(task.remindBeforeOffsets)
-        var scheduledAny = false
+        val triggers = NotificationTriggerCalculator.triggers(
+            date, task.notificationTime, task.remindBeforeOffsets, task.scheduleZone(),
+        )
+        var nextTrigger: Long? = null
         var sawPast = false
 
         val privatePlaceholder = context.getString(R.string.private_notification_title)
         val taskItem = PrivateContentRules.externalTitle(task, privatePlaceholder)
         val description = PrivateContentRules.externalDescription(task)
-        offsets.forEachIndexed { index, minutes ->
-            val triggerMillis = NotificationTriggerCalculator.toEpochMilli(
-                date = date,
-                notificationTime = task.notificationTime,
-                remindBeforeMinutes = minutes,
-                zoneId = task.scheduleZone(),
-            )
+        triggers.forEachIndexed { index, triggerMillis ->
             when (
                 scheduleAt(
                     taskId = task.id,
@@ -64,7 +69,7 @@ class TaskAlarmScheduler @Inject constructor(
                     reminderIndex = index,
                 )
             ) {
-                AlarmScheduleResult.Scheduled -> scheduledAny = true
+                AlarmScheduleResult.Scheduled -> nextTrigger = minOf(nextTrigger ?: triggerMillis, triggerMillis)
                 AlarmScheduleResult.SkippedPastTime -> sawPast = true
                 AlarmScheduleResult.SkippedNoPermission ->
                     return AlarmScheduleResult.SkippedNoPermission
@@ -73,27 +78,19 @@ class TaskAlarmScheduler @Inject constructor(
         }
 
         return when {
-            scheduledAny -> AlarmScheduleResult.Scheduled
-            sawPast -> AlarmScheduleResult.SkippedPastTime
+            nextTrigger != null -> {
+                reminderStore.record(task, TaskReminderStatus(TaskReminderState.PLANNED, nextTrigger))
+                AlarmScheduleResult.Scheduled
+            }
+            sawPast -> recordSkipped(task, AlarmScheduleResult.SkippedPastTime)
             else -> AlarmScheduleResult.Skipped
         }
     }
 
+    fun hasOneTimeReminder(task: Task): Boolean = reminderStore.pending(task) != null
+
     fun rescheduleTasks(tasks: Collection<Task>) {
         tasks.forEach { scheduleNotification(it) }
-    }
-
-    fun scheduleSnooze(
-        taskId: Long,
-        taskItem: String,
-        description: String = "",
-        minutes: Int = DEFAULT_SNOOZE_MINUTES,
-    ): AlarmScheduleResult {
-        if (!hasNotificationPermission()) return AlarmScheduleResult.SkippedNoPermission
-        val safeMinutes = minutes.coerceAtLeast(1)
-        val triggerMillis = System.currentTimeMillis() + (safeMinutes * 60_000L)
-        // Single snooze slot after caller cancelled all timed offsets.
-        return scheduleAt(taskId, taskItem, description, triggerMillis, reminderIndex = 0)
     }
 
     fun scheduleAtMillis(
@@ -103,13 +100,86 @@ class TaskAlarmScheduler @Inject constructor(
         triggerMillis: Long,
         reminderIndex: Int,
     ): AlarmScheduleResult {
-        if (!hasNotificationPermission()) return AlarmScheduleResult.SkippedNoPermission
+        if (!canDeliverTaskReminders(context)) return AlarmScheduleResult.SkippedNoPermission
         return scheduleAt(taskId, taskItem, description, triggerMillis, reminderIndex)
     }
 
+    @Synchronized
+    fun scheduleOneTimeReminder(task: Task, millis: Long): AlarmScheduleResult {
+        when (task.oneTimeReminderRejection(millis, System.currentTimeMillis())) {
+            TaskReminderReason.TASK_INACTIVE -> return AlarmScheduleResult.Skipped
+            TaskReminderReason.PAST_TIME -> return AlarmScheduleResult.SkippedPastTime
+            else -> Unit
+        }
+        val result = scheduleOneTimeAlarm(task, millis)
+        if (result == AlarmScheduleResult.Scheduled) {
+            reminderStore.record(task, TaskReminderStatus(TaskReminderState.SNOOZED, millis), pendingMillis = millis)
+            cancelSlots(task.id, CONTEXT_DEFER_REMINDER_INDEX)
+        }
+        return result
+    }
+
+    suspend fun restoreOneTimeReminders(repository: TaskRepository) {
+        for (id in reminderStore.pendingIds()) {
+            val task = repository.getTaskById(id)
+            synchronized(this) {
+                val millis = task?.let(reminderStore::pending)
+                if (task == null || !task.canSetOneTimeReminder() || millis == null) {
+                    reminderStore.removePending(id)
+                } else {
+                    val result = scheduleOneTimeAlarm(task, millis)
+                    if (result == AlarmScheduleResult.Scheduled) {
+                        reminderStore.record(task, TaskReminderStatus(TaskReminderState.SNOOZED, millis))
+                    } else {
+                        recordSkipped(task, result)
+                        if (result == AlarmScheduleResult.SkippedPastTime) reminderStore.removePending(id)
+                    }
+                }
+            }
+        }
+    }
+
+    @Synchronized
+    fun deliverOneTimeReminder(task: Task, expectedMillis: Long, deferredMillis: Long?, deliver: () -> Unit) {
+        if (reminderStore.pending(task) != expectedMillis || System.currentTimeMillis() < expectedMillis) return
+        if (deferredMillis != null) {
+            val result = scheduleOneTimeAlarm(task, deferredMillis)
+            if (result == AlarmScheduleResult.Scheduled) {
+                reminderStore.record(
+                    task,
+                    TaskReminderStatus(TaskReminderState.SNOOZED, deferredMillis, TaskReminderReason.QUIET_HOURS),
+                    pendingMillis = deferredMillis,
+                )
+                return
+            }
+            if (result != AlarmScheduleResult.SkippedPastTime) {
+                reminderStore.removePending(task.id)
+                recordSkipped(task, result)
+                return
+            }
+        }
+        reminderStore.removePending(task.id)
+        deliver()
+    }
+
+    private fun scheduleOneTimeAlarm(task: Task, millis: Long): AlarmScheduleResult =
+        scheduleAtMillis(
+            task.id,
+            PrivateContentRules.externalTitle(task, context.getString(R.string.private_notification_title)),
+            PrivateContentRules.externalDescription(task),
+            millis,
+            ONE_TIME_REMINDER_INDEX,
+        )
+
+    @Synchronized
     fun cancelNotification(taskId: Long) {
+        reminderStore.removePending(taskId)
+        cancelSlots(taskId, ONE_TIME_REMINDER_INDEX)
+    }
+
+    private fun cancelSlots(taskId: Long, lastIndex: Int) {
         val notifications = NotificationManagerCompat.from(context)
-        for (index in 0..CONTEXT_DEFER_REMINDER_INDEX) {
+        for (index in 0..lastIndex) {
             alarmManager.cancel(
                 pendingIntentFor(
                     taskId = taskId,
@@ -123,6 +193,42 @@ class TaskAlarmScheduler @Inject constructor(
         notifications.cancel(geofenceNotificationId(taskId))
         notifications.cancel(wifiNotificationId(taskId))
         notifications.cancel(bluetoothNotificationId(taskId))
+    }
+
+    fun requestDisplay(task: Task, notify: () -> Unit) {
+        if (!canDeliverTaskReminders(context)) {
+            recordSkipped(task, AlarmScheduleResult.SkippedNoPermission)
+            return
+        }
+        try {
+            notify()
+            reminderStore.record(task, TaskReminderStatus(TaskReminderState.DISPLAY_REQUESTED, System.currentTimeMillis()))
+        } catch (_: SecurityException) {
+            recordSkipped(task, AlarmScheduleResult.SkippedNoPermission)
+        }
+    }
+
+    fun recordQuietHoursResult(task: Task, millis: Long, result: AlarmScheduleResult) {
+        if (result == AlarmScheduleResult.Scheduled) {
+            reminderStore.record(task, TaskReminderStatus(TaskReminderState.SNOOZED, millis, TaskReminderReason.QUIET_HOURS))
+        } else if (result != AlarmScheduleResult.SkippedPastTime) {
+            recordSkipped(task, result)
+        }
+    }
+
+    private fun recordSkipped(task: Task, result: AlarmScheduleResult): AlarmScheduleResult {
+        val reason = when (result) {
+            AlarmScheduleResult.SkippedNoPermission -> TaskReminderReason.NOTIFICATIONS_DISABLED
+            AlarmScheduleResult.SkippedPastTime -> TaskReminderReason.PAST_TIME
+            else -> TaskReminderReason.TASK_INACTIVE
+        }
+        reminderStore.record(task, TaskReminderStatus(TaskReminderState.SKIPPED, System.currentTimeMillis(), reason))
+        return result
+    }
+
+    fun clearAfterRestore(previousTaskIds: Collection<Long>) {
+        cancelNotifications(previousTaskIds + reminderStore.pendingIds())
+        reminderStore.clear()
     }
 
     fun cancelNotifications(taskIds: Collection<Long>) {
@@ -140,7 +246,7 @@ class TaskAlarmScheduler @Inject constructor(
             return AlarmScheduleResult.SkippedPastTime
         }
 
-        val pendingIntent = pendingIntentFor(taskId, taskItem, description, reminderIndex)
+        val pendingIntent = pendingIntentFor(taskId, taskItem, description, reminderIndex, triggerMillis)
 
         try {
             if (alarmManager.canScheduleExactAlarms()) {
@@ -157,11 +263,11 @@ class TaskAlarmScheduler @Inject constructor(
                 )
             }
         } catch (_: SecurityException) {
-            alarmManager.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                triggerMillis,
-                pendingIntent,
-            )
+            try {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, pendingIntent)
+            } catch (_: SecurityException) {
+                return AlarmScheduleResult.SkippedNoPermission
+            }
         }
         return AlarmScheduleResult.Scheduled
     }
@@ -171,13 +277,18 @@ class TaskAlarmScheduler @Inject constructor(
         taskItem: String,
         description: String,
         reminderIndex: Int,
+        triggerMillis: Long = 0L,
     ): PendingIntent {
         val intent = Intent(context, NotificationReceiver::class.java).apply {
             action = NotificationReceiver.ACTION_SHOW
+            if (reminderIndex == ONE_TIME_REMINDER_INDEX) {
+                data = Uri.fromParts("lifeos-reminder", taskId.toString(), null)
+            }
             putExtra(NotificationReceiver.EXTRA_TASK_ITEM, taskItem)
             putExtra(NotificationReceiver.EXTRA_TASK_DESCRIPTION, description)
             putExtra(NotificationReceiver.EXTRA_TASK_ID, taskId)
             putExtra(NotificationReceiver.EXTRA_REMINDER_INDEX, reminderIndex)
+            putExtra(NotificationReceiver.EXTRA_TRIGGER_MILLIS, triggerMillis)
         }
         return PendingIntent.getBroadcast(
             context,
@@ -187,18 +298,12 @@ class TaskAlarmScheduler @Inject constructor(
         )
     }
 
-    private fun hasNotificationPermission(): Boolean {
-        return ContextCompat.checkSelfPermission(
-            context,
-            android.Manifest.permission.POST_NOTIFICATIONS,
-        ) == PackageManager.PERMISSION_GRANTED
-    }
-
     companion object {
         const val DEFAULT_SNOOZE_MINUTES = 10
 
         /** Slot for quiet-hours deferral of geofence/Wi‑Fi context alerts (avoids clobbering timed reminders). */
         val CONTEXT_DEFER_REMINDER_INDEX: Int = ReminderOffsets.MAX_COUNT
+        val ONE_TIME_REMINDER_INDEX: Int = CONTEXT_DEFER_REMINDER_INDEX + 1
 
         private const val GEOFENCE_NOTIFICATION_BASE = 0x6E0F_0000L
         private const val WIFI_NOTIFICATION_BASE = 0x6E1F_0000L

@@ -1,22 +1,27 @@
 package com.example.lifeos.domain.sync
 
 import com.example.lifeos.domain.model.AutoSyncInterval
-import java.time.LocalTime
+import com.example.lifeos.domain.model.UserPreferences
+import java.time.LocalDate
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AutoSyncPolicyTest {
 
+    private fun millis(hour: Int) = LocalDate.of(2026, 12, 14)
+        .atTime(hour, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
     @Test
     fun disabledWhenIntervalOff() {
         val decision = AutoSyncPolicy.shouldRun(
-            syncOptInEnabled = true,
-            syncFolderUri = "content://tree/1",
-            interval = AutoSyncInterval.OFF,
-            quietHoursEnabled = false,
-            quietHoursStart = LocalTime.of(22, 0),
-            quietHoursEnd = LocalTime.of(7, 0),
-            now = LocalTime.of(12, 0),
+            preferences = UserPreferences(
+                syncOptInEnabled = true,
+                syncFolderUri = "content://tree/1",
+                autoSyncInterval = AutoSyncInterval.OFF,
+                quietHoursEnabled = false,
+            ),
+            nowMillis = millis(12),
             hasPassphrase = true,
         )
         assertEquals(AutoSyncDecision.DISABLED, decision)
@@ -25,13 +30,13 @@ class AutoSyncPolicyTest {
     @Test
     fun gateClosedWithoutFolder() {
         val decision = AutoSyncPolicy.shouldRun(
-            syncOptInEnabled = true,
-            syncFolderUri = null,
-            interval = AutoSyncInterval.EVERY_6_HOURS,
-            quietHoursEnabled = false,
-            quietHoursStart = LocalTime.of(22, 0),
-            quietHoursEnd = LocalTime.of(7, 0),
-            now = LocalTime.of(12, 0),
+            preferences = UserPreferences(
+                syncOptInEnabled = true,
+                syncFolderUri = null,
+                autoSyncInterval = AutoSyncInterval.EVERY_6_HOURS,
+                quietHoursEnabled = false,
+            ),
+            nowMillis = millis(12),
             hasPassphrase = true,
         )
         assertEquals(AutoSyncDecision.GATE_CLOSED, decision)
@@ -40,13 +45,13 @@ class AutoSyncPolicyTest {
     @Test
     fun quietHoursBlocksRun() {
         val decision = AutoSyncPolicy.shouldRun(
-            syncOptInEnabled = true,
-            syncFolderUri = "content://tree/1",
-            interval = AutoSyncInterval.EVERY_6_HOURS,
-            quietHoursEnabled = true,
-            quietHoursStart = LocalTime.of(22, 0),
-            quietHoursEnd = LocalTime.of(7, 0),
-            now = LocalTime.of(23, 0),
+            preferences = UserPreferences(
+                syncOptInEnabled = true,
+                syncFolderUri = "content://tree/1",
+                autoSyncInterval = AutoSyncInterval.EVERY_6_HOURS,
+                quietHoursEnabled = true,
+            ),
+            nowMillis = millis(23),
             hasPassphrase = true,
         )
         assertEquals(AutoSyncDecision.QUIET_HOURS, decision)
@@ -55,13 +60,13 @@ class AutoSyncPolicyTest {
     @Test
     fun runWhenReadyOutsideQuietHours() {
         val decision = AutoSyncPolicy.shouldRun(
-            syncOptInEnabled = true,
-            syncFolderUri = "content://tree/1",
-            interval = AutoSyncInterval.EVERY_12_HOURS,
-            quietHoursEnabled = true,
-            quietHoursStart = LocalTime.of(22, 0),
-            quietHoursEnd = LocalTime.of(7, 0),
-            now = LocalTime.of(10, 0),
+            preferences = UserPreferences(
+                syncOptInEnabled = true,
+                syncFolderUri = "content://tree/1",
+                autoSyncInterval = AutoSyncInterval.EVERY_12_HOURS,
+                quietHoursEnabled = true,
+            ),
+            nowMillis = millis(10),
             hasPassphrase = true,
         )
         assertEquals(AutoSyncDecision.RUN, decision)

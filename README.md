@@ -95,7 +95,9 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 - Liste swipe ve seçim çubuğunda **bu akşam** erteleme (19:00)
 - **Away / tatil** modu: konum·Wi‑Fi·BT susturulur; saatli alarm devam eder
 - Bağlam bildiriminde **neden** satırı (Eve vardın / Wi‑Fi / BT)
+- Hafta içi ve hafta sonu için ayrı sessiz saatler ayarlanabilir. Gece yarısını aşan aralık başladığı güne aittir. Görev ve etkinlik formu sıradaki bildirimleri sessiz saat bitişine göre önizler, geçmiş uyarılar için zaman seçicilerini ve izin eksikse sistem ayarlarını açar.
 - Konum (geofence), Wi‑Fi SSID ve **Bluetooth / araç** bağlamlı hatırlatmalar; sessiz saatler
+- Plan listesindeki kayıt menüsünden veya görev düzenleyicisinden son bildirimin durumunu, zamanını ve varsa nedenini görebilirsin. Bildirimdeki **Tarih ve saat seç** işlemi de aynı pencereyi açar. Seçtiğin yeni uyarı teslim tarihini ve tekrar kuralını korur. Bildirim geçmişi ve bekleyen özel ertelemeler cihazda saklanır.
 - Günlük digest; widget ile aynı truth
 
 ### Veri, yedek ve süreklilik

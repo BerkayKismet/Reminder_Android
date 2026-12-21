@@ -32,11 +32,13 @@ import com.example.lifeos.domain.PrivateContentRules
 import com.example.lifeos.domain.ShareCaptureInput
 import com.example.lifeos.domain.model.ThemeMode
 import com.example.lifeos.notification.NotificationReceiver
+import com.example.lifeos.notification.canDeliverTaskReminders
 import com.example.lifeos.ui.TaskUserAction
 import com.example.lifeos.ui.TaskViewModel
 import com.example.lifeos.ui.catalog.CatalogViewModel
 import com.example.lifeos.ui.components.AppLockScreen
 import com.example.lifeos.ui.screens.MainScreen
+import com.example.lifeos.ui.screens.TaskReminderDialog
 import com.example.lifeos.ui.theme.LifeOsTheme
 import com.example.lifeos.widget.TodayTasksWidget
 import dagger.hilt.android.AndroidEntryPoint
@@ -45,7 +47,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
 
-    private val pendingNotificationTaskId = MutableStateFlow(NO_TASK_ID)
+    private val pendingNotification = MutableStateFlow<Pair<Long, Boolean>?>(null)
     private val pendingQuickAdd = MutableStateFlow(value = false)
     private val pendingTodayBrief = MutableStateFlow(value = false)
     private val pendingOpenFocus = MutableStateFlow(value = false)
@@ -62,7 +64,7 @@ class MainActivity : FragmentActivity() {
             val catalogViewModel: CatalogViewModel = hiltViewModel()
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val editorState by viewModel.editorState.collectAsStateWithLifecycle()
-            val notificationTaskId by pendingNotificationTaskId.collectAsStateWithLifecycle()
+            val notification by pendingNotification.collectAsStateWithLifecycle()
             val openQuickAdd by pendingQuickAdd.collectAsStateWithLifecycle()
             val openTodayBrief by pendingTodayBrief.collectAsStateWithLifecycle()
             val openFocus by pendingOpenFocus.collectAsStateWithLifecycle()
@@ -113,7 +115,7 @@ class MainActivity : FragmentActivity() {
             ) { granted ->
                 viewModel.onAction(
                     TaskUserAction.NotificationCapabilityChanged(
-                        notificationsGranted = granted,
+                        notificationsGranted = granted && canDeliverTaskReminders(this@MainActivity),
                         exactAlarmsAllowed = canScheduleExactAlarms(),
                     ),
                 )
@@ -125,7 +127,7 @@ class MainActivity : FragmentActivity() {
                 }
                 viewModel.onAction(
                     TaskUserAction.NotificationCapabilityChanged(
-                        notificationsGranted = hasNotificationPermission(),
+                        notificationsGranted = canDeliverTaskReminders(this@MainActivity),
                         exactAlarmsAllowed = canScheduleExactAlarms(),
                     ),
                 )
@@ -141,17 +143,20 @@ class MainActivity : FragmentActivity() {
                 viewModel.onAction(TaskUserAction.AppResumed)
                 viewModel.onAction(
                     TaskUserAction.NotificationCapabilityChanged(
-                        notificationsGranted = hasNotificationPermission(),
+                        notificationsGranted = canDeliverTaskReminders(this@MainActivity),
                         exactAlarmsAllowed = canScheduleExactAlarms(),
                     ),
                 )
             }
 
-            LaunchedEffect(notificationTaskId) {
-                if ((notificationTaskId != NO_TASK_ID) && unlocked) {
-                    pendingNotificationTaskId.value = NO_TASK_ID
+            LaunchedEffect(notification, unlocked) {
+                val (taskId, chooseTime) = notification ?: return@LaunchedEffect
+                if (unlocked) {
+                    pendingNotification.value = null
+                    intent.removeExtra(NotificationReceiver.EXTRA_TASK_ID)
                     viewModel.onAction(
-                        TaskUserAction.OpenTaskFromNotification(notificationTaskId),
+                        if (chooseTime) TaskUserAction.OpenReminder(taskId)
+                        else TaskUserAction.OpenTaskFromNotification(taskId),
                     )
                 }
             }
@@ -209,6 +214,7 @@ class MainActivity : FragmentActivity() {
                             viewModel = viewModel,
                             catalogViewModel = catalogViewModel,
                         )
+                        TaskReminderDialog(viewModel)
                     }
                 }
             }
@@ -222,7 +228,9 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun applyIncomingIntent(intent: Intent?) {
-        pendingNotificationTaskId.value = extractTaskId(intent)
+        pendingNotification.value = extractTaskId(intent).takeIf { it > 0L }?.let {
+            it to (intent?.action == NotificationReceiver.ACTION_CUSTOM_SNOOZE)
+        }
         pendingQuickAdd.value = extractQuickAdd(intent)
         pendingTodayBrief.value = extractTodayBrief(intent)
         pendingOpenFocus.value = extractOpenFocus(intent)

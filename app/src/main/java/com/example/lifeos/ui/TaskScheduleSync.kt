@@ -7,6 +7,7 @@ import com.example.lifeos.notification.AlarmScheduleResult
 import com.example.lifeos.notification.DailyDigestScheduler
 import com.example.lifeos.notification.GeofenceReminderScheduler
 import com.example.lifeos.notification.TaskNotificationCoordinator
+import com.example.lifeos.notification.TaskReminderStore
 import com.example.lifeos.ui.location.ContextReminderSync
 import com.example.lifeos.widget.WidgetRefresher
 import java.time.LocalDate
@@ -25,6 +26,7 @@ class TaskScheduleSync @Inject constructor(
     private val geofenceReminderScheduler: GeofenceReminderScheduler,
     private val contextReminderSync: ContextReminderSync,
     private val userPreferencesRepository: UserPreferencesRepository,
+    private val reminderStore: TaskReminderStore,
 ) : TaskScheduleCommands {
     suspend fun refreshWidget() {
         widgetRefresher.refreshTodayTasks()
@@ -40,7 +42,13 @@ class TaskScheduleSync @Inject constructor(
 
     suspend fun reschedulePending(from: LocalDate = LocalDate.now()) {
         notifications.reschedule(taskRepository.getSchedulableTasks(from.minusDays(2)))
+        notifications.restoreOneTimeReminders(taskRepository)
     }
+
+    fun observeReminder(task: Task) = reminderStore.observe(task)
+
+    fun scheduleOneTimeReminder(task: Task, millis: Long): AlarmScheduleResult =
+        notifications.scheduleOneTimeReminder(task, millis)
 
     override fun reschedule(tasks: Collection<Task>) {
         notifications.reschedule(tasks)

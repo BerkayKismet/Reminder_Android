@@ -2,7 +2,7 @@ package com.example.lifeos.domain
 
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Task
-import java.time.LocalTime
+import com.example.lifeos.domain.model.UserPreferences
 
 data class FocusQuietHoursNote(
     val quietHoursActive: Boolean,
@@ -31,13 +31,10 @@ object FocusSessionRules {
     }
 
     fun quietHoursNote(
-        enabled: Boolean,
-        start: LocalTime,
-        end: LocalTime,
-        now: LocalTime = LocalTime.now(),
+        preferences: UserPreferences,
+        nowMillis: Long,
     ): FocusQuietHoursNote {
-        val active = QuietHoursCalculator.isActive(enabled, start, end) &&
-            QuietHoursCalculator.contains(now, start, end)
+        val active = QuietHoursCalculator.deferIfNeeded(nowMillis, preferences) > nowMillis
         return FocusQuietHoursNote(quietHoursActive = active)
     }
 }

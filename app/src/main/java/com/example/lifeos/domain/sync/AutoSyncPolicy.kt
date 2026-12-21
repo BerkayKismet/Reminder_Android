@@ -1,9 +1,7 @@
 package com.example.lifeos.domain.sync
 
 import com.example.lifeos.domain.QuietHoursCalculator
-import com.example.lifeos.domain.model.AutoSyncInterval
-import com.example.lifeos.domain.model.SyncCarrier
-import java.time.LocalTime
+import com.example.lifeos.domain.model.UserPreferences
 
 /**
  * Otomatik G1 sync çalıştırma kararı (opt-in + taşıyıcı + quiet hours).
@@ -11,25 +9,22 @@ import java.time.LocalTime
 object AutoSyncPolicy {
 
     fun shouldRun(
-        syncOptInEnabled: Boolean,
-        syncFolderUri: String?,
-        interval: AutoSyncInterval,
-        quietHoursEnabled: Boolean,
-        quietHoursStart: LocalTime,
-        quietHoursEnd: LocalTime,
-        now: LocalTime = LocalTime.now(),
+        preferences: UserPreferences,
         hasPassphrase: Boolean,
-        syncCarrier: SyncCarrier = SyncCarrier.SAF,
-        webDavUrl: String? = null,
+        nowMillis: Long = System.currentTimeMillis(),
     ): AutoSyncDecision {
-        if (!interval.isEnabled) return AutoSyncDecision.DISABLED
-        if (!SyncGate.isEnabled(syncOptInEnabled, syncFolderUri, syncCarrier, webDavUrl)) {
+        if (!preferences.autoSyncInterval.isEnabled) return AutoSyncDecision.DISABLED
+        if (!SyncGate.isEnabled(
+                preferences.syncOptInEnabled,
+                preferences.syncFolderUri,
+                preferences.syncCarrier,
+                preferences.webDavUrl,
+            )
+        ) {
             return AutoSyncDecision.GATE_CLOSED
         }
         if (!hasPassphrase) return AutoSyncDecision.MISSING_PASSPHRASE
-        if (QuietHoursCalculator.isActive(quietHoursEnabled, quietHoursStart, quietHoursEnd) &&
-            QuietHoursCalculator.contains(now, quietHoursStart, quietHoursEnd)
-        ) {
+        if (QuietHoursCalculator.deferIfNeeded(nowMillis, preferences) > nowMillis) {
             return AutoSyncDecision.QUIET_HOURS
         }
         return AutoSyncDecision.RUN

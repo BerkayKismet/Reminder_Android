@@ -43,6 +43,7 @@ import com.example.lifeos.domain.TodayWidgetItem
 import com.example.lifeos.domain.TodayWidgetItemKind
 import com.example.lifeos.domain.TodayWidgetSummaryCalculator
 import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.notification.AlarmScheduleResult
 import com.example.lifeos.notification.TaskAlarmScheduler
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.flow.first
@@ -436,16 +437,13 @@ class SnoozeTaskAction : ActionCallback {
         if (task.isCompleted) return
         if (task.kind != LifeItemKind.TASK && task.kind != LifeItemKind.EVENT) return
 
-        repository.updateTask(task.copy(rescheduleCount = task.rescheduleCount + 1))
-        alarmScheduler.cancelNotification(taskId)
-        alarmScheduler.scheduleSnooze(
-            taskId = task.id,
-            taskItem = task.title,
-            description = task.description,
-            minutes = preferences.snoozeMinutes.coerceAtLeast(
-                TaskAlarmScheduler.DEFAULT_SNOOZE_MINUTES
-            )
-        )
+        val minutes = preferences.snoozeMinutes.coerceAtLeast(TaskAlarmScheduler.DEFAULT_SNOOZE_MINUTES)
+        val millis = System.currentTimeMillis() + minutes * 60_000L
+        if (alarmScheduler.scheduleOneTimeReminder(task, millis) ==
+            AlarmScheduleResult.Scheduled
+        ) {
+            repository.updateTask(task.copy(rescheduleCount = task.rescheduleCount + 1))
+        }
         TodayTasksWidget().update(context, glanceId)
     }
 }

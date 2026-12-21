@@ -11,6 +11,8 @@ import com.example.lifeos.R
 import com.example.lifeos.domain.DailyDigestBriefing
 import com.example.lifeos.domain.PrivateContentRules
 import com.example.lifeos.domain.QuietHoursCalculator
+import com.example.lifeos.domain.model.Task
+import com.example.lifeos.domain.model.canSetOneTimeReminder
 import com.example.lifeos.domain.repository.TaskRepository
 import com.example.lifeos.domain.repository.UserPreferencesRepository
 import com.example.lifeos.domain.usecase.GetTodayHubUseCase
@@ -53,9 +55,6 @@ class NotificationReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val taskId = intent.getLongExtra(EXTRA_TASK_ID, 0)
-        val taskItem = intent.getStringExtra(EXTRA_TASK_ITEM)
-            ?: context.getString(R.string.notification_title)
-        val description = intent.getStringExtra(EXTRA_TASK_DESCRIPTION).orEmpty()
         val reminderIndex = intent.getIntExtra(EXTRA_REMINDER_INDEX, 0).coerceAtLeast(0)
 
         when (intent.action) {
@@ -66,19 +65,14 @@ class NotificationReceiver : BroadcastReceiver() {
                     alarmScheduler.cancelNotification(taskId)
                     return@goAsyncWithCoroutine
                 }
-                // Cancel all timed offsets so snooze is the only remaining alarm.
-                alarmScheduler.cancelNotification(taskId)
-                incrementRescheduleCount(taskId)
                 val snoozeMinutes = intent.getIntExtra(
                     EXTRA_SNOOZE_MINUTES,
                     SNOOZE_ONE_HOUR_MINUTES,
                 )
-                alarmScheduler.scheduleSnooze(
-                    taskId = taskId,
-                    taskItem = taskItem,
-                    description = description,
-                    minutes = snoozeMinutes,
-                )
+                val millis = System.currentTimeMillis() + snoozeMinutes.coerceAtLeast(1) * 60_000L
+                if (alarmScheduler.scheduleOneTimeReminder(task, millis) == AlarmScheduleResult.Scheduled) {
+                    incrementRescheduleCount(taskId)
+                }
             }
 
             ACTION_THIS_EVENING -> goAsyncWithCoroutine {
@@ -133,41 +127,48 @@ class NotificationReceiver : BroadcastReceiver() {
                 dailyDigestScheduler.sync(preferences)
             }
 
-            else -> goAsyncWithCoroutine {
+            ACTION_SHOW -> goAsyncWithCoroutine {
                 val task = if (taskId > 0L) repository.getTaskById(taskId) else null
                 if ((task == null) || task.isCompleted || task.isArchived) {
                     cancelTaskNotifications(context, taskId)
                     return@goAsyncWithCoroutine
                 }
+                if (!task.canSetOneTimeReminder()) return@goAsyncWithCoroutine
                 val preferences = userPreferencesRepository.preferencesFlow.first()
+                val now = System.currentTimeMillis()
                 val deferredMillis = QuietHoursCalculator.deferIfNeeded(
-                    nowEpochMilli = System.currentTimeMillis(),
-                    enabled = preferences.quietHoursEnabled,
-                    start = preferences.quietHoursStart,
-                    end = preferences.quietHoursEnd,
+                    nowEpochMilli = now,
+                    preferences = preferences,
                 )
                 val privatePlaceholder = context.getString(R.string.private_notification_title)
                 val safeTitle = PrivateContentRules.externalTitle(task, privatePlaceholder)
                 val safeDescription = PrivateContentRules.externalDescription(task)
-                if (deferredMillis > (System.currentTimeMillis() + 1_000L)) {
-                    alarmScheduler.scheduleAtMillis(
+                val deliver = {
+                    NotificationChannels.ensureTaskRemindersChannel(context)
+                    showNotification(context, task, safeTitle, safeDescription, reminderIndex)
+                }
+                if (reminderIndex == TaskAlarmScheduler.ONE_TIME_REMINDER_INDEX) {
+                    alarmScheduler.deliverOneTimeReminder(
+                        task,
+                        intent.getLongExtra(EXTRA_TRIGGER_MILLIS, 0L),
+                        deferredMillis.takeIf { it > now },
+                        deliver,
+                    )
+                    return@goAsyncWithCoroutine
+                }
+                if (alarmScheduler.hasOneTimeReminder(task)) return@goAsyncWithCoroutine
+                if (deferredMillis > now) {
+                    val scheduled = alarmScheduler.scheduleAtMillis(
                         taskId = taskId,
                         taskItem = safeTitle,
                         description = safeDescription,
                         triggerMillis = deferredMillis,
                         reminderIndex = reminderIndex,
                     )
-                    return@goAsyncWithCoroutine
+                    alarmScheduler.recordQuietHoursResult(task, deferredMillis, scheduled)
+                    if (scheduled != AlarmScheduleResult.SkippedPastTime) return@goAsyncWithCoroutine
                 }
-
-                NotificationChannels.ensureTaskRemindersChannel(context)
-                showNotification(
-                    context = context,
-                    taskItem = safeTitle,
-                    description = safeDescription,
-                    taskId = taskId,
-                    reminderIndex = reminderIndex,
-                )
+                deliver()
             }
         }
     }
@@ -236,11 +237,12 @@ class NotificationReceiver : BroadcastReceiver() {
 
     private fun showNotification(
         context: Context,
+        task: Task,
         taskItem: String,
         description: String,
-        taskId: Long,
         reminderIndex: Int,
     ) {
+        val taskId = task.id
         val contentIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(EXTRA_TASK_ID, taskId)
@@ -308,6 +310,11 @@ class NotificationReceiver : BroadcastReceiver() {
             .setContentIntent(contentPendingIntent)
             .setAutoCancel(true)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .addAction(
+                0,
+                context.getString(R.string.reminder_choose_time),
+                customSnoozeIntent(context, taskId),
+            )
             .addAction(0, context.getString(R.string.notification_snooze_one_hour), oneHourPending)
             .addAction(
                 0,
@@ -326,16 +333,14 @@ class NotificationReceiver : BroadcastReceiver() {
             )
             .build()
 
-        try {
+        alarmScheduler.requestDisplay(task) {
             NotificationManagerCompat.from(context).notify(notifyId, notification)
-        } catch (_: SecurityException) {
-            // Notification permission missing
         }
     }
 
     private fun cancelTaskNotifications(context: Context, taskId: Long) {
         val manager = NotificationManagerCompat.from(context)
-        for (index in 0..TaskAlarmScheduler.CONTEXT_DEFER_REMINDER_INDEX) {
+        for (index in 0..TaskAlarmScheduler.ONE_TIME_REMINDER_INDEX) {
             manager.cancel(TaskAlarmScheduler.requestCodeFor(taskId, index))
         }
         manager.cancel(TaskAlarmScheduler.geofenceNotificationId(taskId))
@@ -355,6 +360,23 @@ class NotificationReceiver : BroadcastReceiver() {
         const val EXTRA_TASK_ID = "TASK_ID"
         const val EXTRA_SNOOZE_MINUTES = "SNOOZE_MINUTES"
         const val EXTRA_REMINDER_INDEX = "REMINDER_INDEX"
+        const val EXTRA_TRIGGER_MILLIS = "TRIGGER_MILLIS"
+        const val ACTION_CUSTOM_SNOOZE = "com.example.lifeos.action.CUSTOM_SNOOZE"
+
+        internal fun customSnoozeIntent(context: Context, taskId: Long): PendingIntent {
+            val intent = Intent(context, MainActivity::class.java).apply {
+                action = ACTION_CUSTOM_SNOOZE
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(EXTRA_TASK_ID, taskId)
+            }
+            return PendingIntent.getActivity(
+                context,
+                TaskAlarmScheduler.requestCodeFor(taskId),
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+
         const val SNOOZE_ONE_HOUR_MINUTES = 60
         /** XOR salt — toplama Int taşması üretmez. */
         private const val SNOOZE_REQUEST_SALT = 0x5A00_0E01

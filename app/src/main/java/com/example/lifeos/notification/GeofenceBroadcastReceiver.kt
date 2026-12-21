@@ -44,9 +44,7 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
             val now = System.currentTimeMillis()
             val deferredMillis = QuietHoursCalculator.deferIfNeeded(
                 nowEpochMilli = now,
-                enabled = preferences.quietHoursEnabled,
-                start = preferences.quietHoursStart,
-                end = preferences.quietHoursEnd,
+                preferences = preferences,
             )
             val deferToQuietHoursEnd = deferredMillis > (now + 1_000L)
 
@@ -64,11 +62,11 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
                     ContextTriggerType.EXIT -> Geofence.GEOFENCE_TRANSITION_EXIT
                     else -> continue
                 }
-                if (transition != expected) continue
+                if (transition != expected || alarmScheduler.hasOneTimeReminder(task)) continue
 
                 // BroadcastReceiver goAsync must not sleep for quiet-hours; reschedule instead.
                 if (deferToQuietHoursEnd) {
-                    alarmScheduler.scheduleAtMillis(
+                    val result = alarmScheduler.scheduleAtMillis(
                         taskId = taskId,
                         taskItem = PrivateNotificationCopy.title(context, task),
                         description = PrivateNotificationCopy.contextBody(
@@ -79,6 +77,7 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
                         triggerMillis = deferredMillis,
                         reminderIndex = TaskAlarmScheduler.CONTEXT_DEFER_REMINDER_INDEX,
                     )
+                    alarmScheduler.recordQuietHoursResult(task, deferredMillis, result)
                     continue
                 }
 
@@ -119,15 +118,18 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setContentIntent(contentPendingIntent)
             .setAutoCancel(true)
+            .addAction(
+                0,
+                context.getString(R.string.reminder_choose_time),
+                NotificationReceiver.customSnoozeIntent(context, taskId),
+            )
             .build()
 
-        try {
+        alarmScheduler.requestDisplay(task) {
             NotificationManagerCompat.from(context).notify(
                 TaskAlarmScheduler.geofenceNotificationId(taskId),
                 notification,
             )
-        } catch (_: SecurityException) {
-            // Notification permission missing
         }
     }
 

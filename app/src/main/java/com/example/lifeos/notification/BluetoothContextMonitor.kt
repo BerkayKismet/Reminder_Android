@@ -100,9 +100,7 @@ class BluetoothContextMonitor @Inject constructor(
         val now = System.currentTimeMillis()
         val deferredMillis = QuietHoursCalculator.deferIfNeeded(
             nowEpochMilli = now,
-            enabled = preferences.quietHoursEnabled,
-            start = preferences.quietHoursStart,
-            end = preferences.quietHoursEnd,
+            preferences = preferences,
         )
         val deferToQuietHoursEnd = deferredMillis > (now + 1_000L)
 
@@ -115,12 +113,13 @@ class BluetoothContextMonitor @Inject constructor(
             }
 
         for (task in matches) {
+            if (alarmScheduler.hasOneTimeReminder(task)) continue
             val key = "${task.id}|${deviceName.lowercase()}"
             val last = lastFiredAt[key]
             if ((last != null) && ((now - last) < DEBOUNCE_MS)) continue
             lastFiredAt[key] = now
             if (deferToQuietHoursEnd) {
-                alarmScheduler.scheduleAtMillis(
+                val result = alarmScheduler.scheduleAtMillis(
                     taskId = task.id,
                     taskItem = PrivateNotificationCopy.title(context, task),
                     description = PrivateNotificationCopy.contextBody(
@@ -135,6 +134,7 @@ class BluetoothContextMonitor @Inject constructor(
                     triggerMillis = deferredMillis,
                     reminderIndex = TaskAlarmScheduler.CONTEXT_DEFER_REMINDER_INDEX,
                 )
+                alarmScheduler.recordQuietHoursResult(task, deferredMillis, result)
             } else {
                 showBluetoothNotification(task, deviceName)
             }
@@ -173,15 +173,18 @@ class BluetoothContextMonitor @Inject constructor(
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setContentIntent(contentPendingIntent)
             .setAutoCancel(true)
+            .addAction(
+                0,
+                context.getString(R.string.reminder_choose_time),
+                NotificationReceiver.customSnoozeIntent(context, taskId),
+            )
             .build()
 
-        try {
+        alarmScheduler.requestDisplay(task) {
             NotificationManagerCompat.from(context).notify(
                 TaskAlarmScheduler.bluetoothNotificationId(taskId),
                 notification,
             )
-        } catch (_: SecurityException) {
-            // Notification permission missing
         }
     }
 

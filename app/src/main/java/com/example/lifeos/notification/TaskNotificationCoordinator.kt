@@ -1,6 +1,7 @@
 package com.example.lifeos.notification
 
 import com.example.lifeos.domain.model.Task
+import com.example.lifeos.domain.repository.TaskRepository
 import com.example.lifeos.domain.usecase.ToggleCompletionResult
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -30,6 +31,12 @@ class TaskNotificationCoordinator @Inject constructor(
     fun reschedule(tasks: Collection<Task>) {
         scheduler.rescheduleTasks(tasks)
     }
+
+    fun scheduleOneTimeReminder(task: Task, millis: Long): AlarmScheduleResult =
+        scheduler.scheduleOneTimeReminder(task, millis)
+
+    suspend fun restoreOneTimeReminders(repository: TaskRepository) =
+        scheduler.restoreOneTimeReminders(repository)
 
     fun syncAfterCompletion(result: ToggleCompletionResult) {
         if (result.isBlocked || result.reopenConflict) return

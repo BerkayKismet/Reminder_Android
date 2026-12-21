@@ -29,15 +29,8 @@ class G1AutoSyncWorker @AssistedInject constructor(
     override suspend fun doWork(): Result {
         val prefs = preferencesRepository.preferencesFlow.first()
         val decision = AutoSyncPolicy.shouldRun(
-            syncOptInEnabled = prefs.syncOptInEnabled,
-            syncFolderUri = prefs.syncFolderUri,
-            interval = prefs.autoSyncInterval,
-            quietHoursEnabled = prefs.quietHoursEnabled,
-            quietHoursStart = prefs.quietHoursStart,
-            quietHoursEnd = prefs.quietHoursEnd,
+            preferences = prefs,
             hasPassphrase = syncSecretsStore.hasPassphrase(),
-            syncCarrier = prefs.syncCarrier,
-            webDavUrl = prefs.webDavUrl,
         )
         return when (decision) {
             AutoSyncDecision.DISABLED,

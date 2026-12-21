@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.lifeos.R
+import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.domain.ReminderOffsets
 import com.example.lifeos.domain.model.Attachment
 import com.example.lifeos.domain.model.RepeatType
@@ -206,7 +207,10 @@ internal fun AddTaskPlanTimeSection(
 @Composable
 internal fun AddTaskNotificationSection(
     state: AddTaskEditorState,
+    preferences: UserPreferences,
+    includeNewOccurrences: Boolean,
     onPickTime: () -> Unit,
+    onPickDate: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -233,6 +237,7 @@ internal fun AddTaskNotificationSection(
     }
     if (state.hasNotification && state.taskDate != null) {
         AddTaskNotificationDetails(state = state, onPickTime = onPickTime)
+        AddTaskNotificationPreview(state, preferences, includeNewOccurrences, onPickTime, onPickDate)
     }
 }
 

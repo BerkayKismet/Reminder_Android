@@ -7,6 +7,7 @@
     <include domain="database" path="." />
     <include domain="file" path="datastore/" />
     <include domain="sharedpref" path="." />
+    <exclude domain="sharedpref" path="task_reminder_status.xml" />
     <exclude domain="sharedpref" path="sync_secrets.xml" />
     <exclude domain="sharedpref" path="sync_secrets_fallback.xml" />
     <exclude domain="sharedpref" path="sync_secrets_cipher.xml" />
