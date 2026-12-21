@@ -52,6 +52,8 @@ sealed interface SettingsUserAction {
     data class SetCalendarConflictPolicy(
         val policy: CalendarConflictPolicy,
     ) : SettingsUserAction
+    data object LoadCalendarSources : SettingsUserAction
+    data class SaveCalendarSources(val readIds: Set<Long>, val writeId: Long?) : SettingsUserAction
     data object SyncDeviceCalendarNow : SettingsUserAction
     data class SetHealthConnectEnabled(val enabled: Boolean) : SettingsUserAction
     data class SetOnboardingCompleted(val completed: Boolean) : SettingsUserAction

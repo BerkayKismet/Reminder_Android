@@ -92,6 +92,7 @@ class UpdateTaskUseCaseTest {
     }
 
     private class FakeTaskRepository : TaskRepository {
+        override suspend fun <T> withTaskTransaction(block: suspend () -> T): T = block()
         val inserted = mutableListOf<Task>()
         private var nextId = 1L
 

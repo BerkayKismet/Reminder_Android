@@ -5,6 +5,8 @@ import com.example.lifeos.domain.FakeSharedListRepository
 import com.example.lifeos.domain.FakeTaskRepository
 import com.example.lifeos.domain.FakeUserPreferencesRepository
 import com.example.lifeos.domain.backup.BackupEnvelope
+import com.example.lifeos.domain.backup.IcsImportPreview
+import com.example.lifeos.domain.backup.IcsImportResult
 import com.example.lifeos.domain.model.Category
 import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.domain.repository.BackupRepository
@@ -136,7 +138,9 @@ class EncryptedSnapshotSyncTest {
         override suspend fun exportToUri(uriString: String) = error("unused")
         override suspend fun exportEncryptedToUri(uriString: String, passphrase: CharArray) = error("unused")
         override suspend fun exportIcsToUri(uriString: String) = error("unused")
-        override suspend fun importIcsFromUri(uriString: String, defaultCategoryId: Long): Int = error("unused")
+        override suspend fun prepareIcsImport(uriString: String): IcsImportPreview = error("unused")
+        override suspend fun confirmIcsImport(preview: IcsImportPreview, defaultCategoryId: Long): IcsImportResult =
+            error("unused")
         override suspend fun prepareRestore(uriString: String, passphrase: CharArray?) = error("unused")
         override suspend fun listVersionedBackups(folderUriString: String) = error("unused")
         override suspend fun exportVerifiedVersionedEncrypted(

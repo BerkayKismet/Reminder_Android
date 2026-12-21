@@ -1,9 +1,5 @@
 package com.example.lifeos.ui.screens
 
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,7 +21,6 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTimePickerState
-import androidx.core.content.ContextCompat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -41,6 +36,7 @@ import androidx.compose.ui.window.Dialog
 import com.example.lifeos.R
 import com.example.lifeos.domain.model.Category
 import com.example.lifeos.domain.model.UserPreferences
+import com.example.lifeos.ui.settings.SettingsUiState
 import com.example.lifeos.ui.settings.SettingsUserAction
 import java.time.LocalTime
 
@@ -48,6 +44,7 @@ import java.time.LocalTime
 @Composable
 fun SettingsScreen(
     preferences: UserPreferences,
+    settingsUi: SettingsUiState,
     categories: List<Category>,
     onBack: () -> Unit,
     onOpenBackup: () -> Unit,
@@ -57,30 +54,6 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     var timeTarget by remember { mutableStateOf<SettingsTimeTarget?>(null) }
-    var pendingEnableCalendarSync by remember { mutableStateOf(value = false) }
-
-    val calendarPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions(),
-    ) { grants ->
-        val granted = (grants[Manifest.permission.READ_CALENDAR] == true) &&
-            (grants[Manifest.permission.WRITE_CALENDAR] == true)
-        if (granted && pendingEnableCalendarSync) {
-            onAction(SettingsUserAction.SetCalendarSyncEnabled(true))
-        }
-        pendingEnableCalendarSync = false
-    }
-
-    fun hasCalendarPermission(): Boolean {
-        val read = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.READ_CALENDAR,
-        ) == PackageManager.PERMISSION_GRANTED
-        val write = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.WRITE_CALENDAR,
-        ) == PackageManager.PERMISSION_GRANTED
-        return read && write
-    }
 
     timeTarget?.let { target ->
         key(target) {
@@ -192,16 +165,8 @@ fun SettingsScreen(
                 onOpenBackup = onOpenBackup,
                 onOpenPlace = onOpenPlace,
                 onPickTime = { timeTarget = it },
-                hasCalendarPermission = { hasCalendarPermission() },
-            ) {
-                pendingEnableCalendarSync = true
-                calendarPermissionLauncher.launch(
-                    arrayOf(
-                        Manifest.permission.READ_CALENDAR,
-                        Manifest.permission.WRITE_CALENDAR,
-                    ),
-                )
-            }
+                settingsUi = settingsUi,
+            )
         }
     }
 }

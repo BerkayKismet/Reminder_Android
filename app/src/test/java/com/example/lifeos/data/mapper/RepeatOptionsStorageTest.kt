@@ -27,6 +27,34 @@ class RepeatOptionsStorageTest {
     }
 
     @Test
+    fun templateScheduleRoundTripsAndLegacyRulesStillDecode() {
+        val legacy = "0|DAY_OF_MONTH||4"
+        val rule = RepeatOptionsStorage.decode(legacy)
+        assertEquals(RepeatOptions(totalOccurrences = 4), rule)
+        val split = rule.copy(
+            scheduleOrigin = LocalDate.parse("2027-01-31"),
+            scheduleFrom = LocalDate.parse("2027-02-28"),
+            scheduleUntil = LocalDate.parse("2027-04-30"),
+        )
+        assertEquals(split, RepeatOptionsStorage.decode(RepeatOptionsStorage.encode(split)))
+        assertEquals(legacy, RepeatOptionsStorage.encode(split.withoutTemplateSchedule()))
+    }
+
+    @Test
+    fun completionSuccessorRoundTripsThroughTaskStorage() {
+        val task = Task(
+            title = "Maintenance",
+            categoryId = 1,
+            repeatType = RepeatType.AFTER_COMPLETION,
+            repeatOptions = RepeatOptions(totalOccurrences = 3, completionSuccessorId = 42),
+        )
+
+        val restored = task.toEntity().toDomain()
+        assertEquals(task.repeatType, restored.repeatType)
+        assertEquals(task.repeatOptions, restored.repeatOptions)
+    }
+
+    @Test
     fun missingOrEmptyStorageKeepsLegacyUnboundedRule() {
         assertEquals(RepeatOptions(), RepeatOptionsStorage.decode(null))
         assertEquals(RepeatOptions(), RepeatOptionsStorage.decode(""))

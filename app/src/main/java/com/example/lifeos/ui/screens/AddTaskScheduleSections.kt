@@ -320,7 +320,9 @@ private fun AddTaskRepeatDetails(state: AddTaskEditorState) {
         fontWeight = FontWeight.Medium,
         modifier = Modifier.padding(bottom = 8.dp),
     )
-    RepeatType.entries.filter { it != RepeatType.NONE }.forEach { type ->
+    RepeatType.entries.filter {
+        it != RepeatType.NONE && (it != RepeatType.AFTER_COMPLETION || !state.hasExistingSeries)
+    }.forEach { type ->
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -341,11 +343,17 @@ private fun AddTaskRepeatDetails(state: AddTaskEditorState) {
             )
         }
     }
-    if (state.repeatType == RepeatType.CUSTOM) {
+    if (state.repeatType == RepeatType.CUSTOM || state.repeatType == RepeatType.AFTER_COMPLETION) {
         OutlinedTextField(
             value = state.customInterval,
-            onValueChange = { state.customInterval = it.filter(Char::isDigit) },
-            label = { Text(stringResource(R.string.custom_interval_label)) },
+            onValueChange = { state.customInterval = it.filter { char -> char in '0'..'9' } },
+            isError = state.completionIntervalInvalid(),
+            label = {
+                Text(stringResource(
+                    if (state.repeatType == RepeatType.AFTER_COMPLETION) R.string.repeat_after_completion_days
+                    else R.string.custom_interval_label,
+                ))
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 8.dp),

@@ -1,10 +1,12 @@
 package com.example.lifeos.data.repository
 
-import com.example.lifeos.data.local.dao.TaskDao
+import androidx.room.withTransaction
+import com.example.lifeos.data.local.TaskDatabase
 import com.example.lifeos.data.mapper.toDomain
 import com.example.lifeos.data.mapper.toEntity
 import com.example.lifeos.domain.TrashRules
 import com.example.lifeos.domain.eventLastDate
+import com.example.lifeos.domain.eventFirstDate
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.repository.TaskRepository
 import kotlinx.coroutines.flow.Flow
@@ -15,8 +17,12 @@ import javax.inject.Singleton
 
 @Singleton
 class DefaultTaskRepository @Inject constructor(
-    private val taskDao: TaskDao,
+    private val database: TaskDatabase,
 ) : TaskRepository {
+    private val taskDao = database.taskDao()
+
+    override suspend fun <T> withTaskTransaction(block: suspend () -> T): T =
+        database.withTransaction(block)
 
     override fun getTasksByDate(date: LocalDate): Flow<List<Task>> =
         taskDao.getTasksByDate(date).map { entities -> entities.map { it.toDomain() } }
@@ -84,11 +90,17 @@ class DefaultTaskRepository @Inject constructor(
         return task
     }
 
-    override suspend fun restoreFromTrash(taskId: Long): Task? {
-        val existing = taskDao.getTaskById(taskId) ?: return null
-        if (existing.deletedAt == null) return existing.toDomain()
+    override suspend fun restoreFromTrash(taskId: Long): Task? = database.withTransaction {
+        val existing = taskDao.getTaskById(taskId) ?: return@withTransaction null
+        if (existing.deletedAt == null) return@withTransaction existing.toDomain()
+        existing.seriesId?.let { seriesId ->
+            val anchor = taskDao.getTaskById(seriesId)?.toDomain()
+            if (anchor?.repeatOptions?.scheduleOrigin != null && anchor.isInTrash) {
+                taskDao.updateDeletedAt(seriesId, null)
+            }
+        }
         taskDao.updateDeletedAt(taskId, null)
-        return taskDao.getTaskById(taskId)?.toDomain()
+        taskDao.getTaskById(taskId)?.toDomain()
     }
 
     override suspend fun updateTask(task: Task) =
@@ -126,6 +138,9 @@ class DefaultTaskRepository @Inject constructor(
         taskDao.deleteTask(task.toEntity())
         return listOf(task.id)
     }
+
+    override suspend fun discardGeneratedSuccessor(task: Task): Boolean =
+        taskDao.deleteUnattachedTask(task.id) == 1
 
     override suspend fun purgeExpiredTrash(nowEpochMillis: Long): Int =
         taskDao.purgeExpiredTrash(TrashRules.expireBeforeEpochMillis(nowEpochMillis))
@@ -165,9 +180,10 @@ class DefaultTaskRepository @Inject constructor(
         startDate: LocalDate,
         endDate: LocalDate,
     ): Set<LocalDate> = buildSet {
-        taskDao.getEventsStartingBy(startDate, endDate).forEach { entity ->
-            val first = entity.date ?: return@forEach
-            val last = entity.toDomain().eventLastDate() ?: return@forEach
+        taskDao.getEventsStartingBy(startDate.minusDays(2), endDate.plusDays(2)).forEach { entity ->
+            val task = entity.toDomain()
+            val first = task.eventFirstDate() ?: return@forEach
+            val last = task.eventLastDate() ?: return@forEach
             var day = maxOf(first, startDate)
             val end = minOf(last, endDate)
             while (day <= end) {

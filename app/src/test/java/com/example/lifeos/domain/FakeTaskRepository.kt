@@ -9,6 +9,7 @@ import java.time.LocalDate
 
 /** Use case testleri için bellek içi [TaskRepository]. */
 open class FakeTaskRepository : TaskRepository {
+    override suspend fun <T> withTaskTransaction(block: suspend () -> T): T = block()
     val tasks = mutableListOf<Task>()
     private var nextId = 1L
 

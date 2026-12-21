@@ -39,11 +39,14 @@ import com.example.lifeos.domain.usecase.RescheduleTaskDateUseCase
 import com.example.lifeos.domain.usecase.ToggleHabitCompletionUseCase
 import com.example.lifeos.domain.usecase.ToggleSubTaskUseCase
 import com.example.lifeos.domain.usecase.ToggleTaskCompletionUseCase
+import com.example.lifeos.domain.usecase.ToggleCompletionResult
+import com.example.lifeos.domain.usecase.SeriesEditConflict
 import com.example.lifeos.domain.usecase.UpdateTaskUseCase
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 
@@ -277,39 +280,53 @@ class TaskWrites @Inject constructor(
     }
 
     suspend fun update(form: AddTaskForm, existing: Task): TaskWriteOutcome {
-        var cancelledAlarms = false
-        return try {
+        if (form.seriesScope == null) {
             schedule.cancel(existing.id)
             schedule.cancelGeofence(existing.id)
-            cancelledAlarms = true
-            val result = updateTaskUseCase(form.toUpdateTaskParams(existing))
-            val message = if (result.tasksToSchedule.isNotEmpty()) {
-                schedule.messageFor(
-                    results = schedule.scheduleAll(result.tasksToSchedule),
-                    success = TaskUserMessage.TaskUpdated,
-                )
-            } else {
-                TaskUserMessage.TaskUpdated
-            }
-            TaskWriteOutcome(
-                message = message,
-                closeEditor = true,
-                reloadDates = result.newOccurrences.isNotEmpty(),
-                refreshStats = true,
-                refreshWidget = true,
-                syncGeofences = true,
-            )
-        } catch (_: Throwable) {
-            if (cancelledAlarms) {
-                // Yazma başarısız: iptal edilen alarmları eski kayıtla geri yükle.
-                runCatching {
-                    if (existing.hasNotification && !existing.isCompleted && !existing.isArchived) {
-                        schedule.schedule(existing)
-                    }
+        }
+        val result = try {
+            updateTaskUseCase(form.toUpdateTaskParams(existing))
+        } catch (_: SeriesEditConflict) {
+            return TaskWriteOutcome(message = TaskUserMessage.SeriesEditConflict)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            if (form.seriesScope == null && existing.hasNotification &&
+                !existing.isCompleted && !existing.isArchived
+            ) {
+                try {
+                    schedule.schedule(existing)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // The persisted record is still available for the next alarm sync.
                 }
             }
-            TaskWriteOutcome(message = TaskUserMessage.TaskUpdateFailed)
+            return TaskWriteOutcome(message = TaskUserMessage.TaskUpdateFailed)
         }
+
+        val message = try {
+            if (form.seriesScope != null) {
+                schedule.cancelAll(result.changedIds)
+                schedule.cancelGeofences(result.changedIds)
+            }
+            schedule.messageFor(
+                results = schedule.scheduleAll(result.tasksToSchedule),
+                success = TaskUserMessage.TaskUpdated,
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            TaskUserMessage.TaskUpdatedAlarmSyncFailed
+        }
+        return TaskWriteOutcome(
+            message = message,
+            closeEditor = true,
+            reloadDates = form.seriesScope != null || result.newOccurrences.isNotEmpty(),
+            refreshStats = true,
+            refreshWidget = true,
+            syncGeofences = true,
+        )
     }
 
     suspend fun updateCompletion(
@@ -326,12 +343,14 @@ class TaskWrites @Inject constructor(
         if (result.isBlocked && (result.task != null) && (result.blockingTask != null)) {
             return TaskWriteOutcome(blockedCompletion = result.task to result.blockingTask)
         }
-        schedule.syncAfterCompletion(result.task, result.isCompleted)
+        if (result.reopenConflict) return TaskWriteOutcome(message = TaskUserMessage.RepeatReopenConflict)
+        syncCompletionSchedule(result)
         if (isCompleted && result.isCompleted && (before != null) && !before.isCompleted) {
             pendingUndoTasks = emptyList()
             pendingCompletionUndo = before
             return TaskWriteOutcome(
                 message = TaskUserMessage.TaskCompleted,
+                reloadDates = result.successor != null,
                 refreshStats = true,
                 refreshWidget = true,
             )
@@ -339,7 +358,13 @@ class TaskWrites @Inject constructor(
         if (!isCompleted) {
             pendingCompletionUndo = null
         }
-        return TaskWriteOutcome(refreshStats = true, refreshWidget = true)
+        return TaskWriteOutcome(reloadDates = result.removedSuccessorId != null, refreshStats = true, refreshWidget = true)
+    }
+
+    private fun syncCompletionSchedule(result: ToggleCompletionResult) {
+        schedule.syncAfterCompletion(result.task, result.isCompleted)
+        result.removedSuccessorId?.let(schedule::cancel)
+        result.successor?.takeIf { it.hasNotification }?.let(schedule::schedule)
     }
 
     suspend fun copyToDate(taskId: Long, targetDate: LocalDate): TaskWriteOutcome {
@@ -628,8 +653,14 @@ class TaskWrites @Inject constructor(
         if (result.isBlocked && (result.blockingTask != null)) {
             return TaskWriteOutcome(blockedCompletion = task to result.blockingTask)
         }
-        schedule.syncAfterCompletion(task, task.isCompleted)
-        return TaskWriteOutcome(refreshStats = true, refreshWidget = true)
+        val completion = result.completion ?: return TaskWriteOutcome()
+        if (completion.reopenConflict) return TaskWriteOutcome(message = TaskUserMessage.RepeatReopenConflict)
+        syncCompletionSchedule(completion)
+        return TaskWriteOutcome(
+            reloadDates = completion.successor != null || completion.removedSuccessorId != null,
+            refreshStats = true,
+            refreshWidget = true,
+        )
     }
 
     suspend fun quickAdd(
@@ -868,11 +899,12 @@ class TaskWrites @Inject constructor(
         if (completion != null) {
             pendingCompletionUndo = null
             pendingUndoTasks = emptyList()
-            return updateCompletion(
+            val outcome = updateCompletion(
                 taskId = completion.id,
                 isCompleted = false,
                 forceBlocked = true,
-            ).copy(message = TaskUserMessage.TaskRestored)
+            )
+            return outcome.copy(message = outcome.message ?: TaskUserMessage.TaskRestored)
         }
         val snapshot = pendingUndoTasks
         if (snapshot.isEmpty()) return TaskWriteOutcome()
@@ -897,6 +929,7 @@ class TaskWrites @Inject constructor(
     suspend fun completeSelected(ids: Set<Long>): TaskWriteOutcome {
         if (ids.isEmpty()) return TaskWriteOutcome()
         var blocked: Pair<Task, Task>? = null
+        var createdSuccessor = false
         ids.forEach { taskId ->
             val result = toggleTaskCompletionUseCase(taskId, isCompleted = true)
             if (result.isBlocked && (result.task != null) && (result.blockingTask != null)) {
@@ -905,10 +938,12 @@ class TaskWrites @Inject constructor(
                 }
                 return@forEach
             }
-            schedule.syncAfterCompletion(result.task, result.isCompleted)
+            syncCompletionSchedule(result)
+            createdSuccessor = createdSuccessor || result.successor != null
         }
         return TaskWriteOutcome(
             exitSelection = true,
+            reloadDates = createdSuccessor,
             refreshStats = true,
             refreshWidget = true,
             blockedCompletion = blocked,

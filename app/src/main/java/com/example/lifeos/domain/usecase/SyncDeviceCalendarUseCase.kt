@@ -6,7 +6,9 @@ import com.example.lifeos.domain.calendar.DeviceCalendarUids
 import com.example.lifeos.domain.model.CalendarConflictPolicy
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Task
+import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.domain.plannedDurationMinutes
+import com.example.lifeos.domain.scheduleZone
 import com.example.lifeos.domain.repository.CategoryRepository
 import com.example.lifeos.domain.repository.TaskRepository
 import com.example.lifeos.domain.repository.UserPreferencesRepository
@@ -45,17 +47,28 @@ class SyncDeviceCalendarUseCase @Inject constructor(
     ): CalendarSyncResult {
         val preferences = userPreferencesRepository.preferencesFlow.first()
         if (!preferences.calendarSyncEnabled) return CalendarSyncResult.Disabled
-        if (!gateway.hasPermission()) return CalendarSyncResult.PermissionRequired
+        if (!gateway.canRead()) return CalendarSyncResult.PermissionRequired
+        return try {
+            sync(preferences, anchor, zoneId)
+        } catch (_: SecurityException) {
+            CalendarSyncResult.PermissionRequired
+        }
+    }
 
+    private suspend fun sync(
+        preferences: UserPreferences,
+        anchor: LocalDate,
+        zoneId: ZoneId,
+    ): CalendarSyncResult {
         val calendars = gateway.listCalendars()
-        val calendarId = preferences.calendarId
-            ?.takeIf { id -> calendars.any { it.id == id } }
-            ?: calendars.firstOrNull { it.isPrimary }?.id
-            ?: calendars.firstOrNull()?.id
-            ?: return CalendarSyncResult.NoCalendar
-
-        if ((preferences.calendarId == null) || (preferences.calendarId != calendarId)) {
-            userPreferencesRepository.setCalendarId(calendarId)
+        val readIds = calendars.map { it.id }.filter { it in preferences.calendarReadIds }
+        val selectedWriteId = preferences.calendarId?.takeIf { id ->
+            calendars.any { it.id == id && it.isWritable }
+        }
+        val writeId = selectedWriteId?.takeIf { gateway.canWrite() }
+        if (readIds.isEmpty() && writeId == null) {
+            return if (selectedWriteId != null) CalendarSyncResult.PermissionRequired
+            else CalendarSyncResult.NoCalendar
         }
 
         val from = anchor.minusDays(LOOKBACK_DAYS)
@@ -71,18 +84,16 @@ class SyncDeviceCalendarUseCase @Inject constructor(
                     !date.isAfter(to)
             }
 
-        val remote = gateway.queryEvents(calendarId, fromMillis, toMillis)
-        val remoteByUid = remote.mapNotNull { event ->
-            val uid = event.uid?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            uid to event
-        }.toMap()
+        val remoteByCalendar = readIds.associateWith { id ->
+            gateway.queryEvents(id, fromMillis, toMillis)
+        }
+        val existingByUid = remoteByCalendar[writeId].orEmpty().associateBy { it.uid }
 
         var pushed = 0
         var updated = 0
-
-        localTasks.forEach { task ->
+        if (writeId != null) for (task in localTasks) {
             val uid = DeviceCalendarUids.forTask(task.id)
-            val existing = remoteByUid[uid] ?: gateway.findByUid(calendarId, uid)
+            val existing = existingByUid[uid] ?: gateway.findByUid(writeId, uid)
             val shouldPush = when (preferences.calendarConflictPolicy) {
                 CalendarConflictPolicy.LAST_WRITE -> {
                     val remoteModified = existing?.lastModifiedEpochMillis
@@ -90,14 +101,14 @@ class SyncDeviceCalendarUseCase @Inject constructor(
                 }
                 CalendarConflictPolicy.CALENDAR_PRIMARY -> existing == null
             }
-            if (!shouldPush) return@forEach
-            val date = task.date ?: return@forEach
+            if (!shouldPush) continue
+            val date = task.date ?: continue
             val eventDays = task.allDayEventDays?.takeIf { task.kind == LifeItemKind.EVENT && it > 0 }
             val start = if (eventDays != null) {
                 date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
             } else {
                 val time = task.planTime.takeIf { task.kind == LifeItemKind.EVENT } ?: task.notificationTime
-                date.atTime(time).atZone(zoneId).toInstant().toEpochMilli()
+                date.atTime(time).atZone(task.scheduleZone(zoneId)).toInstant().toEpochMilli()
             }
             val end = if (eventDays != null) {
                 date.plusDays(eventDays.toLong()).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
@@ -107,7 +118,7 @@ class SyncDeviceCalendarUseCase @Inject constructor(
                 start + minutes * 60_000L
             }
             gateway.upsertEvent(
-                calendarId = calendarId,
+                calendarId = writeId,
                 event = DeviceCalendarEvent(
                     eventId = existing?.eventId,
                     title = task.title,
@@ -116,6 +127,7 @@ class SyncDeviceCalendarUseCase @Inject constructor(
                     endEpochMillis = end,
                     uid = uid,
                     allDay = eventDays != null,
+                    timeZoneId = task.scheduleZone(zoneId).id,
                 ),
             )
             pushed += 1
@@ -126,32 +138,44 @@ class SyncDeviceCalendarUseCase @Inject constructor(
             ?: categoryRepository.getAllCategoriesSync().firstOrNull()?.id
             ?: return CalendarSyncResult.Success(pushed = pushed, pulled = 0, updated = 0)
 
-        remote.forEach { event ->
+        val knownTasks = localTasks.toMutableList()
+        remoteByCalendar.flatMap { (id, events) -> events.map { id to it } }.forEach { (id, event) ->
             val eventZone = if (event.allDay) ZoneOffset.UTC else zoneId
             val start = LocalDateTime.ofInstant(Instant.ofEpochMilli(event.startEpochMillis), eventZone)
-            val end = LocalDateTime.ofInstant(Instant.ofEpochMilli(event.endEpochMillis), eventZone)
             val eventDays = if (event.allDay) {
-                ChronoUnit.DAYS.between(start.toLocalDate(), end.toLocalDate()).coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
+                ChronoUnit.DAYS.between(
+                    start.toLocalDate(), Instant.ofEpochMilli(event.endEpochMillis).atZone(eventZone).toLocalDate(),
+                ).coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
             } else null
-            val durationMinutes = ChronoUnit.MINUTES.between(start, end).coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
+            val durationMinutes = ((event.endEpochMillis - event.startEpochMillis) / 60_000L)
+                .coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
             val ownedTaskId = DeviceCalendarUids.taskIdOrNull(event.uid)
             if (ownedTaskId != null) {
-                if (preferences.calendarConflictPolicy != CalendarConflictPolicy.CALENDAR_PRIMARY) {
+                if (id != preferences.calendarId ||
+                    preferences.calendarConflictPolicy != CalendarConflictPolicy.CALENDAR_PRIMARY
+                ) {
                     return@forEach
                 }
                 val local = taskRepository.getTaskById(ownedTaskId) ?: return@forEach
                 val remoteModified = event.lastModifiedEpochMillis ?: 0L
                 if (remoteModified > 0L && remoteModified < local.createdAt) return@forEach
+                val localZone = if (event.allDay) ZoneOffset.UTC else local.scheduleZone(zoneId)
+                val ownedStart = Instant.ofEpochMilli(event.startEpochMillis).atZone(localZone).toLocalDateTime()
+                val storedStart = local.date?.atTime(local.planTime ?: local.notificationTime)
+                val wallStart = storedStart?.takeIf {
+                    !event.allDay && it.atZone(localZone).toInstant().toEpochMilli() == event.startEpochMillis
+                } ?: ownedStart
                 val patched = local.copy(
                     title = event.title.ifBlank { local.title },
                     description = event.description.ifBlank { local.description },
-                    date = start.toLocalDate(),
+                    date = wallStart.toLocalDate(),
                     notificationTime = if (event.allDay || local.planTime != null) {
                         local.notificationTime
                     } else {
-                        start.toLocalTime()
+                        wallStart.toLocalTime()
                     },
-                    planTime = start.toLocalTime().takeUnless { event.allDay },
+                    planTime = wallStart.toLocalTime().takeUnless { event.allDay },
+                    scheduleZoneId = local.scheduleZoneId.takeUnless { event.allDay },
                     allDayEventDays = eventDays,
                     estimatedMinutes = durationMinutes.takeUnless { event.allDay },
                     kind = LifeItemKind.EVENT,
@@ -167,7 +191,7 @@ class SyncDeviceCalendarUseCase @Inject constructor(
             val time = start.toLocalTime()
             val title = event.title.trim()
             if (title.isEmpty()) return@forEach
-            val duplicate = localTasks.any {
+            val duplicate = knownTasks.any {
                 it.title.equals(title, ignoreCase = true) &&
                     it.date == date &&
                     if (event.allDay) {
@@ -178,7 +202,7 @@ class SyncDeviceCalendarUseCase @Inject constructor(
                     }
             }
             if (duplicate) return@forEach
-            taskRepository.insertTask(
+            knownTasks += taskRepository.insertTask(
                 Task(
                     title = title,
                     description = event.description,
@@ -200,7 +224,7 @@ class SyncDeviceCalendarUseCase @Inject constructor(
     }
 
     private fun Task.isEligibleForCalendarSync(): Boolean {
-        if (isArchived || isCompleted) return false
+        if (isArchived || isCompleted || isInTrash) return false
         return kind == LifeItemKind.EVENT ||
             (kind == LifeItemKind.TASK && hasNotification)
     }

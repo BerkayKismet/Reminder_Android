@@ -6,7 +6,7 @@ Tamamlanan özellikler [README.md](../README.md) dosyasında, çalışma kuralla
 
 | Öncelik | Kullanıcı ihtiyacı | İlgili işler |
 | --- | --- | --- |
-| P1 | Gerçekçi bir gün planlayayım, hatırlatmalarımı yöneteyim | [Takvim](#u), [hatırlatmalar](#v) |
+| P1 | Hatırlatmalarımı yöneteyim | [Hatırlatmalar](#v) |
 | P1 | Uzun işleri sürdüreyim, rutinlerimi ve notlarımı yöneteyim | [Projeler](#w), [odak ve rutinler](#x), [notlar ve günlük](#y) |
 | P2 | Evde işleri birlikte yönetelim | [İnsanlar ve aile](#z), [envanter](#aa), [mutfak](#ab) |
 | P2 | İhtiyacım olan alanları seçeyim | [Bütçe](#ac), [kişisel takip](#ad), [okul, iş ve seyahat](#ae) |
@@ -15,17 +15,6 @@ Tamamlanan özellikler [README.md](../README.md) dosyasında, çalışma kuralla
 - Z4 ve Z5’i Z6 ve Z7’den önce tamamla. Sorumlu atama ve dönüşümlü işler, liste paylaşımı ve çakışma çözümüne dayanır.
 - P2 araçlarını ilgili alan veya şablondan aç.
 - Bir madde tamamlandığında sonucu README’ye taşı, maddeyi ve ilgili atıfları plandan çıkar. Kalan kimlikleri koru.
-
-<a id="u"></a>
-
-### U — Zaman, takvim ve tekrarlar
-
-- [x] **U7 · Haftaya dağıt** — Gecikenler arasından seçtiklerimi boş aralıklara dağıtılmış halde önizleyebilirim. Onaylamadan hiçbir tarih değişmez, sığmayanlar açıkça listelenir.
-- [ ] **U9 · Seri düzenleme** — “Yalnız bu”, “Bu ve sonrası” veya “Tüm seri” kapsamını işlemden önce seçebilirim. Tamamlanmış ve atlanmış geçmiş korunur, aynı güne çift alarm kurulmaz.
-- [ ] **U10 · Tamamlamaya bağlı tekrar** — “Bakımı yaptıktan 30 gün sonra” seçeneğinde yeni tarih gerçek tamamlanma gününden hesaplanır. Tamamlamayı geri almak fazladan kopya bırakmaz.
-- [ ] **U11 · Saat dilimi ve seyahat** — Yerel saatte sabit rutin ile başka şehirdeki toplantının saat dilimini ayrı seçebilirim. Yaz saati geçişinde geçersiz saat için düzeltmeyi onaylayabilirim.
-- [ ] **U12 · Takvim kaynaklarını seç** — Hangi cihaz takvimlerinin okunacağını ve hangisine yazılacağını seçebilirim. İzin geri alınırsa yerel planlamaya devam edebilirim.
-- [ ] **U13 · ICS içe aktarma kontrolü** — Dosyadaki yeni, değişmiş ve yinelenen etkinlikleri onaydan önce ayırabilirim. Aynı dosyayı tekrar açınca ikinci kopya oluşmaz.
 
 <a id="v"></a>
 

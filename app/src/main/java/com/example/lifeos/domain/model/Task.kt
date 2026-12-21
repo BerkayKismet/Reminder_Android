@@ -96,6 +96,9 @@ data class Task(
     /** Number of calendar days for an all-day event, including the start date. */
     val allDayEventDays: Int? = null,
     val repeatOptions: RepeatOptions = RepeatOptions(),
+    /** Null follows the device zone. A region ID keeps the schedule in that region. */
+    val scheduleZoneId: String? = null,
+    val icsEventKey: String? = null,
 ) {
     fun missesDeadline(today: LocalDate): Boolean {
         val deadline = deadlineDate ?: return false

@@ -48,6 +48,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.lifeos.R
+import com.example.lifeos.domain.model.RepeatType
 import com.example.lifeos.domain.model.Asset
 import com.example.lifeos.domain.model.Attachment
 import com.example.lifeos.domain.model.Category
@@ -65,11 +66,15 @@ import com.example.lifeos.ui.QuickAddDraft
 import com.example.lifeos.ui.ShareCaptureEditorDraft
 import com.example.lifeos.domain.QuickAddTaskCalculator
 import com.example.lifeos.domain.parseIgnoredCueKinds
+import com.example.lifeos.domain.usecase.SeriesEditScope
 import java.time.LocalDateTime
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import com.example.lifeos.domain.daylightSavingCorrection
+import com.example.lifeos.domain.resolveScheduleZone
 
 @Composable
 fun AddTaskScreen(
@@ -191,6 +196,34 @@ fun AddTaskScreen(
 
     val pickingPlanTime = rememberSaveable { mutableStateOf<Boolean?>(null) }
     val dateField = rememberSaveable { mutableStateOf<EditorDateField?>(null) }
+    val showSeriesScope = rememberSaveable(editingTask?.id) { mutableStateOf(false) }
+    var showTimeCorrection by rememberSaveable(editingTask?.id) { mutableStateOf(false) }
+
+    fun save(form: AddTaskForm) {
+        if (editingTask?.date != null && editingTask.repeatType != RepeatType.AFTER_COMPLETION &&
+            (editingTask.seriesId != null || editingTask.isRepeating) &&
+            !editingTask.isCompleted && !editingTask.isSkipped && !editingTask.isArchived && !editingTask.isInTrash
+        ) {
+            showSeriesScope.value = true
+        } else {
+            onSaveTask(form)
+        }
+    }
+
+    fun corrections(form: AddTaskForm): List<ScheduleCorrection> {
+        val date = (if (form.isRepeating) state.seriesStart() else form.date) ?: return emptyList()
+        val zone = resolveScheduleZone(form.scheduleZoneId)
+        if (!state.showsScheduleZone()) return emptyList()
+        return buildList {
+            fun check(label: Int, time: LocalTime?) {
+                val original = time?.let(date::atTime) ?: return
+                val corrected = daylightSavingCorrection(original, zone) ?: return
+                add(ScheduleCorrection(label, original, corrected))
+            }
+            check(R.string.plan_time, form.planTime)
+            if (form.hasNotification) check(R.string.notification_time, form.notificationTime)
+        }
+    }
     val showSaveTemplateDialog = remember { mutableStateOf(value = false) }
     val templateName = remember { mutableStateOf(value = "") }
     dateField.value?.let { field ->
@@ -310,6 +343,7 @@ fun AddTaskScreen(
                                 state.notificationTime = reset.notificationTime
                                 state.planTime = reset.planTime
                                 state.allDayEventDays = reset.allDayEventDays
+                                state.scheduleZoneId = reset.scheduleZoneId
                                 state.deadlineDate = reset.deadlineDate
                                 state.isRepeating = reset.isRepeating
                                 state.repeatType = reset.repeatType
@@ -388,8 +422,81 @@ fun AddTaskScreen(
                 preferences = preferences,
                 editingTask = editingTask,
             ) ?: return@AddTaskEditorForm
-            onSaveTask(form)
+            if (corrections(form).isEmpty()) {
+                save(form)
+            } else {
+                showTimeCorrection = true
+            }
         }
+    }
+
+    if (showTimeCorrection) {
+        val form = state.buildFormOrNull(places, preferences, editingTask)
+        if (form != null) {
+            val formatter = DateTimeFormatter.ofPattern("d MMM yyyy HH:mm")
+            AlertDialog(
+                onDismissRequest = { showTimeCorrection = false },
+                title = { Text(stringResource(R.string.schedule_gap_title)) },
+                text = {
+                    Column {
+                        Text(stringResource(R.string.schedule_gap_description))
+                        corrections(form).forEach { change ->
+                            Text(stringResource(
+                                R.string.schedule_gap_change,
+                                stringResource(change.label),
+                                change.original.format(formatter),
+                                change.corrected.format(formatter),
+                            ))
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showTimeCorrection = false
+                        save(form)
+                    }) { Text(stringResource(R.string.schedule_gap_confirm)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showTimeCorrection = false }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                },
+            )
+        }
+    }
+
+    if (showSeriesScope.value) {
+        AlertDialog(
+            onDismissRequest = { showSeriesScope.value = false },
+            title = { Text(stringResource(R.string.series_edit_title)) },
+            text = {
+                Column {
+                    val scopes = listOf(
+                        SeriesEditScope.ONLY_THIS to R.string.series_edit_only_this,
+                        SeriesEditScope.THIS_AND_FOLLOWING to R.string.series_edit_following,
+                        SeriesEditScope.ENTIRE_SERIES to R.string.series_edit_entire,
+                    )
+                    scopes.forEach { (scope, label) ->
+                        TextButton(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                val form = state.buildFormOrNull(places, preferences, editingTask)
+                                showSeriesScope.value = false
+                                if (form != null) onSaveTask(form.copy(seriesScope = scope))
+                            },
+                        ) {
+                            Text(stringResource(label))
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showSeriesScope.value = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
     }
 
     if (showSaveTemplateDialog.value) {
@@ -406,6 +513,12 @@ fun AddTaskScreen(
         }
     }
 }
+
+private data class ScheduleCorrection(
+    val label: Int,
+    val original: LocalDateTime,
+    val corrected: LocalDateTime,
+)
 
 @Composable
 private fun SaveTemplateDialog(
@@ -554,7 +667,8 @@ private fun AddTaskEditorForm(
                 if (isTimedEvent) AddTaskDurationField(state)
             }
             AddTaskNotificationSection(state = state, onPickTime = onPickTime)
-            if ((showAdvanced || state.isRepeating) && !state.isSeriesMember &&
+            if (state.showsScheduleZone()) AddTaskScheduleZone(state)
+            if ((showAdvanced || state.isRepeating) &&
                 state.itemKind != LifeItemKind.HABIT && state.taskDate != null
             ) {
                 AddTaskRepeatSection(state = state, onPickEndDate = onPickRepeatEnd)

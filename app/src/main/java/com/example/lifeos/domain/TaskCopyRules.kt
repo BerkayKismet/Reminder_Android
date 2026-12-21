@@ -39,6 +39,7 @@ object TaskCopyRules {
         require(canCopy(source)) { "Task cannot be copied" }
         return source.copy(
             id = 0,
+            icsEventKey = null,
             date = targetDate,
             isCompleted = false,
             isRepeating = false,

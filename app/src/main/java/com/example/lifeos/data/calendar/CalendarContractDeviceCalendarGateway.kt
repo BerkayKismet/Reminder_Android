@@ -22,16 +22,16 @@ class CalendarContractDeviceCalendarGateway @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : DeviceCalendarGateway {
 
-    override suspend fun hasPermission(): Boolean = withContext(Dispatchers.IO) {
-        hasCalendarPermission()
-    }
+    override fun canRead(): Boolean = hasPermission(Manifest.permission.READ_CALENDAR)
+
+    override fun canWrite(): Boolean = hasPermission(Manifest.permission.WRITE_CALENDAR)
 
     override suspend fun listCalendars(): List<DeviceCalendarInfo> = withContext(Dispatchers.IO) {
-        if (!hasCalendarPermission()) return@withContext emptyList()
+        if (!canRead()) throw SecurityException()
         val projection = arrayOf(
             CalendarContract.Calendars._ID,
             CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
-            CalendarContract.Calendars.IS_PRIMARY,
+            CalendarContract.Calendars.ACCOUNT_NAME,
             CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL,
         )
         context.contentResolver.query(
@@ -43,16 +43,22 @@ class CalendarContractDeviceCalendarGateway @Inject constructor(
         )?.use { cursor ->
             val idIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars._ID)
             val nameIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME)
-            val primaryIdx = cursor.getColumnIndex(CalendarContract.Calendars.IS_PRIMARY)
+            val accountIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.ACCOUNT_NAME)
             val accessIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL)
             buildList {
                 while (cursor.moveToNext()) {
                     val access = cursor.getInt(accessIdx)
-                    if (access < CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR) continue
+                    if (access < CalendarContract.Calendars.CAL_ACCESS_READ) continue
                     val id = cursor.getLong(idIdx)
                     val name = cursor.getString(nameIdx)?.trim().orEmpty().ifEmpty { "Takvim $id" }
-                    val isPrimary = (primaryIdx >= 0) && !cursor.isNull(primaryIdx) && (cursor.getInt(primaryIdx) == 1)
-                    add(DeviceCalendarInfo(id = id, displayName = name, isPrimary = isPrimary))
+                    add(
+                        DeviceCalendarInfo(
+                            id = id,
+                            displayName = name,
+                            isWritable = access >= CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR,
+                            accountName = cursor.getString(accountIdx)?.takeIf { it.isNotBlank() },
+                        ),
+                    )
                 }
             }
         }.orEmpty()
@@ -60,7 +66,7 @@ class CalendarContractDeviceCalendarGateway @Inject constructor(
 
     override suspend fun findByUid(calendarId: Long, uid: String): DeviceCalendarEvent? =
         withContext(Dispatchers.IO) {
-            if (!hasCalendarPermission()) return@withContext null
+            if (!canRead()) throw SecurityException()
             val projection = EVENT_PROJECTION
             context.contentResolver.query(
                 CalendarContract.Events.CONTENT_URI,
@@ -76,7 +82,7 @@ class CalendarContractDeviceCalendarGateway @Inject constructor(
 
     override suspend fun upsertEvent(calendarId: Long, event: DeviceCalendarEvent): Long =
         withContext(Dispatchers.IO) {
-            require(hasCalendarPermission()) { "Takvim izni yok" }
+            if (!canWrite()) throw SecurityException()
             val values = ContentValues().apply {
                 put(CalendarContract.Events.CALENDAR_ID, calendarId)
                 put(CalendarContract.Events.TITLE, event.title)
@@ -84,7 +90,10 @@ class CalendarContractDeviceCalendarGateway @Inject constructor(
                 put(CalendarContract.Events.DTSTART, event.startEpochMillis)
                 put(CalendarContract.Events.DTEND, event.endEpochMillis)
                 put(CalendarContract.Events.ALL_DAY, if (event.allDay) 1 else 0)
-                put(CalendarContract.Events.EVENT_TIMEZONE, if (event.allDay) "UTC" else TimeZone.getDefault().id)
+                put(
+                    CalendarContract.Events.EVENT_TIMEZONE,
+                    if (event.allDay) "UTC" else event.timeZoneId ?: TimeZone.getDefault().id,
+                )
                 event.uid?.let { put(CalendarContract.Events.UID_2445, it) }
             }
             val existingId = event.eventId
@@ -105,7 +114,7 @@ class CalendarContractDeviceCalendarGateway @Inject constructor(
         fromEpochMillis: Long,
         toEpochMillis: Long,
     ): List<DeviceCalendarEvent> = withContext(Dispatchers.IO) {
-        if (!hasCalendarPermission()) return@withContext emptyList()
+        if (!canRead()) throw SecurityException()
         context.contentResolver.query(
             CalendarContract.Events.CONTENT_URI,
             EVENT_PROJECTION,
@@ -159,17 +168,8 @@ class CalendarContractDeviceCalendarGateway @Inject constructor(
         )
     }
 
-    private fun hasCalendarPermission(): Boolean {
-        val read = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.READ_CALENDAR,
-        ) == PackageManager.PERMISSION_GRANTED
-        val write = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.WRITE_CALENDAR,
-        ) == PackageManager.PERMISSION_GRANTED
-        return read && write
-    }
+    private fun hasPermission(permission: String): Boolean =
+        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
     companion object {
         private val EVENT_PROJECTION = arrayOf(

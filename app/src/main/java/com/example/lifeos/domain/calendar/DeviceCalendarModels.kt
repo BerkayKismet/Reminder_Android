@@ -3,7 +3,8 @@ package com.example.lifeos.domain.calendar
 data class DeviceCalendarInfo(
     val id: Long,
     val displayName: String,
-    val isPrimary: Boolean,
+    val isWritable: Boolean,
+    val accountName: String? = null,
 )
 
 data class DeviceCalendarEvent(
@@ -16,6 +17,7 @@ data class DeviceCalendarEvent(
     /** Sağlayıcı last-modified; yoksa null. */
     val lastModifiedEpochMillis: Long? = null,
     val allDay: Boolean = false,
+    val timeZoneId: String? = null,
 )
 
 object DeviceCalendarUids {

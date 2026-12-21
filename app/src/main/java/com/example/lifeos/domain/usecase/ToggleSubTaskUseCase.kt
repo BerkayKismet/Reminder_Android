@@ -2,12 +2,14 @@ package com.example.lifeos.domain.usecase
 
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.repository.TaskRepository
+import java.time.LocalDate
 import javax.inject.Inject
 
 data class ToggleSubTaskResult(
     val task: Task?,
     /** Parent would complete but is blocked by this open task. */
     val blockingTask: Task? = null,
+    val completion: ToggleCompletionResult? = null,
 ) {
     val isBlocked: Boolean get() = blockingTask != null
 }
@@ -15,8 +17,13 @@ data class ToggleSubTaskResult(
 class ToggleSubTaskUseCase @Inject constructor(
     private val taskRepository: TaskRepository
 ) {
-    suspend operator fun invoke(taskId: Long, subTaskId: String, isCompleted: Boolean): ToggleSubTaskResult {
-        val task = taskRepository.getTaskById(taskId) ?: return ToggleSubTaskResult(null)
+    suspend operator fun invoke(
+        taskId: Long,
+        subTaskId: String,
+        isCompleted: Boolean,
+        completedOn: LocalDate = LocalDate.now(),
+    ): ToggleSubTaskResult = taskRepository.withTaskTransaction {
+        val task = taskRepository.getTaskById(taskId) ?: return@withTaskTransaction ToggleSubTaskResult(null)
         val updatedSubtasks = task.subtasks.map { subtask ->
             if (subtask.id == subTaskId) subtask.copy(isCompleted = isCompleted) else subtask
         }
@@ -31,7 +38,7 @@ class ToggleSubTaskUseCase @Inject constructor(
                         isCompleted = false,
                     )
                     taskRepository.updateTask(updated)
-                    return ToggleSubTaskResult(task = updated, blockingTask = blocker)
+                    return@withTaskTransaction ToggleSubTaskResult(task = updated, blockingTask = blocker)
                 }
             }
         }
@@ -39,7 +46,7 @@ class ToggleSubTaskUseCase @Inject constructor(
             subtasks = updatedSubtasks,
             isCompleted = allDone,
         )
-        taskRepository.updateTask(updated)
-        return ToggleSubTaskResult(updated)
+        val completion = taskRepository.persistCompletion(task, updated, completedOn)
+        ToggleSubTaskResult(completion.task, completion = completion)
     }
 }

@@ -41,7 +41,7 @@ interface UserPreferencesRepository {
     suspend fun clearWorkLocation()
     suspend fun setCalendarSyncEnabled(enabled: Boolean)
     suspend fun setCalendarConflictPolicy(policy: CalendarConflictPolicy)
-    suspend fun setCalendarId(calendarId: Long?)
+    suspend fun setCalendarSources(readIds: Set<Long>, writeId: Long?)
     suspend fun setCalendarLastSyncAt(epochMillis: Long?)
     suspend fun setHealthConnectEnabled(enabled: Boolean)
     suspend fun setOnboardingCompleted(completed: Boolean)

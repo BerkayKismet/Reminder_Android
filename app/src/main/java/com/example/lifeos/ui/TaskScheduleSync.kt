@@ -39,7 +39,7 @@ class TaskScheduleSync @Inject constructor(
     }
 
     suspend fun reschedulePending(from: LocalDate = LocalDate.now()) {
-        notifications.reschedule(taskRepository.getSchedulableTasks(from))
+        notifications.reschedule(taskRepository.getSchedulableTasks(from.minusDays(2)))
     }
 
     override fun reschedule(tasks: Collection<Task>) {

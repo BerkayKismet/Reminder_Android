@@ -15,7 +15,7 @@ class EnsureRepeatingTasksUseCase @Inject constructor(
     private val repository: TaskRepository,
 ) {
 
-    suspend operator fun invoke(targetDate: LocalDate): List<Task> {
+    suspend operator fun invoke(targetDate: LocalDate): List<Task> = repository.withTaskTransaction {
         val anchors = repository.getRepeatingSeriesAnchors()
         val created = ArrayList<Task>()
         for (anchor in anchors) {
@@ -27,28 +27,36 @@ class EnsureRepeatingTasksUseCase @Inject constructor(
                 created += repository.insertTask(occurrenceFrom(anchor, targetDate, seriesId))
             }
         }
-        return created
+        created
     }
 
-    suspend fun materializeUpcoming(anchor: Task, until: LocalDate): List<Task> {
-        val seriesId = anchor.seriesId ?: anchor.id
-        val dates = RepeatOccurrenceCalculator.upcomingThrough(anchor, until)
+    suspend fun materializeUpcoming(anchor: Task, until: LocalDate): List<Task> =
+        repository.withTaskTransaction {
+            val current = repository.getTaskById(anchor.id)
+            if (current == null || !current.isRepeating || current.seriesId != current.id ||
+                current.isArchived || current.isInTrash
+            ) return@withTaskTransaction emptyList()
+            val seriesId = current.id
+            val dates = RepeatOccurrenceCalculator.upcomingThrough(current, until)
 
-        val created = ArrayList<Task>()
-        for (date in dates) {
-            if (!repository.hasOccurrence(seriesId, date)) {
-                created += repository.insertTask(occurrenceFrom(anchor, date, seriesId))
+            val created = ArrayList<Task>()
+            for (date in dates) {
+                if (!repository.hasOccurrence(seriesId, date)) {
+                    created += repository.insertTask(occurrenceFrom(current, date, seriesId))
+                }
             }
+            created
         }
-        return created
-    }
 
     private fun occurrenceFrom(anchor: Task, date: LocalDate, seriesId: Long): Task {
         return anchor.copy(
             id = 0,
+            icsEventKey = null,
             date = date,
             deadlineDate = null,
             isCompleted = false,
+            isSkipped = false,
+            repeatOptions = anchor.repeatOptions.withoutTemplateSchedule(),
             createdAt = System.currentTimeMillis(),
             seriesId = seriesId,
             subtasks = anchor.subtasks.map { subtask ->

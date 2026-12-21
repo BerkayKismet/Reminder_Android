@@ -351,6 +351,7 @@ internal fun TaskItemContent(
         if (task.hasNotification) {
             add(task.notificationTime.toString())
         }
+        task.scheduleZoneId?.let { add(it.replace('_', ' ')) }
         if (task.isRepeating) {
             add(repeatTypeLabel(task.repeatType))
         }
@@ -537,7 +538,7 @@ internal fun TaskItemContent(
                         },
                     )
                 }
-                if (task.isRepeating || (task.seriesId != null)) {
+                if (task.repeatType != RepeatType.AFTER_COMPLETION && (task.isRepeating || task.seriesId != null)) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.skip_this_occurrence)) },
                         onClick = {
@@ -566,6 +567,7 @@ private fun repeatTypeLabel(repeatType: RepeatType): String {
         RepeatType.MONTHLY -> stringResource(R.string.monthly)
         RepeatType.YEARLY -> stringResource(R.string.yearly)
         RepeatType.CUSTOM -> stringResource(R.string.custom)
+        RepeatType.AFTER_COMPLETION -> stringResource(R.string.repeat_after_completion)
         RepeatType.NONE -> ""
     }
 }

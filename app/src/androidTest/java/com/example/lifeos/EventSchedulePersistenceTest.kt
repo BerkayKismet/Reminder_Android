@@ -42,6 +42,8 @@ class EventSchedulePersistenceTest {
             """[{"id":1,"title":"Conference","kind":"EVENT","date":"2026-12-10","categoryId":1}]""",
         )
         assertNull(BackupTaskJson.tasksFrom(oldTasks).single().allDayEventDays)
+        assertNull(BackupTaskJson.tasksFrom(oldTasks).single().scheduleZoneId)
+        assertNull(BackupTaskJson.tasksFrom(oldTasks).single().icsEventKey)
     }
 
     @Test
@@ -50,22 +52,30 @@ class EventSchedulePersistenceTest {
         val name = "event-migration-${UUID.randomUUID()}.db"
         val timedEvent = event.copy(allDayEventDays = null, planTime = LocalTime.of(23, 30))
         fun openDatabase() = Room.databaseBuilder(context, TaskDatabase::class.java, name)
-            .addMigrations(TaskDatabase.MIGRATION_13_14)
+            .addMigrations(
+                TaskDatabase.MIGRATION_13_14,
+                TaskDatabase.MIGRATION_14_15,
+                TaskDatabase.MIGRATION_15_16,
+                TaskDatabase.MIGRATION_16_17,
+            )
             .build()
 
         try {
             val original = openDatabase()
             try {
                 original.categoryDao().insertCategory(CategoryEntity(id = 1L, name = "Events", color = 0L))
-                DefaultTaskRepository(original.taskDao()).insertTask(timedEvent)
+                DefaultTaskRepository(original).insertTask(timedEvent)
             } finally {
                 original.close()
             }
 
-            // Reconstruct the version 13 schema by removing its only version 14 addition.
+            // Reconstruct the version 13 schema by removing columns added since then.
             val old = SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE)
             try {
                 old.execSQL("ALTER TABLE tasks DROP COLUMN allDayEventDays")
+                old.execSQL("ALTER TABLE tasks DROP COLUMN repeatOptions")
+                old.execSQL("ALTER TABLE tasks DROP COLUMN scheduleZoneId")
+                old.execSQL("ALTER TABLE tasks DROP COLUMN icsEventKey")
                 old.version = 13
             } finally {
                 old.close()
@@ -73,11 +83,21 @@ class EventSchedulePersistenceTest {
 
             val migrated = openDatabase()
             try {
-                val repository = DefaultTaskRepository(migrated.taskDao())
+                val repository = DefaultTaskRepository(migrated)
                 val restored = checkNotNull(repository.getTaskById(timedEvent.id))
                 assertEquals(timedEvent.planTime, restored.planTime)
                 assertEquals(start, restored.date)
                 assertNull(restored.allDayEventDays)
+                assertNull(restored.scheduleZoneId)
+
+                assertNull(restored.icsEventKey)
+                val zoned = restored.copy(scheduleZoneId = "America/New_York", icsEventKey = "10:conference")
+                repository.updateTask(zoned)
+                assertEquals(zoned.scheduleZoneId, repository.getTaskById(zoned.id)?.scheduleZoneId)
+                assertEquals(zoned.icsEventKey, repository.getTaskById(zoned.id)?.icsEventKey)
+                val backedUp = BackupTaskJson.tasksFrom(BackupTaskJson.tasksToJson(listOf(zoned))).single()
+                assertEquals(zoned.icsEventKey, backedUp.icsEventKey)
+                assertEquals(zoned.scheduleZoneId, backedUp.scheduleZoneId)
             } finally {
                 migrated.close()
             }
@@ -92,7 +112,7 @@ class EventSchedulePersistenceTest {
         val database = Room.inMemoryDatabaseBuilder(context, TaskDatabase::class.java).build()
         try {
             database.categoryDao().insertCategory(CategoryEntity(id = 1L, name = "Events", color = 0L))
-            val repository = DefaultTaskRepository(database.taskDao())
+            val repository = DefaultTaskRepository(database)
             repository.insertTask(event)
             repository.insertTask(
                 event.copy(

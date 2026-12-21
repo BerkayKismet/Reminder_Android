@@ -30,6 +30,8 @@ internal object BackupTaskJson {
                         date = obj.optLocalDate("date"),
                         deadlineDate = obj.optLocalDate("deadlineDate"),
                         allDayEventDays = obj.optInt("allDayEventDays").takeIf { it > 0 },
+                        scheduleZoneId = obj.optString("scheduleZoneId").takeIf { it.isNotBlank() },
+                        icsEventKey = obj.optString("icsEventKey").takeIf { it.isNotBlank() },
                         isCompleted = obj.optBoolean("isCompleted", false),
                         isRepeating = obj.optBoolean("isRepeating", false),
                         repeatInterval = obj.optInt("repeatInterval", 0),
@@ -141,6 +143,8 @@ internal object BackupTaskJson {
             .put("planTime", task.planTime?.toString())
             .put("deadlineDate", task.deadlineDate?.toString())
             .put("allDayEventDays", task.allDayEventDays)
+            .put("scheduleZoneId", task.scheduleZoneId)
+            .put("icsEventKey", task.icsEventKey)
             .put("hasNotification", task.hasNotification)
             .put(
                 "remindBeforeOffsets",

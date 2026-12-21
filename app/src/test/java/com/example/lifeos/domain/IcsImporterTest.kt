@@ -2,9 +2,11 @@ package com.example.lifeos.domain
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 
 class IcsImporterTest {
     @Test
@@ -28,8 +30,12 @@ class IcsImporterTest {
         val events = IcsImporter.parse(ics).associateBy { it.title }
         assertEquals(date, events.getValue("All day").date)
         assertEquals(2, events.getValue("All day").allDayEventDays)
-        assertEquals(LocalTime.of(23, 30), events.getValue("Overnight").time)
-        assertEquals(90, events.getValue("Overnight").durationMinutes)
+        val timed = events.getValue("Overnight")
+        assertEquals(
+            date.atTime(23, 30).atZone(ZoneId.systemDefault()).toInstant(),
+            timed.date.atTime(timed.time).atZone(ZoneId.of(timed.scheduleZoneId)).toInstant(),
+        )
+        assertEquals(90, timed.durationMinutes)
     }
 
     @Test
@@ -52,6 +58,40 @@ class IcsImporterTest {
         assertEquals("Line1\nLine2", events[0].description)
         assertEquals(LocalDate.of(2026, 12, 10), events[0].date)
         assertEquals(LocalTime.of(9, 0), events[0].time)
+    }
+
+    @Test
+    fun parse_readsFoldedIdentityAndDistinguishesDetachedOccurrences() {
+        val ics = """
+            BEGIN:VEVENT
+            UID:meeting-
+             series
+            SUMMARY:Planning
+            DTSTART;TZID=Europe/Istanbul:20261210T110000
+            DTEND:20261210T090000Z
+            BEGIN:VALARM
+            DESCRIPTION:Alarm description
+            END:VALARM
+            END:VEVENT
+            BEGIN:VEVENT
+            UID:meeting-series
+            RECURRENCE-ID;TZID=Europe/Istanbul:20261217T110000
+            SUMMARY:Moved occurrence
+            DTSTART:20261217T090000Z
+            END:VEVENT
+            BEGIN:VEVENT
+            UID:meeting-series
+            RECURRENCE-ID:20261217T080000Z
+            SUMMARY:Same occurrence
+            DTSTART:20261217T090000Z
+            END:VEVENT
+        """.trimIndent()
+        val (master, detached, equivalent) = IcsImporter.parse(ics)
+        assertEquals("Europe/Istanbul", master.scheduleZoneId)
+        assertEquals(60, master.durationMinutes)
+        assertEquals("", master.description)
+        assertNotEquals(master.key, detached.key)
+        assertEquals(detached.key, equivalent.key)
     }
 
     @Test

@@ -40,6 +40,30 @@ class AddTaskEditorStateTest {
         assertFalse(form.hasNotification)
     }
 
+    @Test
+    fun zoneSurvivesDraftAndCanBeClearedOrExcludedForAllDayEvent() {
+        val state = AddTaskEditorState().apply {
+            itemKind = LifeItemKind.EVENT
+            taskItem = "Meeting"
+            selectedCategoryId = 1
+            taskDate = LocalDate.of(2026, 12, 10)
+            scheduleZoneId = "America/New_York"
+        }
+        val restored = AddTaskEditorState().apply {
+            applyDraft(state.toDraftSnapshot(editingTaskId = null))
+        }
+        fun savedZone() = requireNotNull(
+            restored.buildFormOrNull(emptyList(), UserPreferences(), editingTask = null),
+        ).scheduleZoneId
+
+        assertEquals("America/New_York", savedZone())
+        restored.allDayEventDays = 1
+        assertNull(savedZone())
+        restored.allDayEventDays = null
+        restored.scheduleZoneId = null
+        assertNull(savedZone())
+    }
+
     private val homePlace = Place(
         id = 1,
         key = SavedPlaceKeys.HOME,

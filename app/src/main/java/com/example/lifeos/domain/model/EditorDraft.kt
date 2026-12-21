@@ -42,6 +42,7 @@ data class TaskEditorDraft(
     val planTime: LocalTime? = null,
     val deadlineDate: LocalDate? = null,
     val allDayEventDays: Int? = null,
+    val scheduleZoneId: String? = null,
     val repeatOptions: RepeatOptions = RepeatOptions(),
 )
 

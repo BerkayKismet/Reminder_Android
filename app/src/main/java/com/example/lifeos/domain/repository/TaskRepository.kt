@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 
 interface TaskRepository {
+    suspend fun <T> withTaskTransaction(block: suspend () -> T): T
     fun getTasksByDate(date: LocalDate): Flow<List<Task>>
     suspend fun getTasksByDateSync(date: LocalDate): List<Task>
     fun getUpcomingTasks(from: LocalDate, to: LocalDate): Flow<List<Task>>
@@ -29,6 +30,7 @@ interface TaskRepository {
     suspend fun deleteTask(task: Task)
     suspend fun deleteTaskCompletely(task: Task): List<Long>
     suspend fun purgeTask(task: Task): List<Long>
+    suspend fun discardGeneratedSuccessor(task: Task): Boolean = purgeTask(task).contains(task.id)
     suspend fun purgeExpiredTrash(nowEpochMillis: Long): Int
     suspend fun updateTaskCompletion(id: Long, isCompleted: Boolean)
     suspend fun updateTaskArchived(id: Long, isArchived: Boolean)

@@ -36,6 +36,7 @@ import com.example.lifeos.domain.model.Category
 import com.example.lifeos.domain.model.SavedPlaceKeys
 import com.example.lifeos.domain.model.ThemeMode
 import com.example.lifeos.domain.model.UserPreferences
+import com.example.lifeos.ui.settings.SettingsUiState
 import com.example.lifeos.ui.settings.SettingsUserAction
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -68,8 +69,7 @@ internal fun SettingsForm(
     onOpenBackup: () -> Unit,
     onOpenPlace: (String) -> Unit,
     onPickTime: (SettingsTimeTarget) -> Unit,
-    hasCalendarPermission: () -> Boolean,
-    onRequestCalendarPermission: () -> Unit,
+    settingsUi: SettingsUiState,
 ) {
             Text(
                 text = stringResource(R.string.settings_calm_today_section),
@@ -399,34 +399,7 @@ internal fun SettingsForm(
                 Text(stringResource(R.string.settings_open_work_place))
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.settings_calendar_sync))
-                    Text(
-                        text = stringResource(R.string.settings_calendar_sync_hint),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = preferences.calendarSyncEnabled,
-                    onCheckedChange = { enabled ->
-                        if (!enabled) {
-                            onAction(SettingsUserAction.SetCalendarSyncEnabled(enabled = false))
-                            return@Switch
-                        }
-                        if (hasCalendarPermission()) {
-                            onAction(SettingsUserAction.SetCalendarSyncEnabled(enabled = true))
-                        } else {
-                            onRequestCalendarPermission()
-                        }
-                    },
-                )
-            }
+            CalendarSourceSettings(preferences, settingsUi, onAction)
             if (preferences.calendarSyncEnabled) {
                 Text(
                     text = stringResource(R.string.settings_calendar_conflict_policy),
@@ -469,15 +442,6 @@ internal fun SettingsForm(
                         },
                     )
                 }
-                TextButton(onClick = { onAction(SettingsUserAction.SyncDeviceCalendarNow) }) {
-                    Text(stringResource(R.string.settings_calendar_sync_now))
-                }
-            } else {
-                Text(
-                    text = stringResource(R.string.settings_calendar_permission_needed),
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
 
             Row(

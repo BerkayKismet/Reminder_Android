@@ -17,8 +17,8 @@ object NotificationTriggerCalculator {
         zoneId: ZoneId = ZoneId.systemDefault()
     ): Long {
         return LocalDateTime.of(date, notificationTime)
-            .minusMinutes(remindBeforeMinutes.coerceAtLeast(0).toLong())
             .atZone(zoneId)
+            .minusMinutes(remindBeforeMinutes.coerceAtLeast(0).toLong())
             .toInstant()
             .toEpochMilli()
     }

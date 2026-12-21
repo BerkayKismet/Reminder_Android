@@ -396,7 +396,6 @@ class ToggleWidgetItemAction : ActionCallback {
             TodayWidgetItemKind.TASK.name,
             TodayWidgetItemKind.EVENT.name,
             -> {
-                val alarmScheduler = entryPoint.alarmScheduler()
                 val existing = entryPoint.taskRepository().getTaskById(itemId) ?: return
                 if (existing.kind == LifeItemKind.HABIT ||
                     existing.kind == LifeItemKind.NOTE ||
@@ -411,12 +410,7 @@ class ToggleWidgetItemAction : ActionCallback {
                     isCompleted = completed,
                     forceBlocked = true,
                 )
-                val updated = result.task ?: return
-                if (result.isCompleted) {
-                    alarmScheduler.cancelNotification(itemId)
-                } else if (updated.hasNotification) {
-                    alarmScheduler.scheduleNotification(updated)
-                }
+                entryPoint.taskNotificationCoordinator().syncAfterCompletion(result)
             }
             else -> return
         }

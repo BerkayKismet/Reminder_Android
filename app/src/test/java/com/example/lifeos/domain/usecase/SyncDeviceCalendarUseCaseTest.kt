@@ -20,6 +20,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
@@ -53,6 +54,7 @@ class SyncDeviceCalendarUseCaseTest {
             categoryId = 1L,
             kind = LifeItemKind.EVENT,
             notificationTime = LocalTime.of(10, 0),
+            scheduleZoneId = "America/New_York",
             estimatedMinutes = 30,
             createdAt = 1_000L,
         )
@@ -64,6 +66,7 @@ class SyncDeviceCalendarUseCaseTest {
                 UserPreferences(
                     calendarSyncEnabled = true,
                     calendarConflictPolicy = CalendarConflictPolicy.LAST_WRITE,
+                    calendarId = 9L,
                     defaultCategoryId = 1L,
                 ),
             ),
@@ -71,7 +74,10 @@ class SyncDeviceCalendarUseCaseTest {
         val result = useCase(anchor = LocalDate.of(2026, 12, 10), zoneId = ZoneOffset.UTC)
         val success = result as CalendarSyncResult.Success
         assertEquals(1, success.pushed)
-        assertEquals(DeviceCalendarUids.forTask(7L), gateway.upserted.single().uid)
+        val pushed = gateway.upserted.single()
+        assertEquals(DeviceCalendarUids.forTask(7L), pushed.uid)
+        assertEquals("America/New_York", pushed.timeZoneId)
+        assertEquals(Instant.parse("2026-12-12T15:00:00Z").toEpochMilli(), pushed.startEpochMillis)
     }
 
     @Test
@@ -91,27 +97,137 @@ class SyncDeviceCalendarUseCaseTest {
         )
     }
 
+    @Test
+    fun readsOnlySelectedSources_andWritesOnlyToSelectedWritableCalendar() = runBlocking {
+        val remote = externalEvent()
+        val gateway = RecordingGateway(
+            calendars = listOf(
+                DeviceCalendarInfo(1L, "Read-only", false),
+                DeviceCalendarInfo(2L, "Selected", true),
+                DeviceCalendarInfo(3L, "Target", true),
+                DeviceCalendarInfo(4L, "Other", true),
+            ),
+            events = mapOf(1L to listOf(remote), 2L to listOf(remote)),
+        )
+        val tasks = FakeTaskRepository(listOf(localEvent()))
+        val useCase = syncWith(gateway, tasks, readIds = setOf(1L, 2L, 99L), writeId = 3L)
+
+        assertEquals(CalendarSyncResult.Success(1, 1, 0), sync(useCase))
+        assertEquals(listOf(1L, 2L), gateway.queries)
+        assertEquals(listOf(3L), gateway.lookups)
+        assertEquals(listOf(3L), gateway.writes)
+        assertEquals(listOf("Local", "Remote"), tasks.getAllTasks().map { it.title })
+    }
+
+    @Test
+    fun unavailableTarget_doesNotFallBackToAnotherCalendar() = runBlocking {
+        val gateway = RecordingGateway(
+            calendars = listOf(
+                DeviceCalendarInfo(1L, "Read-only", false),
+                DeviceCalendarInfo(2L, "Other writable", true),
+            ),
+        )
+        val tasks = FakeTaskRepository(listOf(localEvent()))
+
+        assertEquals(CalendarSyncResult.NoCalendar, sync(syncWith(gateway, tasks, writeId = 99L)))
+        assertEquals(CalendarSyncResult.Success(0, 0, 0), sync(syncWith(gateway, tasks, setOf(1L), 1L)))
+        assertEquals(listOf(1L), gateway.queries)
+        assertTrue(gateway.writes.isEmpty())
+        assertTrue(gateway.lookups.isEmpty())
+    }
+
+    @Test
+    fun missingWritePermission_stillImportsFromSelectedSources() = runBlocking {
+        val gateway = RecordingGateway(
+            calendars = listOf(DeviceCalendarInfo(1L, "Target", true)),
+            events = mapOf(1L to listOf(externalEvent())),
+            writePermission = false,
+        )
+        val tasks = FakeTaskRepository(listOf(localEvent()))
+
+        assertEquals(CalendarSyncResult.Success(0, 1, 0), sync(syncWith(gateway, tasks, setOf(1L), 1L)))
+        assertTrue(gateway.writes.isEmpty())
+        assertTrue(gateway.lookups.isEmpty())
+    }
+
+    @Test
+    fun permissionRevokedDuringQuery_keepsLocalTasksAndAllowsRetry() = runBlocking {
+        val gateway = RecordingGateway(
+            calendars = listOf(DeviceCalendarInfo(1L, "Read-only", false)),
+            events = mapOf(1L to listOf(externalEvent())),
+            revokeOnQuery = true,
+        )
+        val task = localEvent()
+        val tasks = FakeTaskRepository(listOf(task))
+        val useCase = syncWith(gateway, tasks, readIds = setOf(1L))
+
+        assertEquals(CalendarSyncResult.PermissionRequired, sync(useCase))
+        assertEquals(listOf(task), tasks.getAllTasks())
+        gateway.revokeOnQuery = false
+        assertEquals(CalendarSyncResult.Success(0, 1, 0), sync(useCase))
+        assertTrue(gateway.writes.isEmpty())
+    }
+
+    private fun syncWith(
+        gateway: RecordingGateway,
+        tasks: FakeTaskRepository,
+        readIds: Set<Long> = emptySet(),
+        writeId: Long? = null,
+    ) = SyncDeviceCalendarUseCase(
+        gateway,
+        tasks,
+        FakeCategoryRepository(),
+        FakePrefs(UserPreferences(calendarSyncEnabled = true, calendarReadIds = readIds, calendarId = writeId)),
+    )
+
+    private suspend fun sync(useCase: SyncDeviceCalendarUseCase) =
+        useCase(anchor = LocalDate.of(2026, 12, 10), zoneId = ZoneOffset.UTC)
+
+    private fun localEvent() = Task(
+        id = 7L, title = "Local", date = LocalDate.of(2026, 12, 12), categoryId = 1L, kind = LifeItemKind.EVENT,
+    )
+
+    private fun externalEvent() = DeviceCalendarEvent(
+        eventId = 30L,
+        title = "Remote",
+        startEpochMillis = Instant.parse("2026-12-12T15:00:00Z").toEpochMilli(),
+        endEpochMillis = Instant.parse("2026-12-12T16:00:00Z").toEpochMilli(),
+    )
+
     private class RecordingGateway(
         private val permission: Boolean = true,
         private val calendars: List<DeviceCalendarInfo> = emptyList(),
+        private val events: Map<Long, List<DeviceCalendarEvent>> = emptyMap(),
+        private val writePermission: Boolean = true,
+        var revokeOnQuery: Boolean = false,
     ) : DeviceCalendarGateway {
         val calls = mutableListOf<String>()
         val upserted = mutableListOf<DeviceCalendarEvent>()
 
-        override suspend fun hasPermission(): Boolean {
-            calls += "hasPermission"
+        val queries = mutableListOf<Long>()
+        val lookups = mutableListOf<Long>()
+        val writes = mutableListOf<Long>()
+
+        override fun canRead(): Boolean {
+            calls += "canRead"
             return permission
         }
+
+        override fun canWrite(): Boolean = writePermission
 
         override suspend fun listCalendars(): List<DeviceCalendarInfo> {
             calls += "listCalendars"
             return calendars
         }
 
-        override suspend fun findByUid(calendarId: Long, uid: String): DeviceCalendarEvent? = null
+        override suspend fun findByUid(calendarId: Long, uid: String): DeviceCalendarEvent? {
+            lookups += calendarId
+            return null
+        }
 
         override suspend fun upsertEvent(calendarId: Long, event: DeviceCalendarEvent): Long {
             calls += "upsert"
+            writes += calendarId
             upserted += event
             return event.eventId ?: 100L
         }
@@ -122,7 +238,9 @@ class SyncDeviceCalendarUseCaseTest {
             toEpochMillis: Long,
         ): List<DeviceCalendarEvent> {
             calls += "query"
-            return emptyList()
+            queries += calendarId
+            if (revokeOnQuery) throw SecurityException()
+            return events[calendarId].orEmpty()
         }
     }
 
@@ -171,8 +289,8 @@ class SyncDeviceCalendarUseCaseTest {
             state.value = state.value.copy(calendarConflictPolicy = policy)
         }
 
-        override suspend fun setCalendarId(calendarId: Long?) {
-            state.value = state.value.copy(calendarId = calendarId)
+        override suspend fun setCalendarSources(readIds: Set<Long>, writeId: Long?) {
+            state.value = state.value.copy(calendarId = writeId, calendarReadIds = readIds)
         }
 
         override suspend fun setCalendarLastSyncAt(epochMillis: Long?) {
@@ -222,6 +340,7 @@ class SyncDeviceCalendarUseCaseTest {
 
     /** Minimal stub; only methods used by the use case are overridden above. */
     private object UnusedTaskRepository : TaskRepository {
+        override suspend fun <T> withTaskTransaction(block: suspend () -> T): T = block()
         private fun unused(): Nothing = error("unused")
         override fun getTasksByDate(date: LocalDate) = unused()
         override suspend fun getTasksByDateSync(date: LocalDate) = unused()

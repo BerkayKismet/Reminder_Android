@@ -16,6 +16,7 @@ import com.example.lifeos.domain.sync.SyncConnectionProbeResult
 import com.example.lifeos.domain.sync.SyncConnectionRules
 import com.example.lifeos.domain.sync.SyncResult
 import com.example.lifeos.domain.sync.SyncSettingsGateway
+import com.example.lifeos.domain.calendar.DeviceCalendarGateway
 import com.example.lifeos.domain.usecase.CalendarSyncResult
 import com.example.lifeos.domain.usecase.SyncDeviceCalendarUseCase
 import com.example.lifeos.notification.DailyDigestScheduler
@@ -36,6 +37,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
@@ -45,6 +48,7 @@ class SettingsViewModel @Inject constructor(
     private val syncConnectionProbe: SyncConnectionProbe,
     private val dailyDigestScheduler: DailyDigestScheduler,
     private val syncDeviceCalendarUseCase: SyncDeviceCalendarUseCase,
+    private val deviceCalendarGateway: DeviceCalendarGateway,
     private val contextReminderSync: ContextReminderSync,
     private val placeCoordinateSaver: PlaceCoordinateSaver,
     private val sessionRefresh: SessionRefresh,
@@ -60,6 +64,7 @@ class SettingsViewModel @Inject constructor(
 
     private var pendingPull: PreparedSyncPull.Ready? = null
     private var pullJob: Job? = null
+    private val calendarMutex = Mutex()
 
     init {
         refreshSyncConnection(notifyUser = false)
@@ -125,6 +130,12 @@ class SettingsViewModel @Inject constructor(
                 setCalendarSyncEnabled(action.enabled)
             is SettingsUserAction.SetCalendarConflictPolicy ->
                 setCalendarConflictPolicy(action.policy)
+            SettingsUserAction.LoadCalendarSources -> loadCalendarSources()
+            is SettingsUserAction.SaveCalendarSources -> launch {
+                calendarMutex.withLock {
+                    userPreferencesRepository.setCalendarSources(action.readIds, action.writeId)
+                }
+            }
             SettingsUserAction.SyncDeviceCalendarNow -> syncDeviceCalendarNow()
             is SettingsUserAction.SetHealthConnectEnabled ->
                 setHealthConnectEnabled(action.enabled)
@@ -393,9 +404,9 @@ class SettingsViewModel @Inject constructor(
 
     private fun setCalendarSyncEnabled(enabled: Boolean) {
         launch {
-            userPreferencesRepository.setCalendarSyncEnabled(enabled)
-            if (enabled) {
-                syncDeviceCalendar()
+            calendarMutex.withLock {
+                userPreferencesRepository.setCalendarSyncEnabled(enabled)
+                if (!enabled) _uiState.update { it.copy(calendarSources = null) }
             }
         }
     }
@@ -406,8 +417,41 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    private fun loadCalendarSources() {
+        if (uiState.value.calendarLoading) return
+        launch {
+            _uiState.update { it.copy(calendarLoading = true, calendarSources = null) }
+            try {
+                calendarMutex.withLock {
+                    if (userPreferencesRepository.preferencesFlow.first().calendarSyncEnabled &&
+                        deviceCalendarGateway.canRead()
+                    ) {
+                        val calendars = deviceCalendarGateway.listCalendars()
+                        _uiState.update { it.copy(calendarSources = calendars) }
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: SecurityException) {
+                showUserMessage(TaskUserMessage.CalendarPermissionNeeded)
+            } catch (_: Exception) {
+                showUserMessage(TaskUserMessage.CalendarSyncFailed)
+            } finally {
+                _uiState.update { it.copy(calendarLoading = false) }
+            }
+        }
+    }
+
     private fun syncDeviceCalendarNow() {
-        launch { syncDeviceCalendar() }
+        if (uiState.value.calendarSyncRunning) return
+        launch {
+            _uiState.update { it.copy(calendarSyncRunning = true) }
+            try {
+                calendarMutex.withLock { syncDeviceCalendar() }
+            } finally {
+                _uiState.update { it.copy(calendarSyncRunning = false) }
+            }
+        }
     }
 
     private suspend fun syncDeviceCalendar() {
@@ -433,6 +477,7 @@ class SettingsViewModel @Inject constructor(
                 }
             }
         }.onFailure {
+            if (it is CancellationException) throw it
             showUserMessage(TaskUserMessage.CalendarSyncFailed)
         }
     }

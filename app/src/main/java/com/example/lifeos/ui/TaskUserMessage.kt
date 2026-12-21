@@ -16,6 +16,9 @@ sealed interface TaskUserMessage {
     data object TaskAddFailed : TaskUserMessage
     data object TaskUpdated : TaskUserMessage
     data object TaskUpdateFailed : TaskUserMessage
+    data object TaskUpdatedAlarmSyncFailed : TaskUserMessage
+    data object SeriesEditConflict : TaskUserMessage
+    data object RepeatReopenConflict : TaskUserMessage
     data class TaskDeleted(val count: Int = 1) : TaskUserMessage
     data object OccurrenceSkipped : TaskUserMessage
     data object TaskRestored : TaskUserMessage

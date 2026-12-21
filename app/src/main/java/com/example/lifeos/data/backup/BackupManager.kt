@@ -17,7 +17,9 @@ import com.example.lifeos.domain.backup.BackupRestorePreview
 import com.example.lifeos.domain.backup.PreparedBackup
 import com.example.lifeos.domain.backup.VersionedBackupCopy
 import com.example.lifeos.domain.backup.VersionedBackupRules
-import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.domain.backup.IcsImportPreview
+import com.example.lifeos.domain.backup.IcsImportResult
+import com.example.lifeos.domain.backup.previewIcsImport
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.repository.AssetRepository
 import com.example.lifeos.domain.repository.AttachmentRepository
@@ -32,7 +34,10 @@ import com.example.lifeos.domain.repository.PlaceRepository
 import com.example.lifeos.domain.repository.ProjectRepository
 import com.example.lifeos.domain.repository.SharedListRepository
 import com.example.lifeos.domain.repository.TaskRepository
+import com.example.lifeos.domain.usecase.ApplyIcsImportUseCase
 import com.example.lifeos.notification.TaskAlarmScheduler
+import com.example.lifeos.notification.TaskNotificationCoordinator
+import com.example.lifeos.widget.WidgetRefresher
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import javax.inject.Inject
@@ -61,6 +66,9 @@ class BackupManager @Inject constructor(
     private val attachmentRepository: AttachmentRepository,
     private val expenseRepository: ExpenseRepository,
     private val alarmScheduler: TaskAlarmScheduler,
+    private val applyIcsImport: ApplyIcsImportUseCase,
+    private val notificationCoordinator: TaskNotificationCoordinator,
+    private val widgetRefresher: WidgetRefresher,
 ) : BackupRepository {
 
     private val snapshotMutex = Mutex()
@@ -94,31 +102,27 @@ class BackupManager @Inject constructor(
         } ?: error("ICS dosyası yazılamadı")
     }
 
-    override suspend fun importIcsFromUri(uriString: String, defaultCategoryId: Long): Int {
-        val uri = uriString.toUri()
-        val ics = context.contentResolver.openInputStream(uri)?.use { input ->
-            input.bufferedReader(Charsets.UTF_8).readText()
-        } ?: error("ICS dosyası okunamadı")
-        val events = IcsImporter.parse(ics)
-        var imported = 0
-        events.forEach { event ->
-            taskRepository.insertTask(
-                Task(
-                    title = event.title,
-                    description = event.description,
-                    date = event.date,
-                    notificationTime = event.time,
-                    hasNotification = event.allDayEventDays == null,
-                    planTime = event.time.takeIf { event.allDayEventDays == null },
-                    allDayEventDays = event.allDayEventDays,
-                    categoryId = defaultCategoryId,
-                    kind = LifeItemKind.EVENT,
-                    estimatedMinutes = (event.durationMinutes ?: 60).takeIf { event.allDayEventDays == null },
-                ),
-            )
-            imported += 1
+    override suspend fun prepareIcsImport(uriString: String): IcsImportPreview =
+        withContext(Dispatchers.IO) {
+            val ics = context.contentResolver.openInputStream(uriString.toUri())?.use { input ->
+                input.bufferedReader(Charsets.UTF_8).readText()
+            } ?: error("ICS dosyası okunamadı")
+            previewIcsImport(IcsImporter.parse(ics), taskRepository.getAllTasks())
         }
-        return imported
+
+    override suspend fun confirmIcsImport(
+        preview: IcsImportPreview,
+        defaultCategoryId: Long,
+    ): IcsImportResult = withContext(Dispatchers.IO) {
+        val result = applyIcsImport(preview, defaultCategoryId)
+        if (result is IcsImportResult.Applied && result.tasks.isNotEmpty()) {
+            withContext(NonCancellable) {
+                notificationCoordinator.cancelAll(result.tasks.map { it.id })
+                notificationCoordinator.scheduleAll(result.tasks.filter { !it.isArchived })
+                widgetRefresher.refreshTodayTasks()
+            }
+        }
+        result
     }
 
     override suspend fun createSnapshotJson(): String = createBackupJson()
@@ -296,7 +300,7 @@ class BackupManager @Inject constructor(
 
         withContext(NonCancellable) {
             alarmScheduler.cancelNotifications(previousTaskIds)
-            alarmScheduler.rescheduleTasks(taskRepository.getSchedulableTasks(today))
+            alarmScheduler.rescheduleTasks(taskRepository.getSchedulableTasks(today.minusDays(2)))
         }
 
         snapshot.tasks.size

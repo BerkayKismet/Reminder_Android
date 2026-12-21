@@ -119,5 +119,7 @@ data class TaskEntity(
     val planTime: LocalTime? = null,
     val deadlineDate: LocalDate? = null,
     val allDayEventDays: Int? = null,
+    val scheduleZoneId: String? = null,
+    val icsEventKey: String? = null,
     val repeatOptions: String? = null,
 )

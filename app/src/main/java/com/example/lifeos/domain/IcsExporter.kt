@@ -26,7 +26,7 @@ object IcsExporter {
 
         val nowStamp = LocalDateTime.now(ZoneOffset.UTC).format(stampFormatter)
         tasks
-            .filter { it.date != null }
+            .filter { it.date != null && !it.isSkipped && !it.isInTrash }
             .sortedWith(
                 compareBy<Task> { it.date ?: LocalDate.MAX }
                     .thenBy { it.notificationTime },
@@ -51,9 +51,9 @@ object IcsExporter {
             builder.appendLine("DTEND;VALUE=DATE:${date.plusDays(days.toLong()).format(formatter)}")
         } else {
             val start = date.atTime(task.planTime.takeIf { task.kind == LifeItemKind.EVENT } ?: task.notificationTime)
-                .atZone(ZoneOffset.systemDefault())
+                .atZone(task.scheduleZone())
             val minutes = if (task.kind == LifeItemKind.EVENT) task.plannedDurationMinutes() else 60
-            val end = start.toLocalDateTime().plusMinutes(minutes.toLong()).atZone(start.zone)
+            val end = start.plusMinutes(minutes.toLong())
             builder.appendLine("DTSTART:${start.withZoneSameInstant(ZoneOffset.UTC).format(dateTimeUtc)}")
             builder.appendLine("DTEND:${end.withZoneSameInstant(ZoneOffset.UTC).format(dateTimeUtc)}")
         }

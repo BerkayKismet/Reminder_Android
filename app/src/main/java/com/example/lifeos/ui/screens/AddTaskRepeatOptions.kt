@@ -37,6 +37,7 @@ internal fun RepeatType.repeatLabel(): Int = when (this) {
     RepeatType.MONTHLY -> R.string.repeat_monthly
     RepeatType.YEARLY -> R.string.repeat_yearly
     RepeatType.CUSTOM -> R.string.repeat_custom
+    RepeatType.AFTER_COMPLETION -> R.string.repeat_after_completion
 }
 
 @Composable
@@ -109,7 +110,9 @@ internal fun AddTaskRepeatOptions(state: AddTaskEditorState, onPickEndDate: () -
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
         val start = state.seriesStart()
-        if (start != null && !invalidCount && !invalidEnd) {
+        if (state.repeatType == RepeatType.AFTER_COMPLETION) {
+            Text(stringResource(R.string.repeat_after_completion_help))
+        } else if (start != null && !invalidCount && !invalidEnd) {
             val today = LocalDate.now()
             val dates = RepeatOccurrenceCalculator.seriesDates(
                 start, state.repeatType, state.repeatInterval(), state.currentRepeatOptions(),

@@ -12,6 +12,7 @@ import com.example.lifeos.domain.model.Goal
 import com.example.lifeos.domain.model.HabitCompletion
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Place
+import com.example.lifeos.domain.model.RepeatOptions
 import com.example.lifeos.domain.model.RepeatType
 import com.example.lifeos.domain.model.SubTask
 import com.example.lifeos.domain.model.Task
@@ -29,6 +30,7 @@ import com.example.lifeos.domain.usecase.ApplyRoutineTemplateUseCase
 import com.example.lifeos.domain.usecase.DeleteTaskUseCase
 import com.example.lifeos.domain.usecase.CopyTaskUseCase
 import com.example.lifeos.domain.usecase.EnsureRepeatingTasksUseCase
+import com.example.lifeos.domain.usecase.SeriesEditScope
 import com.example.lifeos.domain.usecase.PromoteNoteToTaskUseCase
 import com.example.lifeos.domain.usecase.RescheduleTaskDateUseCase
 import com.example.lifeos.domain.usecase.ToggleHabitCompletionUseCase
@@ -258,6 +260,33 @@ class TaskWritesTest {
         val restored = writes.undo()
         assertEquals(TaskUserMessage.TaskRestored, restored.message)
         assertTrue(!tasks.getTaskById(task.id)!!.isCompleted)
+    }
+
+    @Test
+    fun completionRepeatSchedulesSuccessorAndUndoCancelsIt() = runBlocking {
+        val (tasks, writes, schedule) = harness()
+        val task = tasks.insertTask(
+            Task(
+                title = "Maintenance",
+                date = date,
+                categoryId = 1,
+                isRepeating = true,
+                repeatType = RepeatType.AFTER_COMPLETION,
+                repeatInterval = 30,
+            ),
+        )
+
+        val completed = writes.updateCompletion(task.id, isCompleted = true, forceBlocked = false)
+        assertEquals(TaskUserMessage.TaskCompleted, completed.message)
+        assertTrue(completed.reloadDates)
+        val successor = schedule.scheduled.single()
+        assertEquals(successor.id, tasks.getTaskById(task.id)?.repeatOptions?.completionSuccessorId)
+
+        val restored = writes.undo()
+        assertEquals(TaskUserMessage.TaskRestored, restored.message)
+        assertTrue(restored.reloadDates)
+        assertTrue(successor.id in schedule.cancelled)
+        assertNull(tasks.getTaskById(successor.id))
     }
 
     @Test
@@ -597,6 +626,37 @@ class TaskWritesTest {
         assertTrue(!outcome.closeEditor)
         assertEquals(listOf(existing.id), schedule.cancelled)
         assertTrue(schedule.scheduled.any { it.id == existing.id })
+    }
+
+    @Test
+    fun scopedWriteCancelsOnlyChangedAlarmsAndSchedulesEachDateOnce() = runBlocking {
+        val (tasks, writes, schedule) = harness()
+        val date = LocalDate.of(2027, 1, 1)
+        val anchor = tasks.insertTask(Task(
+            title = "Series", date = date, categoryId = 1,
+            isRepeating = true, repeatType = RepeatType.DAILY, repeatInterval = 1,
+            repeatOptions = RepeatOptions(totalOccurrences = 3),
+        ))
+        tasks.assignSeriesId(anchor.id, anchor.id)
+        val ensure = EnsureRepeatingTasksUseCase(tasks)
+        val selected = ensure(date.plusDays(1)).single()
+        val following = ensure(date.plusDays(2)).single()
+
+        val outcome = writes.update(
+            AddTaskForm(
+                title = "Updated", date = selected.date, categoryId = 1,
+                isRepeating = true, repeatInterval = 1, repeatType = RepeatType.DAILY,
+                repeatOptions = selected.repeatOptions,
+                notificationTime = LocalTime.of(10, 0), hasNotification = true,
+                seriesScope = SeriesEditScope.THIS_AND_FOLLOWING,
+            ),
+            selected,
+        )
+
+        assertTrue(outcome.closeEditor)
+        assertEquals(setOf(selected.id, following.id), schedule.cancelled.toSet())
+        assertEquals(listOf(selected.date, following.date), schedule.scheduled.map { it.date })
+        assertTrue(schedule.scheduled.all { it.notificationTime == LocalTime.of(10, 0) })
     }
 
     private data class Harness(

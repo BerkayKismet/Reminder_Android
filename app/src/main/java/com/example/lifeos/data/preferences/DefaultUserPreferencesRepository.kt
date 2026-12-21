@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.lifeos.domain.model.AutoSyncInterval
 import com.example.lifeos.domain.model.CalendarConflictPolicy
@@ -84,6 +85,11 @@ class DefaultUserPreferencesRepository @Inject constructor(
                 prefs[Keys.CALENDAR_CONFLICT_POLICY],
             ),
             calendarId = prefs[Keys.CALENDAR_ID]?.takeIf { it > 0L },
+            calendarReadIds = prefs[Keys.CALENDAR_READ_IDS]
+                ?.mapNotNull { it.toLongOrNull()?.takeIf { id -> id > 0L } }
+                ?.toSet()
+                // Preserve the previous two-way selection on existing installs.
+                ?: setOfNotNull(prefs[Keys.CALENDAR_ID]?.takeIf { it > 0L }),
             calendarLastSyncAt = prefs[Keys.CALENDAR_LAST_SYNC_AT]?.takeIf { it > 0L },
             healthConnectEnabled = prefs[Keys.HEALTH_CONNECT_ENABLED] ?: false,
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
@@ -292,12 +298,13 @@ class DefaultUserPreferencesRepository @Inject constructor(
         context.dataStore.edit { it[Keys.CALENDAR_CONFLICT_POLICY] = policy.name }
     }
 
-    override suspend fun setCalendarId(calendarId: Long?) {
+    override suspend fun setCalendarSources(readIds: Set<Long>, writeId: Long?) {
         context.dataStore.edit { prefs ->
-            if ((calendarId == null) || (calendarId <= 0L)) {
-                prefs.remove(Keys.CALENDAR_ID)
+            prefs[Keys.CALENDAR_READ_IDS] = readIds.filter { it > 0L }.map(Long::toString).toSet()
+            if (writeId != null && writeId > 0L) {
+                prefs[Keys.CALENDAR_ID] = writeId
             } else {
-                prefs[Keys.CALENDAR_ID] = calendarId
+                prefs.remove(Keys.CALENDAR_ID)
             }
         }
     }
@@ -421,6 +428,7 @@ class DefaultUserPreferencesRepository @Inject constructor(
         val CALENDAR_SYNC_ENABLED = booleanPreferencesKey("calendar_sync_enabled")
         val CALENDAR_CONFLICT_POLICY = stringPreferencesKey("calendar_conflict_policy")
         val CALENDAR_ID = longPreferencesKey("calendar_id")
+        val CALENDAR_READ_IDS = stringSetPreferencesKey("calendar_read_ids")
         val CALENDAR_LAST_SYNC_AT = longPreferencesKey("calendar_last_sync_at")
         val HEALTH_CONNECT_ENABLED = booleanPreferencesKey("health_connect_enabled")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")

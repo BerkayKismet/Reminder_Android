@@ -310,6 +310,7 @@ fun ReminderNavHost(
         entry<SettingsRoute> {
             SettingsScreen(
                 preferences = uiState.preferences,
+                settingsUi = settingsUi,
                 categories = catalog.categories,
                 onBack = dropUnlessResumed { navigator.goBack() },
                 onOpenBackup = homeNavigation.onOpenBackup,
@@ -362,6 +363,7 @@ fun ReminderNavHost(
                 },
                 onExportIcs = { onBackupAction(BackupUserAction.ExportIcsBackup(it)) },
                 onImportIcs = { onBackupAction(BackupUserAction.ImportIcsBackup(it)) },
+                onConfirmIcsImport = { onBackupAction(BackupUserAction.ConfirmIcsImport) },
                 onImport = { uri, passphrase ->
                     onBackupAction(BackupUserAction.PrepareBackupRestore(uri, passphrase))
                 },

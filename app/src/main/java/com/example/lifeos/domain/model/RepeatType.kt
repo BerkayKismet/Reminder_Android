@@ -6,5 +6,6 @@ enum class RepeatType {
     WEEKLY,
     MONTHLY,
     YEARLY,
-    CUSTOM
+    CUSTOM,
+    AFTER_COMPLETION
 }

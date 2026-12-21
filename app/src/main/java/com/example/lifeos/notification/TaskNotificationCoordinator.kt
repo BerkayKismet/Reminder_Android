@@ -1,6 +1,7 @@
 package com.example.lifeos.notification
 
 import com.example.lifeos.domain.model.Task
+import com.example.lifeos.domain.usecase.ToggleCompletionResult
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -28,6 +29,13 @@ class TaskNotificationCoordinator @Inject constructor(
 
     fun reschedule(tasks: Collection<Task>) {
         scheduler.rescheduleTasks(tasks)
+    }
+
+    fun syncAfterCompletion(result: ToggleCompletionResult) {
+        if (result.isBlocked || result.reopenConflict) return
+        syncAfterCompletion(result.task, result.isCompleted)
+        result.removedSuccessorId?.let(::cancel)
+        result.successor?.takeIf { it.hasNotification }?.let(::schedule)
     }
 
     fun syncAfterCompletion(task: Task?, isCompleted: Boolean) {

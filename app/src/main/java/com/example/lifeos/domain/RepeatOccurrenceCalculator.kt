@@ -36,6 +36,9 @@ object RepeatOccurrenceCalculator {
         options: RepeatOptions,
     ): Sequence<LocalDate> {
         if (type == RepeatType.NONE) return emptySequence()
+        if (type == RepeatType.AFTER_COMPLETION) {
+            return sequenceOf(anchor).filter { options.endDate == null || it <= options.endDate }
+        }
         val interval = repeatInterval.coerceAtLeast(1)
         val days = FlexibleRepeatRules.fromMask(options.weekDaysMask)
         val futureDates = when {
@@ -58,6 +61,11 @@ object RepeatOccurrenceCalculator {
     }
 
     fun occursOn(task: Task, targetDate: LocalDate): Boolean {
+        if (task.repeatType == RepeatType.AFTER_COMPLETION) return false
+        val origin = task.repeatOptions.scheduleOrigin
+        if (origin != null) {
+            return datesFromTemplate(task).firstOrNull { it >= targetDate } == targetDate
+        }
         val anchor = task.date ?: return false
         if (!targetDate.isAfter(anchor)) return false
         val options = task.repeatOptions
@@ -69,6 +77,10 @@ object RepeatOccurrenceCalculator {
     }
 
     fun upcomingThrough(task: Task, endInclusive: LocalDate): List<LocalDate> {
+        if (task.repeatType == RepeatType.AFTER_COMPLETION) return emptyList()
+        if (task.repeatOptions.scheduleOrigin != null) {
+            return datesFromTemplate(task).takeWhile { it <= endInclusive }.take(366).toList()
+        }
         val anchor = task.date ?: return emptyList()
         if (task.repeatOptions == RepeatOptions()) {
             return occurrencesBetween(anchor, task.repeatType, task.repeatInterval, anchor, endInclusive)
@@ -78,6 +90,15 @@ object RepeatOccurrenceCalculator {
             .takeWhile { !it.isAfter(endInclusive) }
             .take(366)
             .toList()
+    }
+
+    internal fun datesFromTemplate(task: Task): Sequence<LocalDate> {
+        val origin = task.repeatOptions.scheduleOrigin ?: return emptySequence()
+        val from = task.repeatOptions.scheduleFrom ?: origin
+        val until = task.repeatOptions.scheduleUntil
+        return seriesDates(origin, task.repeatType, task.repeatInterval, task.repeatOptions)
+            .dropWhile { it < from }
+            .takeWhile { until == null || it <= until }
     }
 
     private fun monthlyDate(month: LocalDate, pattern: MonthlyRepeatPattern): LocalDate = when (pattern) {
@@ -118,7 +139,7 @@ object RepeatOccurrenceCalculator {
             // anchors keep their preferred day: Jan 31 -> Feb 28 -> Mar 31.
             RepeatType.MONTHLY, RepeatType.YEARLY ->
                 matchesAnchorOffset(anchorDate, repeatType, repeatInterval, targetDate)
-            RepeatType.NONE -> false
+            RepeatType.NONE, RepeatType.AFTER_COMPLETION -> false
         }
     }
 
@@ -134,7 +155,7 @@ object RepeatOccurrenceCalculator {
             RepeatType.WEEKLY -> fromDate.plusWeeks(interval.toLong())
             RepeatType.MONTHLY -> fromDate.plusMonths(interval.toLong()).withPreferredDay(preferredDayOfMonth)
             RepeatType.YEARLY -> fromDate.plusYears(interval.toLong()).withPreferredDay(preferredDayOfMonth)
-            RepeatType.NONE -> null
+            RepeatType.NONE, RepeatType.AFTER_COMPLETION -> null
         }
     }
 
@@ -195,7 +216,7 @@ object RepeatOccurrenceCalculator {
                 anchorDate.plusMonths(offset).withPreferredDay(anchorDate.dayOfMonth)
             RepeatType.YEARLY ->
                 anchorDate.plusYears(offset).withPreferredDay(anchorDate.dayOfMonth)
-            RepeatType.NONE -> null
+            RepeatType.NONE, RepeatType.AFTER_COMPLETION -> null
         }
     }
 

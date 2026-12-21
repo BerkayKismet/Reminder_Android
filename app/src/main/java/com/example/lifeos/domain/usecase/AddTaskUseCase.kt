@@ -58,6 +58,7 @@ data class AddTaskParams(
     val planTime: LocalTime? = null,
     val deadlineDate: LocalDate? = null,
     val allDayEventDays: Int? = null,
+    val scheduleZoneId: String? = null,
     val repeatOptions: RepeatOptions = RepeatOptions(),
 )
 
@@ -100,7 +101,7 @@ class AddTaskUseCase @Inject constructor(
             requestedRepeating = params.isRepeating && !isHabit && !isNote && !isContextReminder,
         )
         val repeatType = if (repeating) params.repeatType else RepeatType.NONE
-        val repeatOptions = params.repeatOptions.forType(repeatType)
+        val repeatOptions = params.repeatOptions.forType(repeatType).copy(completionSuccessorId = null)
         val seriesStart = resolvedDate?.let {
             RepeatOccurrenceCalculator.firstOnOrAfter(it, repeatType, repeatOptions)
         }
@@ -118,6 +119,10 @@ class AddTaskUseCase @Inject constructor(
                 resolvedDate != null && !isHabit && !isNote && !isContextReminder && allDayEventDays == null
             },
             allDayEventDays = allDayEventDays,
+            scheduleZoneId = params.scheduleZoneId.takeIf {
+                params.kind in setOf(LifeItemKind.TASK, LifeItemKind.EVENT) &&
+                    resolvedDate != null && allDayEventDays == null
+            },
             deadlineDate = params.deadlineDate.takeIf { params.kind == LifeItemKind.TASK },
             hasNotification = UndatedInboxRules.shouldEnableNotification(
                 kind = params.kind,
@@ -190,7 +195,7 @@ class AddTaskUseCase @Inject constructor(
         )
         var inserted = taskRepository.insertTask(draft)
 
-        if (!repeating) {
+        if (!repeating || repeatType == RepeatType.AFTER_COMPLETION) {
             return AddTaskResult(primary = inserted, occurrences = emptyList())
         }
 

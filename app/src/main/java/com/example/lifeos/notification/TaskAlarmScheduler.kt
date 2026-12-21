@@ -9,12 +9,12 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.lifeos.R
 import com.example.lifeos.domain.NotificationTriggerCalculator
+import com.example.lifeos.domain.scheduleZone
 import com.example.lifeos.domain.PrivateContentRules
 import com.example.lifeos.domain.ReminderOffsets
 import com.example.lifeos.domain.UndatedInboxRules
 import com.example.lifeos.domain.model.Task
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -53,7 +53,7 @@ class TaskAlarmScheduler @Inject constructor(
                 date = date,
                 notificationTime = task.notificationTime,
                 remindBeforeMinutes = minutes,
-                zoneId = ZoneId.systemDefault(),
+                zoneId = task.scheduleZone(),
             )
             when (
                 scheduleAt(

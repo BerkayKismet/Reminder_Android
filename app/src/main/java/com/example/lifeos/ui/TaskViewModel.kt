@@ -231,7 +231,9 @@ class TaskViewModel @Inject constructor(
         pendingTaskDraft: TaskEditorDraft? = null,
     ): TaskUiState = TaskUiState(
         selectedDate = lists.selectedDate,
-        tasksForSelectedDate = lists.tasksForDate + activeTasks.filter {
+        tasksForSelectedDate = lists.tasksForDate.filter {
+            it.kind != LifeItemKind.EVENT || it.eventSpans(lists.selectedDate)
+        } + activeTasks.filter {
             it.date != lists.selectedDate && it.eventSpans(lists.selectedDate)
         },
         upcomingTasks = lists.upcoming,

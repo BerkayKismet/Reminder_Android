@@ -28,6 +28,9 @@ class NotificationReceiver : BroadcastReceiver() {
     lateinit var alarmScheduler: TaskAlarmScheduler
 
     @Inject
+    lateinit var taskNotificationCoordinator: TaskNotificationCoordinator
+
+    @Inject
     lateinit var dailyDigestScheduler: DailyDigestScheduler
 
     @Inject
@@ -102,7 +105,7 @@ class NotificationReceiver : BroadcastReceiver() {
                     return@goAsyncWithCoroutine
                 }
                 if (result.isCompleted) {
-                    alarmScheduler.cancelNotification(taskId)
+                    taskNotificationCoordinator.syncAfterCompletion(result)
                     TodayTasksWidget.refreshAll(context.applicationContext)
                 }
             }

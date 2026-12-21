@@ -1,5 +1,7 @@
 package com.example.lifeos.domain.repository
 
+import com.example.lifeos.domain.backup.IcsImportPreview
+import com.example.lifeos.domain.backup.IcsImportResult
 import com.example.lifeos.domain.backup.PreparedBackup
 import com.example.lifeos.domain.backup.VersionedBackupCopy
 
@@ -10,8 +12,8 @@ interface BackupRepository {
     suspend fun exportToUri(uriString: String)
     suspend fun exportEncryptedToUri(uriString: String, passphrase: CharArray)
     suspend fun exportIcsToUri(uriString: String)
-    /** ICS dosyasından EVENT öğeleri üretir; dönen değer eklenen kayıt sayısı. */
-    suspend fun importIcsFromUri(uriString: String, defaultCategoryId: Long): Int
+    suspend fun prepareIcsImport(uriString: String): IcsImportPreview
+    suspend fun confirmIcsImport(preview: IcsImportPreview, defaultCategoryId: Long): IcsImportResult
     /**
      * Düz JSON veya şifreli zarf. Şifreli dosyada [passphrase] null ise
      * [com.example.lifeos.domain.backup.BackupPassphraseRequiredException].

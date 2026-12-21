@@ -75,6 +75,7 @@ internal fun encodeTaskDraft(draft: TaskEditorDraft): String =
         .put("planTime", draft.planTime?.toString())
         .put("deadlineDate", draft.deadlineDate?.toString())
         .put("allDayEventDays", draft.allDayEventDays)
+        .put("scheduleZoneId", draft.scheduleZoneId)
         .put("hasNotification", draft.hasNotification)
         .put(
             "remindBeforeOffsets",
@@ -141,6 +142,7 @@ internal fun decodeTaskDraft(raw: String): TaskEditorDraft? = runCatching {
         }.getOrDefault(LocalTime.of(9, 0)),
         deadlineDate = obj.optLocalDate("deadlineDate"),
         allDayEventDays = obj.optInt("allDayEventDays").takeIf { it > 0 },
+        scheduleZoneId = obj.optString("scheduleZoneId").takeIf { it.isNotBlank() },
         planTime = obj.optString("planTime").takeIf { it.isNotBlank() }?.let {
             runCatching { LocalTime.parse(it) }.getOrNull()
         },

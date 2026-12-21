@@ -8,6 +8,7 @@ import com.example.lifeos.domain.model.RepeatType
 import com.example.lifeos.domain.model.SubTask
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.usecase.AddTaskParams
+import com.example.lifeos.domain.usecase.SeriesEditScope
 import com.example.lifeos.domain.usecase.UpdateTaskParams
 import java.time.LocalDate
 import java.time.LocalTime
@@ -52,7 +53,9 @@ data class AddTaskForm(
     val planTime: LocalTime? = null,
     val deadlineDate: LocalDate? = null,
     val allDayEventDays: Int? = null,
+    val scheduleZoneId: String? = null,
     val repeatOptions: RepeatOptions = RepeatOptions(),
+    val seriesScope: SeriesEditScope? = null,
 )
 
 fun AddTaskForm.toAddTaskParams(dateOverride: LocalDate? = this.date): AddTaskParams = AddTaskParams(
@@ -67,6 +70,7 @@ fun AddTaskForm.toAddTaskParams(dateOverride: LocalDate? = this.date): AddTaskPa
     planTime = planTime,
     deadlineDate = deadlineDate,
     allDayEventDays = allDayEventDays,
+    scheduleZoneId = scheduleZoneId,
     hasNotification = hasNotification,
     remindBeforeOffsets = remindBeforeOffsets,
     categoryId = categoryId,
@@ -100,6 +104,7 @@ fun AddTaskForm.toAddTaskParams(dateOverride: LocalDate? = this.date): AddTaskPa
 
 fun AddTaskForm.toUpdateTaskParams(existing: Task): UpdateTaskParams = UpdateTaskParams(
     existing = existing,
+    seriesScope = seriesScope,
     title = title,
     description = description,
     date = date,
@@ -111,6 +116,7 @@ fun AddTaskForm.toUpdateTaskParams(existing: Task): UpdateTaskParams = UpdateTas
     planTime = planTime,
     deadlineDate = deadlineDate,
     allDayEventDays = allDayEventDays,
+    scheduleZoneId = scheduleZoneId,
     hasNotification = hasNotification,
     remindBeforeOffsets = remindBeforeOffsets,
     categoryId = categoryId,

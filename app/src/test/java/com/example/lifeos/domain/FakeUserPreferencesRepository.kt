@@ -59,7 +59,7 @@ internal class FakeUserPreferencesRepository(
 
     override suspend fun setCalendarSyncEnabled(enabled: Boolean) = Unit
     override suspend fun setCalendarConflictPolicy(policy: CalendarConflictPolicy) = Unit
-    override suspend fun setCalendarId(calendarId: Long?) = Unit
+    override suspend fun setCalendarSources(readIds: Set<Long>, writeId: Long?) = Unit
     override suspend fun setCalendarLastSyncAt(epochMillis: Long?) = Unit
     override suspend fun setHealthConnectEnabled(enabled: Boolean) = Unit
     override suspend fun setOnboardingCompleted(completed: Boolean) = Unit

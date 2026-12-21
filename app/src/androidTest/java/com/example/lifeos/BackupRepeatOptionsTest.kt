@@ -44,4 +44,32 @@ class BackupRepeatOptionsTest {
         assertEquals(task.repeatType, restored.repeatType)
         assertEquals(task.repeatOptions, restored.repeatOptions)
     }
+
+    @Test
+    fun roundTripKeepsHiddenTemplateAndMovedOccurrenceMarker() {
+        val origin = LocalDate.parse("2027-01-31")
+        val template = Task(
+            id = 1L,
+            title = "Monthly",
+            categoryId = 1L,
+            isRepeating = true,
+            repeatType = RepeatType.MONTHLY,
+            repeatInterval = 1,
+            seriesId = 1L,
+            isSkipped = true,
+            repeatOptions = RepeatOptions(
+                scheduleOrigin = origin,
+                scheduleFrom = origin.plusMonths(1),
+                scheduleUntil = origin.plusMonths(3),
+                segmentStart = origin.plusMonths(1),
+            ),
+        )
+        val marker = template.copy(
+            id = 2L, date = origin.plusMonths(1), hasNotification = false, repeatOptions = RepeatOptions(),
+        )
+        val rows = listOf(template, marker)
+
+        assertEquals(rows, BackupTaskJson.tasksFrom(BackupTaskJson.tasksToJson(rows)))
+    }
+
 }

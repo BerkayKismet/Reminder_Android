@@ -57,6 +57,7 @@ fun BackupScreen(
     onImport: (android.net.Uri, String?) -> Unit,
     modifier: Modifier = Modifier,
     onImportIcs: (android.net.Uri) -> Unit = {},
+    onConfirmIcsImport: () -> Unit = {},
     importState: BackupImportUiState = BackupImportUiState(),
     versionedBackup: VersionedBackupUiState = VersionedBackupUiState(),
     onVersionedBackupAction: (BackupUserAction) -> Unit = {},
@@ -353,6 +354,15 @@ fun BackupScreen(
                     }
                 }
             },
+        )
+    }
+
+    importState.icsPreview?.let { preview ->
+        IcsImportPreviewDialog(
+            preview = preview,
+            previewChanged = importState.icsPreviewChanged,
+            onConfirm = onConfirmIcsImport,
+            onDismiss = onCancelRestore,
         )
     }
 

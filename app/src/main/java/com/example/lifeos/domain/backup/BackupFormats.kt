@@ -7,8 +7,13 @@ package com.example.lifeos.domain.backup
  * Şifreli zarf (G0): [ENCRYPTED_FORMAT] + [ENCRYPTED_FORMAT_VERSION]; iç gövde yine [VERSION].
  */
 object BackupFormats {
-    /** v26: optional tasks.repeatOptions (U8). */
-    const val VERSION = 26
+    /**
+     * v27: repeat options can also carry the schedule of a hidden series template (U9).
+     * v28: completion-based repeat type and its generated successor link (U10).
+     * v29: optional region time zone for timed items (U11).
+     * v30: optional iCalendar event identity (U13).
+     */
+    const val VERSION = 30
 
     const val MIME_TYPE = "application/json"
     const val DEFAULT_FILE_NAME = "yasam-isletim-sistemi-backup.json"

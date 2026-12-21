@@ -23,6 +23,9 @@ internal fun UserMessageEffect(
     val taskAddedMessage = stringResource(R.string.task_added_success)
     val taskFailedMessage = stringResource(R.string.task_add_failed)
     val taskUpdatedMessage = stringResource(R.string.task_updated_success)
+    val alarmSyncFailedMessage = stringResource(R.string.task_updated_alarm_sync_failed)
+    val seriesEditConflictMessage = stringResource(R.string.series_edit_conflict)
+    val repeatReopenConflictMessage = stringResource(R.string.repeat_reopen_conflict)
     val taskUpdateFailedMessage = stringResource(R.string.task_update_failed)
     val taskDeletedMessage = stringResource(R.string.task_deleted)
     val occurrenceSkippedMessage = stringResource(R.string.occurrence_skipped)
@@ -192,6 +195,9 @@ internal fun UserMessageEffect(
                         TaskUserMessage.TaskAddFailed -> taskFailedMessage
                         TaskUserMessage.TaskUpdated -> taskUpdatedMessage
                         TaskUserMessage.TaskUpdateFailed -> taskUpdateFailedMessage
+                        TaskUserMessage.TaskUpdatedAlarmSyncFailed -> alarmSyncFailedMessage
+                        TaskUserMessage.SeriesEditConflict -> seriesEditConflictMessage
+                        TaskUserMessage.RepeatReopenConflict -> repeatReopenConflictMessage
                         TaskUserMessage.TaskRestored -> taskRestoredMessage
                         TaskUserMessage.PlanBlockMoveReverted -> resources.getString(R.string.plan_block_move_reverted)
                         is TaskUserMessage.WeeklyDistributionApplied ->

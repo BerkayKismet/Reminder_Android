@@ -56,6 +56,7 @@ data class UserPreferences(
     val calendarConflictPolicy: CalendarConflictPolicy = CalendarConflictPolicy.LAST_WRITE,
     /** Seçili takvim id; null ise birincil / ilk yazılabilir takvim. */
     val calendarId: Long? = null,
+    val calendarReadIds: Set<Long> = emptySet(),
     val calendarLastSyncAt: Long? = null,
     /** Health Connect opt-in; kapalıyken adım/okuma yok. */
     val healthConnectEnabled: Boolean = false,

@@ -4,6 +4,8 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.lifeos.domain.backup.BackupRestorePreview
+import com.example.lifeos.domain.backup.IcsImportPreview
+import com.example.lifeos.domain.backup.IcsImportResult
 import com.example.lifeos.domain.backup.PreparedBackup
 import com.example.lifeos.domain.backup.BackupPassphraseRequiredException
 import com.example.lifeos.domain.backup.BackupWrongPassphraseException
@@ -32,6 +34,8 @@ data class BackupImportUiState(
     val encryptedUri: String? = null,
     val wrongPassphrase: Boolean = false,
     val preview: BackupRestorePreview? = null,
+    val icsPreview: IcsImportPreview? = null,
+    val icsPreviewChanged: Boolean = false,
     val busy: Boolean = false,
 )
 
@@ -82,7 +86,8 @@ class BackupViewModel @Inject constructor(
             is BackupUserAction.ExportEncryptedBackup ->
                 exportEncryptedBackup(action.uri, action.passphrase)
             is BackupUserAction.ExportIcsBackup -> exportIcsBackup(action.uri)
-            is BackupUserAction.ImportIcsBackup -> importIcsBackup(action.uri)
+            is BackupUserAction.ImportIcsBackup -> prepareIcsImport(action.uri)
+            BackupUserAction.ConfirmIcsImport -> confirmIcsImport()
             is BackupUserAction.PrepareBackupRestore -> prepareRestore(action.uri, action.passphrase)
             BackupUserAction.ConfirmBackupRestore -> confirmRestore()
             BackupUserAction.CancelBackupRestore -> cancelPreview()
@@ -189,20 +194,55 @@ class BackupViewModel @Inject constructor(
         }
     }
 
-    private fun importIcsBackup(uri: Uri) {
+    private fun prepareIcsImport(uri: Uri) {
+        if (importState.value.busy) return
+        preparedBackup = null
+        importState.value = BackupImportUiState(busy = true)
+        previewJob = viewModelScope.launch {
+            try {
+                val preview = backupRepository.prepareIcsImport(uri.toString())
+                importState.value = BackupImportUiState(icsPreview = preview)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                importState.value = BackupImportUiState()
+                show(TaskUserMessage.BackupFailed)
+            }
+        }
+    }
+
+    private fun confirmIcsImport() {
+        val previousState = importState.value
+        val preview = previousState.icsPreview ?: return
+        restoring = true
+        importState.value = BackupImportUiState(busy = true)
         launch {
-            runCatching {
-                val preferences = userPreferencesRepository.preferencesFlow.first()
+            try {
+                val preferredId = userPreferencesRepository.preferencesFlow.first().defaultCategoryId
                 val categories = categoryRepository.getAllCategoriesSync()
-                val categoryId = preferences.defaultCategoryId
+                val categoryId = categories.firstOrNull { it.id == preferredId }?.id
                     ?: categories.firstOrNull()?.id
                     ?: error("Kategori yok")
-                backupRepository.importIcsFromUri(uri.toString(), categoryId)
-            }.onSuccess { count ->
-                sessionRefresh.request(SessionRefreshKind.TASKS)
-                show(TaskUserMessage.IcsImportSuccess(count))
-            }.onFailure {
+                when (val result = backupRepository.confirmIcsImport(preview, categoryId)) {
+                    is IcsImportResult.Applied -> {
+                        importState.value = BackupImportUiState()
+                        sessionRefresh.request(SessionRefreshKind.TASKS)
+                        show(TaskUserMessage.IcsImportSuccess(result.tasks.size))
+                    }
+                    is IcsImportResult.ReviewAgain -> {
+                        importState.value = BackupImportUiState(
+                            icsPreview = result.preview,
+                            icsPreviewChanged = true,
+                        )
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                importState.value = previousState
                 show(TaskUserMessage.BackupFailed)
+            } finally {
+                restoring = false
             }
         }
     }

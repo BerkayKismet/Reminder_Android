@@ -7,6 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 
 class TimeBlockPlannerTest {
     @Test
@@ -42,6 +43,22 @@ class TimeBlockPlannerTest {
         val endsAtMidnight = event.copy(estimatedMinutes = 30)
         assertTrue(TimeBlockPlanner.blocksForDay(listOf(endsAtMidnight), date.plusDays(1)).isEmpty())
         assertEquals(date, endsAtMidnight.eventLastDate())
+    }
+
+    @Test
+    fun fixedZoneMeetingCanMoveToThePreviousLocalDay() {
+        val event = Task(
+            title = "Tokyo meeting",
+            date = date,
+            categoryId = 1,
+            kind = LifeItemKind.EVENT,
+            planTime = LocalTime.of(2, 0),
+            scheduleZoneId = "Asia/Tokyo",
+        )
+        val istanbul = ZoneId.of("Europe/Istanbul")
+        val previousDay = TimeBlockPlanner.blocksForDay(listOf(event), date.minusDays(1), istanbul)
+        assertEquals(LocalTime.of(20, 0), previousDay.single().start)
+        assertTrue(TimeBlockPlanner.blocksForDay(listOf(event), date, istanbul).isEmpty())
     }
 
     @Test

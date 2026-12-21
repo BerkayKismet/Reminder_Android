@@ -55,7 +55,7 @@ interface TaskDao {
     @Query(
         """
         SELECT * FROM tasks
-        WHERE deletedAt IS NOT NULL
+        WHERE deletedAt IS NOT NULL AND NOT (isSkipped = 1 AND date IS NULL)
         ORDER BY deletedAt DESC
         """,
     )
@@ -64,7 +64,7 @@ interface TaskDao {
     @Query(
         """
         SELECT * FROM tasks
-        WHERE deletedAt IS NOT NULL
+        WHERE deletedAt IS NOT NULL AND NOT (isSkipped = 1 AND date IS NULL)
         ORDER BY deletedAt DESC
         """,
     )
@@ -141,6 +141,9 @@ interface TaskDao {
 
     @Delete
     suspend fun deleteTask(task: TaskEntity)
+
+    @Query("DELETE FROM tasks WHERE id = :id AND NOT EXISTS (SELECT 1 FROM attachments WHERE taskId = :id)")
+    suspend fun deleteUnattachedTask(id: Long): Int
 
     @Query("DELETE FROM tasks WHERE seriesId = :seriesId")
     suspend fun deleteBySeriesId(seriesId: Long)
