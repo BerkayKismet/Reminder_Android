@@ -20,6 +20,7 @@ import com.example.lifeos.domain.usecase.ContactsMergeCandidate
 import com.example.lifeos.domain.usecase.EnsureLifeAreasUseCase
 import com.example.lifeos.domain.usecase.EnsurePlacesUseCase
 import com.example.lifeos.domain.usecase.GetFamilyBoardUseCase
+import com.example.lifeos.ui.TaskUserMessage
 import com.example.lifeos.ui.UserMessageCenter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -198,7 +199,9 @@ class CatalogViewModel @Inject constructor(
                 catalogWrites.archiveProject(action.projectId)
             }
             is CatalogUserAction.UpsertGoal -> launchWrite {
-                catalogWrites.upsertGoal(action.goal)
+                val outcome = catalogWrites.upsertGoal(action.goal, action.expected)
+                action.onResult(outcome.message == TaskUserMessage.GoalSaved)
+                outcome
             }
             is CatalogUserAction.ArchiveGoal -> launchWrite {
                 catalogWrites.archiveGoal(action.goalId)

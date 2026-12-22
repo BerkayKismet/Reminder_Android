@@ -1,5 +1,6 @@
 package com.example.lifeos.data.backup
 
+import com.example.lifeos.data.mapper.GoalProgressJson
 import com.example.lifeos.domain.model.Asset
 import com.example.lifeos.domain.model.AssetType
 import com.example.lifeos.domain.model.Category
@@ -228,6 +229,9 @@ internal object BackupCatalogJson {
                         ),
                         startDate = startDate,
                         endDate = obj.optLocalDate("endDate"),
+                        progressHistory = GoalProgressJson.decode(
+                            if (obj.has("progressHistory")) obj.getJSONArray("progressHistory") else null,
+                        ),
                         status = GoalStatus.fromStorage(
                             obj.optString("status", GoalStatus.ACTIVE.name),
                         ),
@@ -317,6 +321,7 @@ internal object BackupCatalogJson {
             .put("notes", goal.notes)
             .put("createdAt", goal.createdAt)
             .put("isArchived", goal.isArchived)
+            .put("progressHistory", GoalProgressJson.encode(goal.progressHistory))
     }
 
     private fun assetToJson(asset: Asset): JSONObject {

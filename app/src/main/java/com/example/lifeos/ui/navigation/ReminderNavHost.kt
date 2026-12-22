@@ -20,6 +20,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -34,6 +37,7 @@ import com.example.lifeos.domain.CommandPaletteItem
 import com.example.lifeos.domain.GlobalSearchHitType
 import com.example.lifeos.ui.screens.SearchScreen
 import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.domain.model.Task
 import com.example.lifeos.ui.HomeTab
 import com.example.lifeos.ui.TaskEditorState
 import com.example.lifeos.ui.TaskUiState
@@ -41,6 +45,7 @@ import com.example.lifeos.ui.TaskUserAction
 import com.example.lifeos.ui.TaskUserMessage
 import com.example.lifeos.ui.catalog.CatalogUiState
 import com.example.lifeos.ui.screens.AddTaskScreen
+import com.example.lifeos.ui.screens.DecisionNoteDialog
 import com.example.lifeos.ui.screens.DataSyncSection
 import com.example.lifeos.domain.model.SavedPlaceKeys
 import com.example.lifeos.ui.screens.AssetsScreen
@@ -188,7 +193,7 @@ fun ReminderNavHost(
             editorState.showTaskEditor && !editorOnTop -> {
                 navigator.popEditorIfPresent()
                 val target = editorState.editingTask?.id?.let(::EditTaskRoute) ?: AddTaskRoute
-                if (editorState.editingTask != null &&
+                if (editorState.editingTask != null && !editorState.openedFromLifeReview &&
                     navigationState.backStacks[navigationState.topLevelRoute]?.contains(SearchRoute) != true
                 ) {
                     navigator.navigate(CalendarRoute)
@@ -524,6 +529,9 @@ fun ReminderNavHost(
                     people = catalog.people,
                     onBack = onBack,
                     onAddWaiting = { onAction(TaskUserAction.ShowProjectWaitingEditor(project)) },
+                    onSaveDecisionNote = { request, onResult ->
+                        onAction(TaskUserAction.SaveDecisionNote(request, onResult))
+                    },
                     onOpenTask = { onAction(TaskUserAction.ShowEditTaskDialog(it)) },
                     onMoveTask = { taskId, column, resolveResponse ->
                         onAction(TaskUserAction.MoveProjectTask(project.id, taskId, column, resolveResponse))
@@ -541,7 +549,9 @@ fun ReminderNavHost(
                 activeTasks = uiState.activeTasks,
                 habitCompletions = catalog.habitCompletions,
                 onBack = dropUnlessResumed { navigator.goBack() },
-                onUpsertGoal = { onCatalogAction(CatalogUserAction.UpsertGoal(it)) },
+                onUpsertGoal = { goal, expected, onResult ->
+                    onCatalogAction(CatalogUserAction.UpsertGoal(goal, expected, onResult))
+                },
                 onArchiveGoal = { onCatalogAction(CatalogUserAction.ArchiveGoal(it)) },
             )
         }
@@ -612,12 +622,43 @@ fun ReminderNavHost(
                     ?: uiState.todayHub.contextReminders.find { it.id == key.taskId }
                     ?: uiState.activeTasks.find { it.id == key.taskId }
             }
+            val currentRecord = uiState.activeTasks.find { it.id == key.taskId } ?: editingTask
+            var showDecisionNote by rememberSaveable(key.taskId) { mutableStateOf(false) }
+            val openRelated = { task: Task ->
+                navigator.popEditorIfPresent()
+                navigator.navigate(EditTaskRoute(task.id))
+                onAction(TaskUserAction.ShowEditTaskDialog(task))
+            }
             AddTaskScreen(
                 onBack = dropUnlessResumed {
                     navigator.goBack()
                     onAction(TaskUserAction.HideTaskEditor)
                 },
                 onSaveTask = { onAction(TaskUserAction.UpdateTask(it)) },
+                recordTools = {
+                    when {
+                        currentRecord?.kind == LifeItemKind.EVENT ||
+                            (currentRecord?.kind == LifeItemKind.NOTE &&
+                                (currentRecord.projectId != null || currentRecord.decisionNote != null)) -> {
+                            TextButton(onClick = { showDecisionNote = true }) {
+                                Text(stringResource(
+                                    if (currentRecord.kind == LifeItemKind.EVENT) R.string.meeting_note
+                                    else R.string.decision_note,
+                                ))
+                            }
+                        }
+                        currentRecord?.decisionSourceId != null -> {
+                            val source = uiState.activeTasks.find { it.id == currentRecord.decisionSourceId }
+                            if (source != null) {
+                                TextButton(onClick = { openRelated(source) }) {
+                                    Text(stringResource(R.string.decision_open_source))
+                                }
+                            } else {
+                                Text(stringResource(R.string.decision_source_unavailable))
+                            }
+                        }
+                    }
+                },
                 categories = catalog.categories,
                 people = catalog.people,
                 assets = catalog.assets,
@@ -662,6 +703,19 @@ fun ReminderNavHost(
                 onSaveDraft = { onAction(TaskUserAction.SaveTaskDraft(it)) },
                 onDiscardDraft = { onAction(TaskUserAction.DiscardTaskDraft) },
             )
+            if (showDecisionNote && currentRecord != null) {
+                DecisionNoteDialog(
+                    source = currentRecord,
+                    projectId = currentRecord.projectId,
+                    linkedTasks = uiState.activeTasks,
+                    onDismiss = { showDecisionNote = false },
+                    onOpenTask = { task ->
+                        showDecisionNote = false
+                        openRelated(task)
+                    },
+                    onSave = { request, onResult -> onAction(TaskUserAction.SaveDecisionNote(request, onResult)) },
+                )
+            }
         }
         entry<FocusRoute> { key ->
             val focusTask = remember(

@@ -27,7 +27,7 @@ object GoalProgressCalculator {
         projectTasks: List<Task> = emptyList(),
         today: LocalDate = LocalDate.now(),
     ): GoalProgress {
-        if (goal.status == GoalStatus.ACHIEVED) {
+        if (goal.status == GoalStatus.ACHIEVED && goal.metricTarget <= 0) {
             return GoalProgress(
                 goalId = goal.id,
                 ratio = 1f,
@@ -35,6 +35,18 @@ object GoalProgressCalculator {
                 denominator = 1,
                 isAchieved = true,
             )
+        }
+
+        val recorded = GoalHistory.points(goal, today).lastOrNull()?.total ?: 0L
+        fun withHistory(base: Int, target: Int): GoalProgress {
+            val total = (base + recorded).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            val progress = ratioProgress(goal.id, total, target)
+            val actual = progress.copy(numerator = total)
+            return if (goal.status == GoalStatus.ACHIEVED) {
+                actual.copy(ratio = 1f, isAchieved = true)
+            } else {
+                actual
+            }
         }
 
         val habitId = goal.linkedHabitId
@@ -45,7 +57,7 @@ object GoalProgressCalculator {
             }
             val done = inWindow.sumOf { it.count.coerceAtLeast(1) }
             val target = goal.metricTarget.takeIf { it > 0 } ?: defaultHabitTarget(goal, today)
-            return ratioProgress(goal.id, done, target)
+            return if (goal.metricTarget > 0) withHistory(done, target) else ratioProgress(goal.id, done, target)
         }
 
         val projectId = goal.projectId
@@ -68,8 +80,7 @@ object GoalProgressCalculator {
                 )
             }
             val denominator = if (goal.metricTarget > 0) goal.metricTarget else total
-            val numerator = if (goal.metricTarget > 0) done.coerceAtMost(goal.metricTarget) else done
-            return ratioProgress(goal.id, numerator, denominator)
+            return if (goal.metricTarget > 0) withHistory(done, denominator) else ratioProgress(goal.id, done, denominator)
         }
 
         val target = goal.metricTarget.coerceAtLeast(0)
@@ -82,7 +93,7 @@ object GoalProgressCalculator {
                 isAchieved = false,
             )
         }
-        return ratioProgress(goal.id, goal.currentValue.coerceAtLeast(0), target)
+        return withHistory(goal.currentValue.coerceAtLeast(0), target)
     }
 
     fun openProjectsForArea(

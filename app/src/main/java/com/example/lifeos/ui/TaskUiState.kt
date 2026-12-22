@@ -2,7 +2,6 @@ package com.example.lifeos.ui
 
 import com.example.lifeos.domain.DailyCapacityCalculator
 
-import com.example.lifeos.domain.LifeReview
 import com.example.lifeos.domain.SavedViewRules
 import com.example.lifeos.domain.SearchTextRules
 import com.example.lifeos.domain.TaskTagRules
@@ -60,8 +59,7 @@ data class TaskUiState(
     val savedViews: List<SavedView> = emptyList(),
     val activeSavedViewId: String? = null,
     val searchQuery: String = "",
-    val showLifeReview: Boolean = false,
-    val lifeReview: LifeReview? = null,
+    val lifeReview: LifeReviewState = LifeReviewState(),
     /** Tamamlanmaya çalışılan görev engellenmiş; kullanıcı onayı bekleniyor. */
     val pendingBlockedCompletion: Pair<Task, List<Task>>? = null,
     val itemKindFilter: LifeItemKind? = null,

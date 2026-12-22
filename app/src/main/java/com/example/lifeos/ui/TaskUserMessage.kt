@@ -44,6 +44,7 @@ sealed interface TaskUserMessage {
     /** T7 kayıtlı görünüm. */
     data object SavedViewSaved : TaskUserMessage
     data object SavedViewSaveFailed : TaskUserMessage
+    data object LifeReviewLoadFailed : TaskUserMessage
     data object SavedViewDeleted : TaskUserMessage
     data object TemplateSaved : TaskUserMessage
     data object TemplateSaveFailed : TaskUserMessage

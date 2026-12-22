@@ -27,6 +27,7 @@ data class ShareCaptureEditorDraft(
 /** Görev editörünün açık/kapalı hali. Liste state'inden ayrı akar. */
 data class TaskEditorState(
     val showTaskEditor: Boolean = false,
+    val openedFromLifeReview: Boolean = false,
     val editingTask: Task? = null,
     val editorPreferredKind: LifeItemKind = LifeItemKind.TASK,
     val attachmentsForEditingTask: List<Attachment> = emptyList(),

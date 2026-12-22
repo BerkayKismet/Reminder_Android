@@ -18,7 +18,7 @@ class PromoteNoteToTaskUseCase @Inject constructor(
         date: LocalDate = LocalDate.now(),
     ): Task? {
         val note = taskRepository.getTaskById(noteId) ?: return null
-        if (note.kind != LifeItemKind.NOTE || note.isArchived) return null
+        if (note.kind != LifeItemKind.NOTE || note.isArchived || note.decisionNote != null) return null
 
         val promoted = note.copy(
             kind = LifeItemKind.TASK,

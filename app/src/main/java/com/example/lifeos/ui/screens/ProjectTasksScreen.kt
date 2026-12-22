@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
@@ -44,6 +45,9 @@ import androidx.compose.ui.unit.dp
 import com.example.lifeos.R
 import com.example.lifeos.ui.catalog.ProjectPlanningViewModel
 import com.example.lifeos.domain.model.Person
+import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.domain.usecase.SaveDecisionNoteRequest
+import com.example.lifeos.ui.DecisionNoteSaveStatus
 import com.example.lifeos.domain.model.Project
 import com.example.lifeos.domain.model.ProjectTaskColumn
 import com.example.lifeos.domain.model.Task
@@ -67,9 +71,12 @@ internal fun ProjectTasksScreen(
     onOpenProject: (Long) -> Unit,
     onBack: () -> Unit,
     onAddWaiting: () -> Unit,
+    onSaveDecisionNote: (SaveDecisionNoteRequest, (DecisionNoteSaveStatus) -> Unit) -> Unit,
     onOpenTask: (Task) -> Unit,
     onMoveTask: (Long, ProjectTaskColumn, Boolean) -> Unit,
 ) {
+    var showProjectNotes by rememberSaveable { mutableStateOf(false) }
+    var addingDecisionNote by rememberSaveable { mutableStateOf(false) }
     var showBoard by rememberSaveable { mutableStateOf(true) }
     var responseTaskId by rememberSaveable { mutableStateOf<Long?>(null) }
     val names = remember(people) { people.associate { it.id to it.displayName } }
@@ -119,8 +126,13 @@ internal fun ProjectTasksScreen(
                     label = { Text(stringResource(R.string.project_list_view)) },
                 )
             }
-            TextButton(onClick = onAddWaiting, modifier = Modifier.padding(horizontal = 8.dp)) {
-                Text(stringResource(R.string.project_add_waiting))
+            Row(Modifier.padding(horizontal = 8.dp)) {
+                TextButton(onClick = onAddWaiting, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.project_add_waiting))
+                }
+                TextButton(onClick = { showProjectNotes = true }, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.project_decision_notes))
+                }
             }
 
             ProjectPlanningActions(project, tasks, planning, onOpenTask, onOpenProject)
@@ -164,6 +176,47 @@ internal fun ProjectTasksScreen(
                 }
             }
         }
+    }
+
+    if (showProjectNotes) {
+        val notes = tasks.filter { it.kind == LifeItemKind.NOTE }
+        AlertDialog(
+            onDismissRequest = { showProjectNotes = false },
+            title = { Text(stringResource(R.string.project_decision_notes)) },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 280.dp)) {
+                    items(notes, key = Task::id) { note ->
+                        TextButton(onClick = {
+                            showProjectNotes = false
+                            onOpenTask(note)
+                        }) { Text(note.title) }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showProjectNotes = false
+                    addingDecisionNote = true
+                }) { Text(stringResource(R.string.project_add_decision_note)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showProjectNotes = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+
+    if (addingDecisionNote) {
+        DecisionNoteDialog(
+            source = null,
+            projectId = project.id,
+            linkedTasks = linkableTasks,
+            onDismiss = {
+                addingDecisionNote = false
+                showProjectNotes = true
+            },
+            onOpenTask = onOpenTask,
+            onSave = onSaveDecisionNote,
+        )
     }
 
     tasks.firstOrNull { it.id == responseTaskId && ProjectTaskColumn.isWaitingForPerson(it) }?.let { task ->

@@ -35,6 +35,7 @@ internal fun UserMessageEffect(
     val taskCopyFailedMessage = stringResource(R.string.task_copy_failed)
     val tagsMergeFailedMessage = stringResource(R.string.tags_merge_failed)
     val savedViewSavedMessage = stringResource(R.string.saved_view_saved)
+    val lifeReviewLoadFailedMessage = stringResource(R.string.life_review_load_failed)
     val savedViewSaveFailedMessage = stringResource(R.string.saved_view_save_failed)
     val savedViewDeletedMessage = stringResource(R.string.saved_view_deleted)
     val templateSavedMessage = stringResource(R.string.template_saved)
@@ -236,6 +237,7 @@ internal fun UserMessageEffect(
                         TaskUserMessage.TagsMergeFailed -> tagsMergeFailedMessage
                         TaskUserMessage.SavedViewSaved -> savedViewSavedMessage
                         TaskUserMessage.SavedViewSaveFailed -> savedViewSaveFailedMessage
+                        TaskUserMessage.LifeReviewLoadFailed -> lifeReviewLoadFailedMessage
                         TaskUserMessage.SavedViewDeleted -> savedViewDeletedMessage
                         TaskUserMessage.TemplateSaved -> templateSavedMessage
             TaskUserMessage.TemplateSaveFailed -> templateSaveFailedMessage

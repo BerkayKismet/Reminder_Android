@@ -40,6 +40,8 @@ object TaskCopyRules {
         return source.copy(
             id = 0,
             icsEventKey = null,
+            decisionNote = null,
+            decisionSourceId = null,
             date = targetDate,
             isCompleted = false,
             isRepeating = false,

@@ -283,11 +283,13 @@ class CatalogWrites @Inject constructor(
         return CatalogWriteOutcome()
     }
 
-    suspend fun upsertGoal(goal: Goal): CatalogWriteOutcome {
+    suspend fun upsertGoal(goal: Goal, expected: Goal? = null): CatalogWriteOutcome {
         return runCatching {
             upsertGoalUseCase(
                 UpsertGoalParams(
                     existingId = goal.id,
+                    progressHistory = goal.progressHistory,
+                    expected = expected,
                     title = goal.title,
                     categoryId = goal.categoryId,
                     projectId = goal.projectId,

@@ -52,6 +52,8 @@ class EnsureRepeatingTasksUseCase @Inject constructor(
         return anchor.copy(
             id = 0,
             icsEventKey = null,
+            decisionNote = null,
+            decisionSourceId = null,
             date = date,
             deadlineDate = null,
             isCompleted = false,

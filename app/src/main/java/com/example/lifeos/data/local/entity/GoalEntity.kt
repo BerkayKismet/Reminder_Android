@@ -56,4 +56,5 @@ data class GoalEntity(
     val notes: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val isArchived: Boolean = false,
+    val progressHistory: String? = null,
 )

@@ -13,17 +13,16 @@ object TaskShareHelper {
     private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
     fun share(context: Context, task: Task) {
-        val body = buildShareText(task)
+        shareText(context, task.title, buildShareText(task), context.getString(R.string.share_task))
+    }
+
+    fun shareText(context: Context, subject: String, body: String, chooserTitle: String) {
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, task.title)
+            putExtra(Intent.EXTRA_SUBJECT, subject)
             putExtra(Intent.EXTRA_TEXT, body)
         }
-        val chooser = Intent.createChooser(
-            send,
-            context.getString(R.string.share_task),
-        )
-        context.startActivity(chooser)
+        context.startActivity(Intent.createChooser(send, chooserTitle))
     }
 
     fun buildShareText(task: Task): String {

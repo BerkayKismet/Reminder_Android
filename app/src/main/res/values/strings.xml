@@ -791,7 +791,24 @@
     <string name="goal_link_none">Yok</string>
     <string name="goal_metric_target_label">Hedef sayı</string>
     <string name="goal_metric_unit_label">Birim (isteğe bağlı)</string>
-    <string name="goal_current_value_label">Mevcut ilerleme</string>
+    <string name="goal_current_value_label">Tarihsiz başlangıç ilerlemesi</string>
+    <string name="goal_start_date">Başlangıç tarihi</string>
+    <string name="goal_end_date">Bitiş tarihi (isteğe bağlı)</string>
+    <string name="goal_end_date_invalid">Başlangıç gününde veya sonrasında geçerli bir tarih gir.</string>
+    <string name="goal_date_format">GG.AA.YYYY</string>
+    <string name="goal_history_title">İlerleme geçmişi</string>
+    <string name="goal_history_add">İlerleme ekle</string>
+    <string name="goal_history_edit">İlerlemeyi düzelt</string>
+    <string name="goal_history_graph">Dönemdeki birikimli tarihli ilerleme %1$s %2$s</string>
+    <string name="goal_history_entry">%1$s · +%2$s %3$s</string>
+    <string name="goal_history_date">İlerleme tarihi</string>
+    <string name="goal_history_amount">Miktar</string>
+    <string name="goal_history_date_invalid">Dönem içinde, bugün veya daha önceki bir tarihi gir.</string>
+    <string name="goal_history_duplicate">Bu tarihte bir giriş var. Geçmişten o girişi düzelt.</string>
+    <string name="goal_history_changed">Bu giriş değişti. Geçmişten güncel kaydı seç.</string>
+    <string name="goal_default_unit">birim</string>
+    <string name="goal_weekly_pace">Gereken tempo haftada %1$s %2$s</string>
+    <string name="goal_period_ended">Dönem sona erdi. Kalan %1$s %2$s</string>
     <string name="goal_status_active">Aktif</string>
     <string name="goal_status_paused">Duraklatıldı</string>
     <string name="goal_status_achieved">Ulaşıldı</string>
@@ -802,7 +819,7 @@
     <string name="goal_period_yearly">Yıllık</string>
     <string name="goal_period_custom">Özel</string>
     <string name="goal_archive">Arşivle</string>
-    <string name="goal_progress_label" tools:ignore="PluralsCandidate">İlerleme %1$d / %2$d</string>
+    <string name="goal_progress_label" tools:ignore="PluralsCandidate">İlerleme %1$s / %2$s</string>
     <string name="goal_progress_untracked">İlerleme henüz bağlı değil</string>
     <string name="goal_saved">Hedef kaydedildi</string>
     <string name="goal_save_failed">Hedef kaydedilemedi</string>
@@ -836,16 +853,32 @@
     <string name="global_search_type_subtask">Alt görev</string>
     <string name="global_search_type_attachment">Ek</string>
 
-    <string name="life_review_menu">Haftalık life review</string>
-    <string name="life_review_step_insight">1 · Haftalık özet</string>
-    <string name="life_review_step_gtd">2 · GTD kutuları</string>
-    <string name="life_review_step_projects">3 · Projeler</string>
-    <string name="life_review_step_blocked">4 · Engeller</string>
+    <string name="life_review_menu">Haftalık değerlendirme</string>
+    <string name="life_review_start_queue">Kayıtları gözden geçir</string>
+    <string name="life_review_no_next_step">Bu projenin sıradaki adımı yok.</string>
+    <string name="life_review_rescheduled" tools:ignore="PluralsCandidate">Bu iş %1$d kez ertelendi.</string>
+    <string name="life_review_add_next_step">Sıradaki adımı ekle</string>
+    <string name="life_review_edit_task">İşi düzenle</string>
+    <string name="life_review_queue_empty">Gözden geçirilecek başka kayıt kalmadı.</string>
+    <string name="life_review_back_to_report">Rapora dön</string>
+    <string name="life_review_load_failed">Haftalık değerlendirme açılamadı. Tekrar deneyebilirsin.</string>
+    <string name="life_review_save_failed">İşlem tamamlanamadı. Tekrar deneyebilirsin.</string>
+    <string name="life_review_dates">%1$s – %2$s</string>
+    <string name="life_review_unknown_area">Adsız alan</string>
+    <string name="life_review_areas">Alanları karşılaştır</string>
+    <string name="life_review_no_areas">Bu dönemde karşılaştırılacak alan kaydı yok.</string>
+    <string name="life_review_time_source">Planlanan süre kayıtlı tahminlerden, gerçekleşen süre işlenen odak oturumlarından gelir.</string>
+    <string name="life_review_time_totals">Planlanan %1$d dk · Gerçekleşen %2$d dk</string>
+    <string name="life_review_task_totals">%1$d tamamlanan · %2$d bekleyen</string>
+    <string name="life_review_share_sections">Paylaşılacak bölümleri seç</string>
+    <string name="life_review_share_time">Planlanan ve gerçekleşen süre</string>
+    <string name="life_review_share_tasks">Tamamlanan ve bekleyen sayıları</string>
+    <string name="life_review_share">Paylaş</string>
     <string name="life_review_gtd_body" tools:ignore="PluralsCandidate">Gelen %1$d · Bekleyen %2$d · Belki %3$d</string>
     <string name="life_review_projects_body" tools:ignore="PluralsCandidate">%1$d aktif proje · %2$d dikkat isteyen</string>
     <string name="life_review_blocked_body">Açık bağımlılıklar:</string>
-    <string name="life_review_blocked_empty">Açık bağımlılık yok</string>
-    <string name="life_review_next">İleri</string>
+    <string name="life_review_overdue_tasks">Geciken işler</string>
+    <string name="life_review_next">Sonraki kayıt</string>
     <string name="life_review_done">Bitir</string>
 
     <!-- Faz I — Zaman ve yer -->
@@ -1158,4 +1191,28 @@
     <string name="project_preview">Önizle</string>
     <string name="project_plan_changed">Proje veya görevler değişti. Geri dönüp yeni bir önizleme aç.</string>
     <string name="project_plan_failed">Değişiklik kaydedilemedi. Tekrar deneyebilirsin.</string>
+    <string name="decision_note">Karar notu</string>
+    <string name="meeting_note">Toplantı notu</string>
+    <string name="decision_note_title">Not başlığı</string>
+    <string name="decision_agenda">Gündem</string>
+    <string name="decision_options">Seçenekler</string>
+    <string name="decision_rationale">Karar gerekçesi</string>
+    <string name="decision_text">Karar</string>
+    <string name="decision_responsible">Sorumlu</string>
+    <string name="decision_review_on">Tekrar bakma tarihi: %1$s</string>
+    <string name="decision_pick_review_date">Tekrar bakma tarihi seç</string>
+    <string name="decision_clear_review_date">Tekrar bakma tarihini kaldır</string>
+    <string name="decision_review_task">Kararı tekrar incele: %1$s</string>
+    <string name="decision_open_linked_task">Görevi aç: %1$s</string>
+    <string name="decision_linked_task_unavailable">Bağlı görev şu anda açılamıyor.</string>
+    <string name="decision_convert">Görev oluştur</string>
+    <string name="decision_remove">Kararı nottan kaldır</string>
+    <string name="decision_add">Karar ekle</string>
+    <string name="decision_conflict">Not değişti. Güncel kaydı görmek için notu yeniden aç.</string>
+    <string name="decision_save_failed">Not kaydedilemedi. Tekrar deneyebilirsin.</string>
+    <string name="decision_save_and_create">Kaydet ve %1$d görev oluştur</string>
+    <string name="decision_open_source">Kaynak notu aç</string>
+    <string name="decision_source_unavailable">Kaynak not şu anda açılamıyor.</string>
+    <string name="project_decision_notes">Proje notları</string>
+    <string name="project_add_decision_note">Karar notu ekle</string>
 </resources>

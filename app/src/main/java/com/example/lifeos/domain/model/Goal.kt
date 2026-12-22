@@ -24,4 +24,5 @@ data class Goal(
     val notes: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val isArchived: Boolean = false,
+    val progressHistory: List<GoalProgressEntry> = emptyList(),
 )

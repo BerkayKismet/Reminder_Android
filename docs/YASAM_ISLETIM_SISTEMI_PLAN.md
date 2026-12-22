@@ -4,7 +4,7 @@ Tamamlanan özellikler [README.md](../README.md) dosyasında, çalışma kuralla
 
 ## Bir sohbet, bir paket
 
-> `docs/YASAM_ISLETIM_SISTEMI_PLAN.md` dosyasındaki W-D paketini uygula. Plandan yalnız ortak kuralları, öncelik tablosunu, ilgili bölüm girişini ve seçilen kutuyu oku.
+> `docs/YASAM_ISLETIM_SISTEMI_PLAN.md` dosyasındaki sıradaki açık paketi uygula. Plandan yalnız ortak kuralları, öncelik tablosunu, ilgili bölüm girişini ve seçilen kutuyu oku.
 
 Örnekteki kodu değiştirebilir veya her sohbette “sıradaki açık paket” diyebilirsin. Bu durumda dosya sırasına göre önkoşulları karşılanan ilk açık kutuyu seç. Her kutu bir sohbet için planlandı. Parantezdeki eski kimlikler o kutunun kapsamını gösterir. Paketi uygularken aşağıdaki kuralları izle.
 
@@ -19,25 +19,10 @@ Tamamlanan özellikler [README.md](../README.md) dosyasında, çalışma kuralla
 
 | Öncelik | Kullanıcı ihtiyacı | İlgili işler |
 | --- | --- | --- |
-| P1 | Uzun işleri sürdüreyim, rutinlerimi ve notlarımı yöneteyim | [Projeler](#w), [odak ve rutinler](#x), [notlar ve günlük](#y) |
+| P1 | Uzun işleri sürdüreyim, rutinlerimi ve notlarımı yöneteyim | [odak ve rutinler](#x), [notlar ve günlük](#y) |
 | P2 | Evde işleri birlikte yönetelim | [İnsanlar ve aile](#z), [envanter](#aa), [mutfak](#ab) |
 | P2 | Bütçemi, kişisel takibimi, okul, iş ve seyahat kayıtlarımı yöneteyim | [Bütçe](#ac), [kişisel takip](#ad), [okul, iş ve seyahat](#ae) |
 | P1–P2 | Uygulamayı kendime uyarlayayım | [Erişilebilirlik ve kişiselleştirme](#af), [otomasyon ve taşınabilirlik](#ag) |
-
-<a id="w"></a>
-
-### W — Projeler, hedefler ve kararlar
-
-“Bir sonraki adım ne, kimden ne bekliyorum?” sorusu için ayrı bir iş takip sistemi gerekmemeli.
-
-- [ ] **W-D · Hedef geçmişinden haftalık tempoyu hesapla** (W6, W7) —
-  Sayısal hedefe tarihli ilerleme ekleyebilirim. Yanlış girişi düzeltince grafik ve toplam birlikte değişir. Dönem sonunda hedefe ulaşmak için haftada kaç birim kaldığını görebilirim. Hedefi duraklatınca o dönem için uyarı gelmez.
-
-- [ ] **W-E · Haftalık rapordan değerlendirmeye geç** (W8, AG4) —
-  İstersem sıradaki adımı olmayan projeleri ve sürekli ertelenen işleri tek tek işleyebilirim. Yarıda bırakırsam kaldığım yerden devam ederim. Seçtiğim alanlarda planlanan ve gerçekleşen süreyi, tamamlananları ve bekleyenleri karşılaştırabilirim. Paylaşmadan önce dahil edilecek bölümleri seçerim.
-
-- [ ] **W-F · Proje ve toplantı kararlarını nota bağla, göreve dönüştür ve takip et** (W9, AE6) —
-  Proje notunda seçenekleri, karar gerekçesini ve tekrar bakma tarihini tutabilirim. Tarih geldiğinde asıl nota dönebilirim. Etkinlikte gündem, karar ve sorumluları kaydedebilirim. Seçilen kararlar ilişkili görevlere dönüşür.
 
 <a id="x"></a>
 

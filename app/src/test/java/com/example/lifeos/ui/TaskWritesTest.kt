@@ -975,7 +975,7 @@ class TaskWritesTest {
         override suspend fun getGoalById(id: Long): Goal? = null
         override suspend fun getGoalsByCategoryId(categoryId: Long): List<Goal> = emptyList()
         override suspend fun insertGoal(goal: Goal): Long = 1L
-        override suspend fun updateGoal(goal: Goal) = Unit
+        override suspend fun updateGoal(goal: Goal, expected: Goal?) = Unit
         override suspend fun archiveGoal(id: Long, archived: Boolean) = Unit
         override suspend fun deleteGoal(goal: Goal) = Unit
         override suspend fun replaceAllGoals(goals: List<Goal>) = Unit

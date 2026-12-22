@@ -123,5 +123,7 @@ data class TaskEntity(
     val allDayEventDays: Int? = null,
     val scheduleZoneId: String? = null,
     val icsEventKey: String? = null,
+    val decisionNoteJson: String? = null,
+    val decisionSourceId: Long? = null,
     val repeatOptions: String? = null,
 )

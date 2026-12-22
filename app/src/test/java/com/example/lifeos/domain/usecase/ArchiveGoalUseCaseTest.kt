@@ -51,7 +51,7 @@ class ArchiveGoalUseCaseTest {
             return id
         }
 
-        override suspend fun updateGoal(goal: Goal) {
+        override suspend fun updateGoal(goal: Goal, expected: Goal?) {
             goals.removeAll { it.id == goal.id }
             goals += goal
         }

@@ -128,6 +128,8 @@ internal suspend fun TaskRepository.persistCompletion(
                 existing.copy(
                     id = 0,
                     icsEventKey = null,
+                    decisionNote = null,
+                    decisionSourceId = null,
                     date = nextDate,
                     deadlineDate = null,
                     createdAt = System.currentTimeMillis(),

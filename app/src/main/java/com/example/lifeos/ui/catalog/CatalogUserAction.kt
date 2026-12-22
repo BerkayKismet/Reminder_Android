@@ -40,7 +40,11 @@ sealed interface CatalogUserAction {
     data class UpsertProject(val project: Project) : CatalogUserAction
     data class ArchiveProject(val projectId: Long) : CatalogUserAction
 
-    data class UpsertGoal(val goal: Goal) : CatalogUserAction
+    data class UpsertGoal(
+        val goal: Goal,
+        val expected: Goal? = null,
+        val onResult: (Boolean) -> Unit = {},
+    ) : CatalogUserAction
     data class ArchiveGoal(val goalId: Long) : CatalogUserAction
 
     data class UpsertPlace(val place: Place) : CatalogUserAction

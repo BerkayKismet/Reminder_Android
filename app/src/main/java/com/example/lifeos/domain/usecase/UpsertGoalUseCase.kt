@@ -1,6 +1,7 @@
 package com.example.lifeos.domain.usecase
 
 import com.example.lifeos.domain.model.Goal
+import com.example.lifeos.domain.model.GoalProgressEntry
 import com.example.lifeos.domain.model.GoalPeriod
 import com.example.lifeos.domain.model.GoalStatus
 import com.example.lifeos.domain.model.LifeItemKind
@@ -26,6 +27,8 @@ data class UpsertGoalParams(
     val notes: String? = null,
     val isArchived: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
+    val progressHistory: List<GoalProgressEntry> = emptyList(),
+    val expected: Goal? = null,
 )
 
 class UpsertGoalUseCase @Inject constructor(
@@ -43,6 +46,7 @@ class UpsertGoalUseCase @Inject constructor(
             require(!end.isBefore(params.startDate)) { "Bitiş tarihi başlangıçtan önce olamaz" }
         }
 
+        require(params.progressHistory.distinctBy { it.date }.size == params.progressHistory.size)
         val projectId = params.projectId?.takeIf { it > 0L }
         if (projectId != null) {
             val project = projectRepository.getProjectById(projectId)
@@ -76,12 +80,13 @@ class UpsertGoalUseCase @Inject constructor(
             notes = params.notes?.trim()?.takeIf { it.isNotEmpty() },
             createdAt = params.createdAt,
             isArchived = params.isArchived,
+            progressHistory = params.progressHistory.sortedBy { it.date },
         )
         return if (params.existingId == 0L) {
             val id = goalRepository.insertGoal(draft)
             draft.copy(id = id)
         } else {
-            goalRepository.updateGoal(draft)
+            goalRepository.updateGoal(draft, params.expected)
             draft
         }
     }

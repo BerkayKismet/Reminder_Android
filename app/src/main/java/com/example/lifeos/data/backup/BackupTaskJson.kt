@@ -1,6 +1,7 @@
 package com.example.lifeos.data.backup
 
 import com.example.lifeos.data.mapper.ContextReminderPolicyEncoding
+import com.example.lifeos.data.mapper.DecisionNoteJson
 import com.example.lifeos.data.mapper.RepeatOptionsStorage
 import com.example.lifeos.domain.ReminderOffsets
 import com.example.lifeos.domain.TaskTagRules
@@ -33,6 +34,8 @@ internal object BackupTaskJson {
                         allDayEventDays = obj.optInt("allDayEventDays").takeIf { it > 0 },
                         scheduleZoneId = obj.optString("scheduleZoneId").takeIf { it.isNotBlank() },
                         icsEventKey = obj.optString("icsEventKey").takeIf { it.isNotBlank() },
+                        decisionNote = obj.optJSONObject("decisionNote")?.let(DecisionNoteJson::fromJson),
+                        decisionSourceId = obj.optLong("decisionSourceId").takeIf { it > 0 },
                         isCompleted = obj.optBoolean("isCompleted", false),
                         isRepeating = obj.optBoolean("isRepeating", false),
                         repeatInterval = obj.optInt("repeatInterval", 0),
@@ -150,6 +153,8 @@ internal object BackupTaskJson {
             .put("allDayEventDays", task.allDayEventDays)
             .put("scheduleZoneId", task.scheduleZoneId)
             .put("icsEventKey", task.icsEventKey)
+            .put("decisionNote", task.decisionNote?.let(DecisionNoteJson::toJson))
+            .put("decisionSourceId", task.decisionSourceId)
             .put("hasNotification", task.hasNotification)
             .put(
                 "remindBeforeOffsets",

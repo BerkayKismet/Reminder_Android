@@ -2,6 +2,7 @@ package com.example.lifeos.domain.usecase
 
 import com.example.lifeos.domain.FakeTaskRepository
 import com.example.lifeos.domain.model.Goal
+import com.example.lifeos.domain.model.GoalProgressEntry
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Project
 import com.example.lifeos.domain.model.Task
@@ -59,6 +60,34 @@ class UpsertGoalUseCaseTest {
         Unit
     }
 
+    @Test
+    fun update_rejectsDuplicateDatesAndAllowsCorrectedRetry() = runBlocking {
+        val goals = FakeGoalRepository()
+        val useCase = UpsertGoalUseCase(goals, FakeProjectRepository(), FakeTaskRepository())
+        val date = LocalDate.of(2026, 3, 2)
+        val entry = GoalProgressEntry(date, 2)
+        val params = UpsertGoalParams(
+            title = "Okuma",
+            categoryId = 1,
+            metricTarget = 10,
+            startDate = date,
+            progressHistory = listOf(entry),
+        )
+        val initial = useCase(params)
+        val correction = entry.copy(amount = 4)
+        val update = params.copy(existingId = initial.id, expected = initial)
+
+        val failure = runCatching {
+            useCase(update.copy(progressHistory = listOf(entry, correction)))
+        }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+        assertEquals(initial, goals.getGoalById(initial.id))
+
+        val saved = useCase(update.copy(progressHistory = listOf(correction)))
+        assertEquals(listOf(correction), goals.getGoalById(initial.id)?.progressHistory)
+        assertEquals(saved, goals.getGoalById(initial.id))
+    }
+
     private class FakeGoalRepository : GoalRepository {
         val goals = mutableListOf<Goal>()
         private var nextId = 1L
@@ -78,8 +107,9 @@ class UpsertGoalUseCaseTest {
             return id
         }
 
-        override suspend fun updateGoal(goal: Goal) {
+        override suspend fun updateGoal(goal: Goal, expected: Goal?) {
             val index = goals.indexOfFirst { it.id == goal.id }
+            if (expected != null) check(goals.getOrNull(index) == expected)
             if (index >= 0) goals[index] = goal
         }
 

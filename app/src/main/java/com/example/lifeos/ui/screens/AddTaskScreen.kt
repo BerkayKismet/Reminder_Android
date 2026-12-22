@@ -108,6 +108,7 @@ fun AddTaskScreen(
     onSaveDraft: (TaskEditorDraft) -> Unit = {},
     onDiscardDraft: () -> Unit = {},
     onOpenReminder: (() -> Unit)? = null,
+    recordTools: @Composable () -> Unit = {},
 ) {
     val isEditing = editingTask != null
     var draftBannerVisible by rememberSaveable(editingTask?.id, restoredDraft?.updatedAtEpochMillis) {
@@ -403,6 +404,7 @@ fun AddTaskScreen(
             state = state,
             isEditing = isEditing,
             editingTaskId = editingTask?.id,
+            recordTools = recordTools,
             shareCaptureHint = shareCaptureDraft != null,
             pendingShareAttachmentCount = shareCaptureDraft?.stagedAttachments?.size ?: 0,
             categories = categories,
@@ -578,6 +580,7 @@ private fun AddTaskEditorForm(
     state: AddTaskEditorState,
     isEditing: Boolean,
     editingTaskId: Long?,
+    recordTools: @Composable () -> Unit,
     shareCaptureHint: Boolean,
     pendingShareAttachmentCount: Int,
     categories: List<Category>,
@@ -648,6 +651,7 @@ private fun AddTaskEditorForm(
         }
         AddTaskKindSection(state = state, isEditing = isEditing)
         AddTaskTitleFields(state = state)
+        recordTools()
         AddTaskCategorySection(
             categories = categories,
             selectedCategoryId = state.selectedCategoryId,

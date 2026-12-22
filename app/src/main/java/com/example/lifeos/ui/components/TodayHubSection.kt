@@ -89,6 +89,7 @@ fun TodayHubSection(
     onOpenAssets: () -> Unit = {},
     onCreateMaintenanceReminder: (Long) -> Unit = {},
     onOpenJournal: () -> Unit = {},
+    onOpenLifeReview: (() -> Unit)? = null,
     weeklyInsightTitle: String? = null,
     weeklyInsightBody: String? = null,
     rescheduleLines: List<String> = emptyList(),
@@ -159,6 +160,7 @@ fun TodayHubSection(
             estimatedLoadTaskCount = hub.estimatedLoadTaskCount,
             journal = hub.todayJournal,
             onOpenJournal = onOpenJournal,
+            onOpenLifeReview = onOpenLifeReview,
             weeklyInsightTitle = weeklyInsightTitle,
             weeklyInsightBody = weeklyInsightBody,
             rescheduleLines = rescheduleLines,
@@ -280,6 +282,7 @@ private fun TodayLoadCard(
     estimatedLoadTaskCount: Int,
     journal: JournalEntry?,
     onOpenJournal: () -> Unit,
+    onOpenLifeReview: (() -> Unit)?,
     weeklyInsightTitle: String?,
     weeklyInsightBody: String?,
     rescheduleLines: List<String>,
@@ -355,6 +358,12 @@ private fun TodayLoadCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+        }
+
+        if (weeklyInsightBody != null && onOpenLifeReview != null) {
+            TextButton(onClick = onOpenLifeReview) {
+                Text(stringResource(R.string.life_review_menu))
             }
         }
 
@@ -1023,6 +1032,7 @@ private fun NoteRow(
                 )
             }
         }
+        if (note.decisionNote != null) return@Row
         TextButton(onClick = onPromote) {
             Icon(
                 imageVector = Icons.Outlined.TaskAlt,

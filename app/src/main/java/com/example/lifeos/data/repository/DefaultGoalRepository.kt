@@ -1,5 +1,7 @@
 package com.example.lifeos.data.repository
 
+import androidx.room.withTransaction
+import com.example.lifeos.data.local.TaskDatabase
 import com.example.lifeos.data.local.dao.GoalDao
 import com.example.lifeos.data.mapper.toDomain
 import com.example.lifeos.data.mapper.toEntity
@@ -13,6 +15,7 @@ import javax.inject.Singleton
 @Singleton
 class DefaultGoalRepository @Inject constructor(
     private val goalDao: GoalDao,
+    private val database: TaskDatabase,
 ) : GoalRepository {
 
     override fun observeActiveGoals(): Flow<List<Goal>> =
@@ -33,8 +36,16 @@ class DefaultGoalRepository @Inject constructor(
     override suspend fun insertGoal(goal: Goal): Long =
         goalDao.insertGoal(goal.toEntity())
 
-    override suspend fun updateGoal(goal: Goal) =
-        goalDao.updateGoal(goal.toEntity())
+    override suspend fun updateGoal(goal: Goal, expected: Goal?) {
+        if (expected == null) {
+            goalDao.updateGoal(goal.toEntity())
+        } else {
+            database.withTransaction {
+                check(goalDao.getGoalById(goal.id)?.toDomain() == expected)
+                goalDao.updateGoal(goal.toEntity())
+            }
+        }
+    }
 
     override suspend fun archiveGoal(id: Long, archived: Boolean) =
         goalDao.updateArchived(id, archived)

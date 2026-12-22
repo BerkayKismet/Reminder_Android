@@ -415,6 +415,8 @@ class UpdateTaskUseCase @Inject constructor(
         val inserted = taskRepository.insertTask(task.copy(
             id = 0, date = null, seriesId = null, isSkipped = true, isCompleted = false,
             icsEventKey = null,
+            decisionNote = null,
+            decisionSourceId = null,
             repeatOptions = task.repeatOptions.copy(scheduleOrigin = origin, scheduleFrom = from),
         ))
         taskRepository.assignSeriesId(inserted.id, inserted.id)

@@ -31,6 +31,8 @@ fun TaskEntity.toDomain(): Task {
     val storedRepeatOptions = RepeatOptionsStorage.decode(repeatOptions)
     val offsets = ReminderOffsets.normalize(remindBeforeOffsets)
     return Task(
+        decisionNote = DecisionNoteJson.decode(decisionNoteJson),
+        decisionSourceId = decisionSourceId,
         id = id,
         title = title,
         description = description,
@@ -92,6 +94,8 @@ fun Task.toEntity(): TaskEntity {
     val storedRepeatOptions = RepeatOptionsStorage.encode(repeatOptions)
     val offsets = ReminderOffsets.normalize(remindBeforeOffsets)
     return TaskEntity(
+        decisionNoteJson = DecisionNoteJson.encode(decisionNote),
+        decisionSourceId = decisionSourceId,
         id = id,
         title = title,
         description = description,
@@ -315,6 +319,7 @@ fun GoalEntity.toDomain(): Goal = Goal(
     notes = notes?.trim()?.takeIf { it.isNotEmpty() },
     createdAt = createdAt,
     isArchived = isArchived,
+    progressHistory = GoalProgressJson.decode(progressHistory?.let { org.json.JSONArray(it) }),
 )
 
 fun Goal.toEntity(): GoalEntity = GoalEntity(
@@ -333,6 +338,8 @@ fun Goal.toEntity(): GoalEntity = GoalEntity(
     notes = notes?.trim()?.takeIf { it.isNotEmpty() },
     createdAt = createdAt,
     isArchived = isArchived,
+    progressHistory = progressHistory.takeIf { it.isNotEmpty() }
+        ?.let { GoalProgressJson.encode(it).toString() },
 )
 
 fun JournalEntryEntity.toDomain(): JournalEntry = JournalEntry(

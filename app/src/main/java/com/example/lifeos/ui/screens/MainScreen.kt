@@ -312,13 +312,11 @@ fun HomeScreen(
         )
     }
 
-    if (uiState.showLifeReview) {
-        uiState.lifeReview?.let { review ->
-            LifeReviewDialog(
-                review = review,
-            ) { onAction(TaskUserAction.CloseLifeReview) }
-        }
-    }
+    LifeReviewDialog(
+        state = uiState.lifeReview,
+        categories = catalog.categories,
+        onAction = onAction,
+    )
 
     if (showEveningWindDown) {
         val openEveningTasks = buildList {
@@ -839,6 +837,7 @@ fun HomeScreen(
                             onOpenJournal = {
                                 onJournalAction(JournalUserAction.Show)
                             },
+                            onOpenLifeReview = { onAction(TaskUserAction.OpenLifeReview) },
                             weeklyInsightTitle = stringResource(R.string.weekly_insight_title),
                             weeklyInsightBody = stringResource(
                                 R.string.weekly_insight_body,

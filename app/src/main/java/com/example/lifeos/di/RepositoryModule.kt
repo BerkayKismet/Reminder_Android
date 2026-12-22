@@ -5,6 +5,7 @@ import com.example.lifeos.data.backup.BackupManager
 import com.example.lifeos.data.calendar.CalendarContractDeviceCalendarGateway
 import com.example.lifeos.data.contacts.ContactsContractGateway
 import com.example.lifeos.data.preferences.DefaultEditorDraftRepository
+import com.example.lifeos.data.preferences.DefaultLifeReviewProgressRepository
 import com.example.lifeos.data.preferences.DefaultFocusSessionRepository
 import com.example.lifeos.data.preferences.DefaultSavedViewRepository
 import com.example.lifeos.data.preferences.DefaultTaskTemplateRepository
@@ -34,6 +35,7 @@ import com.example.lifeos.domain.repository.AttachmentRepository
 import com.example.lifeos.domain.repository.BackupRepository
 import com.example.lifeos.domain.repository.CategoryRepository
 import com.example.lifeos.domain.repository.EditorDraftRepository
+import com.example.lifeos.domain.repository.LifeReviewProgressRepository
 import com.example.lifeos.domain.repository.ExpenseRepository
 import com.example.lifeos.domain.repository.FocusSessionRepository
 import com.example.lifeos.domain.repository.GoalRepository
@@ -68,6 +70,12 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindFocusSessionRepository(impl: DefaultFocusSessionRepository): FocusSessionRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindLifeReviewProgressRepository(
+        impl: DefaultLifeReviewProgressRepository,
+    ): LifeReviewProgressRepository
 
     @Binds
     @Singleton

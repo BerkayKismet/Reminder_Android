@@ -10,15 +10,23 @@ import com.example.lifeos.domain.model.Project
 import com.example.lifeos.domain.model.ProjectTaskColumn
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.model.TaskEditorDraft
+import com.example.lifeos.domain.usecase.SaveDecisionNoteRequest
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
+
+enum class DecisionNoteSaveStatus { SAVED, FAILED, CONFLICT }
 
 /**
  * UI → ViewModel kullanıcı aksiyonları (Google UDF).
  * Geçici mesajlar [TaskUiState.userMessage]; tüketince [UserMessageShown].
  */
 sealed interface TaskUserAction {
+    data class SaveDecisionNote(
+        val request: SaveDecisionNoteRequest,
+        val onResult: (DecisionNoteSaveStatus) -> Unit,
+    ) : TaskUserAction
+
     data object UserMessageShown : TaskUserAction
 
     data object AppResumed : TaskUserAction
@@ -42,6 +50,11 @@ sealed interface TaskUserAction {
     data object ClearNarrowingFilters : TaskUserAction
     data object OpenLifeReview : TaskUserAction
     data object CloseLifeReview : TaskUserAction
+    data object StartLifeReviewQueue : TaskUserAction
+    data object ShowLifeReviewReport : TaskUserAction
+    data object EditLifeReviewItem : TaskUserAction
+    data class AdvanceLifeReview(val key: String) : TaskUserAction
+    data object FinishLifeReview : TaskUserAction
 
     data class ToggleCategoryFilter(val categoryId: Long) : TaskUserAction
     data object ClearCategoryFilter : TaskUserAction
