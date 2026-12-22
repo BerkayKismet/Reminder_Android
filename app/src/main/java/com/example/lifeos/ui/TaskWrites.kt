@@ -465,8 +465,11 @@ class TaskWrites @Inject constructor(
     suspend fun movePlanBlock(taskId: Long, date: LocalDate, time: LocalTime): TaskWriteOutcome {
         val move = rescheduleTaskDateUseCase.movePlanBlock(taskId, date, time)
             ?: return TaskWriteOutcome()
-        return applyPlanBlockSchedule(move.after, TaskUserMessage.PlanBlockMoved(move))
+        return planBlockMoved(move)
     }
+
+    fun planBlockMoved(move: PlanBlockMove): TaskWriteOutcome =
+        applyPlanBlockSchedule(move.after, TaskUserMessage.PlanBlockMoved(move))
 
     suspend fun undoPlanBlockMove(move: PlanBlockMove): TaskWriteOutcome {
         val restored = rescheduleTaskDateUseCase.undoPlanBlockMove(move)

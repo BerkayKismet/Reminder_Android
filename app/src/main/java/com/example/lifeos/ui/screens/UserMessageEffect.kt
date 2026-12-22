@@ -258,6 +258,7 @@ internal fun UserMessageEffect(
                         )
                         TaskUserMessage.BackupFailed -> backupFailed
                         TaskUserMessage.FocusSaveFailed -> focusSaveFailed
+                        TaskUserMessage.TodayFocusSaveFailed -> resources.getString(R.string.today_focus_save_failed)
                         is TaskUserMessage.FocusTimeLogged -> {
                             val estimate = message.estimatedMinutes?.takeIf { it > 0 }
                             if (estimate != null) {

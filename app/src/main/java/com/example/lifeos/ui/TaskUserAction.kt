@@ -11,7 +11,9 @@ import com.example.lifeos.domain.model.ProjectTaskColumn
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.model.TaskEditorDraft
 import com.example.lifeos.domain.usecase.SaveDecisionNoteRequest
+import com.example.lifeos.domain.TaskPlanningRules.Suggestion
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.YearMonth
 
@@ -30,6 +32,28 @@ sealed interface TaskUserAction {
     data object UserMessageShown : TaskUserAction
 
     data object AppResumed : TaskUserAction
+
+    data class SplitTaskWork(
+        val taskId: Long,
+        val start: LocalDate,
+        val count: Int,
+        val estimatedMinutes: Int,
+        val onResult: (Boolean) -> Unit,
+    ) : TaskUserAction
+
+    data class MutePlanningSuggestion(
+        val taskId: Long,
+        val suggestion: Suggestion,
+        val onResult: (Boolean) -> Unit,
+    ) : TaskUserAction
+
+    data class ApplyAlternateTaskTime(
+        val task: Task,
+        val slot: LocalDateTime,
+        val onResult: (Boolean) -> Unit,
+    ) : TaskUserAction
+
+    data class SaveTodayFocus(val date: LocalDate, val taskIds: List<Long>) : TaskUserAction
 
     data class NotificationCapabilityChanged(
         val notificationsGranted: Boolean,

@@ -32,6 +32,12 @@ enum class PlanPane {
     WEEK,
 }
 
+data class TodayFocusState(
+    val date: LocalDate,
+    val eligibleTasks: List<Task>,
+    val pinnedIds: List<Long>,
+)
+
 data class TaskUiState(
     val selectedDate: LocalDate = LocalDate.now(),
     val tasksForSelectedDate: List<Task> = emptyList(),
@@ -66,6 +72,7 @@ data class TaskUiState(
     val homeTab: HomeTab = HomeTab.TODAY,
     val planPane: PlanPane = PlanPane.CALENDAR,
     val todayHub: TodayHub = TodayHub(),
+    val todayFocus: TodayFocusState? = null,
     val selectionMode: Boolean = false,
     val selectedTaskIds: Set<Long> = emptySet(),
     val preferences: UserPreferences = UserPreferences(),

@@ -56,6 +56,7 @@ sealed interface TaskUserMessage {
     data class BackupImportSuccess(val count: Int) : TaskUserMessage
     data object BackupFailed : TaskUserMessage
     data object FocusSaveFailed : TaskUserMessage
+    data object TodayFocusSaveFailed : TaskUserMessage
     /** X2: oturum süresi göreve işlendi. */
     data class FocusTimeLogged(
         val sessionMinutes: Int,

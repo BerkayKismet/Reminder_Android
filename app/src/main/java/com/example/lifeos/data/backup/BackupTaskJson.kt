@@ -36,6 +36,8 @@ internal object BackupTaskJson {
                         icsEventKey = obj.optString("icsEventKey").takeIf { it.isNotBlank() },
                         decisionNote = obj.optJSONObject("decisionNote")?.let(DecisionNoteJson::fromJson),
                         decisionSourceId = obj.optLong("decisionSourceId").takeIf { it > 0 },
+                        workPartSourceId = obj.optLong("workPartSourceId").takeIf { it > 0 },
+                        mutedPlanningSuggestion = obj.optString("mutedPlanningSuggestion").takeIf { it.isNotBlank() },
                         isCompleted = obj.optBoolean("isCompleted", false),
                         isRepeating = obj.optBoolean("isRepeating", false),
                         repeatInterval = obj.optInt("repeatInterval", 0),
@@ -155,6 +157,8 @@ internal object BackupTaskJson {
             .put("icsEventKey", task.icsEventKey)
             .put("decisionNote", task.decisionNote?.let(DecisionNoteJson::toJson))
             .put("decisionSourceId", task.decisionSourceId)
+            .put("workPartSourceId", task.workPartSourceId)
+            .put("mutedPlanningSuggestion", task.mutedPlanningSuggestion)
             .put("hasNotification", task.hasNotification)
             .put(
                 "remindBeforeOffsets",

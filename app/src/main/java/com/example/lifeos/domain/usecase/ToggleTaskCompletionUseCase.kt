@@ -130,6 +130,8 @@ internal suspend fun TaskRepository.persistCompletion(
                     icsEventKey = null,
                     decisionNote = null,
                     decisionSourceId = null,
+                    workPartSourceId = null,
+                    mutedPlanningSuggestion = null,
                     date = nextDate,
                     deadlineDate = null,
                     createdAt = System.currentTimeMillis(),

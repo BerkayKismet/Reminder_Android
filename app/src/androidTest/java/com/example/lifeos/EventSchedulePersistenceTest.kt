@@ -80,6 +80,7 @@ class EventSchedulePersistenceTest {
                 TaskDatabase.MIGRATION_19_20,
                 TaskDatabase.MIGRATION_20_21,
                 TaskDatabase.MIGRATION_21_22,
+                TaskDatabase.MIGRATION_22_23,
             )
             .build()
 
@@ -105,6 +106,11 @@ class EventSchedulePersistenceTest {
                 old.execSQL("ALTER TABLE tasks DROP COLUMN contextReminderPolicy")
                 old.execSQL("ALTER TABLE tasks DROP COLUMN additionalPrerequisiteIds")
                 old.execSQL("ALTER TABLE projects DROP COLUMN milestones")
+                old.execSQL("ALTER TABLE goals DROP COLUMN progressHistory")
+                old.execSQL("ALTER TABLE tasks DROP COLUMN decisionNoteJson")
+                old.execSQL("ALTER TABLE tasks DROP COLUMN decisionSourceId")
+                old.execSQL("ALTER TABLE tasks DROP COLUMN workPartSourceId")
+                old.execSQL("ALTER TABLE tasks DROP COLUMN mutedPlanningSuggestion")
                 old.version = 13
             } finally {
                 old.close()
@@ -129,6 +135,8 @@ class EventSchedulePersistenceTest {
                 assertNull(restored.scheduleZoneId)
 
                 assertNull(restored.icsEventKey)
+                assertNull(restored.workPartSourceId)
+                assertNull(restored.mutedPlanningSuggestion)
                 assertEquals(ContextReminderPolicy(), restored.contextReminderPolicy)
                 val zoned = restored.copy(scheduleZoneId = "America/New_York", icsEventKey = "10:conference")
                 repository.updateTask(zoned)

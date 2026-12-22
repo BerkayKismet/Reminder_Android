@@ -42,6 +42,8 @@ object TaskCopyRules {
             icsEventKey = null,
             decisionNote = null,
             decisionSourceId = null,
+            workPartSourceId = null,
+            mutedPlanningSuggestion = null,
             date = targetDate,
             isCompleted = false,
             isRepeating = false,

@@ -33,6 +33,8 @@ fun TaskEntity.toDomain(): Task {
     return Task(
         decisionNote = DecisionNoteJson.decode(decisionNoteJson),
         decisionSourceId = decisionSourceId,
+        workPartSourceId = workPartSourceId,
+        mutedPlanningSuggestion = mutedPlanningSuggestion,
         id = id,
         title = title,
         description = description,
@@ -96,6 +98,8 @@ fun Task.toEntity(): TaskEntity {
     return TaskEntity(
         decisionNoteJson = DecisionNoteJson.encode(decisionNote),
         decisionSourceId = decisionSourceId,
+        workPartSourceId = workPartSourceId,
+        mutedPlanningSuggestion = mutedPlanningSuggestion,
         id = id,
         title = title,
         description = description,

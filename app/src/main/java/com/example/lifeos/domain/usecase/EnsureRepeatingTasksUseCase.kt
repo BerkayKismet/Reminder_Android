@@ -54,6 +54,8 @@ class EnsureRepeatingTasksUseCase @Inject constructor(
             icsEventKey = null,
             decisionNote = null,
             decisionSourceId = null,
+            workPartSourceId = null,
+            mutedPlanningSuggestion = null,
             date = date,
             deadlineDate = null,
             isCompleted = false,

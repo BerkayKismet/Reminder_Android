@@ -970,6 +970,19 @@
     <string name="today_backup_remind_mute">30 gün sorma</string>
     <string name="more_section_frequent">Sık kullanılan</string>
     <string name="more_section_other">Diğer</string>
+    <string name="today_focus_duration_any">Her süre</string>
+    <string name="today_focus_duration_limit">En fazla %1$d dk</string>
+    <string name="today_focus_energy_any">Her enerji düzeyi</string>
+    <string name="today_focus_energy_limit">Enerji · En fazla %1$s</string>
+    <string name="today_focus_no_match">Bu süre ve enerji seçimine uyan, başlayabileceğin bir görev yok.</string>
+    <string name="today_focus_relax">Filtreleri gevşet</string>
+    <string name="today_focus_manage">Odak listesini düzenle</string>
+    <string name="today_focus_choose_hint">Bugün için en fazla üç görev seç. Otomatik sıralamaya dönmek için seçimi temizleyip kaydet.</string>
+    <string name="today_focus_pin">Seçimi kaydet</string>
+    <string name="today_focus_pinned">Bugün için sabitlendi</string>
+    <string name="today_focus_reason_minutes">Tahmini süre %1$d dk</string>
+    <string name="today_focus_reason_energy">Enerji ihtiyacı %1$s</string>
+    <string name="today_focus_save_failed">Odak seçimi kaydedilemedi. Yeniden deneyebilirsin.</string>
     <string name="today_focus_title" tools:ignore="PluralsCandidate">Bugün odak · %1$d</string>
     <string name="today_later_title" tools:ignore="PluralsCandidate">Sonra · %1$d</string>
     <string name="evening_wind_down_card_title">Günü kapat</string>
@@ -1215,4 +1228,21 @@
     <string name="decision_source_unavailable">Kaynak not şu anda açılamıyor.</string>
     <string name="project_decision_notes">Proje notları</string>
     <string name="project_add_decision_note">Karar notu ekle</string>
+    <string name="task_planning_suggestion">Plan önerisi</string>
+    <string name="task_planning_split_suggestion">Bu görev %1$d kez ertelendi. Çalışmayı birkaç güne yayabilirsin.</string>
+    <string name="task_planning_time_suggestion">Bu görev %1$d kez ertelendi. Önerilen zaman %2$s.</string>
+    <string name="task_planning_slot">%1$s · %2$s</string>
+    <string name="task_planning_preview">Parçaları önizle</string>
+    <string name="task_planning_apply_time">Önerilen saate taşı</string>
+    <string name="task_planning_dismiss">Şimdi değil</string>
+    <string name="task_planning_mute">Bu öneriyi sustur</string>
+    <string name="task_planning_split">Çalışmayı günlere böl</string>
+    <string name="task_planning_split_help">Parçalar seçtiğin günden başlayarak art arda planlanır. Her parçayı ayrı tamamlayabilirsin. Ana görev açık kalır.</string>
+    <string name="task_planning_start">İlk çalışma günü</string>
+    <string name="task_planning_part_count">Parça sayısı</string>
+    <string name="task_planning_part">%1$s · %2$d dk</string>
+    <string name="task_planning_past_date">Bugünü veya ileri bir tarihi seç.</string>
+    <string name="task_planning_create_parts">Parçaları oluştur</string>
+    <string name="task_planning_open_source">Ana görevi aç</string>
+    <string name="task_planning_failed">İşlem uygulanamadı. Görev güncellenmiş olabilir. Yeniden dene.</string>
 </resources>

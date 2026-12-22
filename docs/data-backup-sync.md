@@ -5,7 +5,7 @@
 - Domain: saf Kotlin; `domain/model`, `domain/repository`. UseCase `operator fun invoke`. Calculator’lar pure. Tarih: `java.time`.
 - Entity + Dao yalnızca `data/local`. Mapping: `data/mapper/EntityMappers`.
 - Günlük kayıtlarını `journal_entries` tablosunda tut. Fatura ve abonelik hatırlatmalarında Finans alanındaki mevcut tekrarlayan görev modelini ve `CreateBillReminderUseCase` akışını kullan.
-- Room şeması değiştiğinde `TaskDatabase` sürümünü artır. 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 → 19 → 20 → 21 → 22 geçişleri mevcut kayıtları korur. Migration yolu olmayan sürümler için `fallbackToDestructiveMigration` geçerlidir. Veri sürekliliği için JSON yedek ve G1 eşitleme de kullanılabilir.
+- Room şeması değiştiğinde `TaskDatabase` sürümünü artır. 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 → 19 → 20 → 21 → 22 → 23 geçişleri mevcut kayıtları korur. Migration yolu olmayan sürümler için `fallbackToDestructiveMigration` geçerlidir. Veri sürekliliği için JSON yedek ve G1 eşitleme de kullanılabilir.
 - Gözlemlenen sorgularda `Flow`, tek seferlik sorgu ve yazmalarda `suspend` kullan. Kullanıcı tercihlerini DataStore’da tut.
 
 ## Yedek ve URI güvenliği
@@ -16,6 +16,8 @@
 - Tarihli hedef ilerlemesi ilgili hedefin Room kaydında ve v35 JSON yedeğinde saklanır. G1 aynı yedek yükünü kullanır. Önceki Room kayıtları ve yedekler boş geçmişle açılır ve tarihsiz başlangıç ilerlemesini korur.
 - Proje ve toplantı kararları, tekrar bakma tarihi ve görev bağlantıları mevcut `tasks` kayıtlarında saklanır. v36 JSON yedeği ve aynı yükü kullanan G1, not içeriğini ve iki yönlü bağlantılar için kayıt kimliklerini taşır. Önceki yedekler ve Room kayıtları boş karar alanlarıyla açılır.
 - Haftalık değerlendirmede geçilen kayıtların kimlikleri DataStore’da bu cihaza ait oturum ilerlemesi olarak tutulur. Görev ve proje düzenlemeleri mevcut Room, JSON yedeği ve G1 kapsamındadır. Değerlendirme oturumu JSON ve G1 kapsamı dışındadır.
+- Bugün odak sabitlemeleri, gün ve sıralı görev kimlikleriyle birlikte DataStore’da cihaz tercihi olarak tutulur. Görevlerin süre, enerji ve önkoşul alanları mevcut Room, JSON yedeği ve G1 kapsamındadır. Günlük sabitlemeler cihazda kalır.
+- Çalışma parçaları `tasks` kayıtlarıdır. Ana görev kimliği ve susturulan plan önerileri Room 23 ve JSON v37 alanlarında saklanır. G1 aynı yedek yükünü taşır. Önceki Room kayıtları ve yedekler boş planlama alanlarıyla açılır.
 - JSON yedek biçimi değiştiğinde `BackupFormats.VERSION` değerini artır. Yeni alanlara eski yedekler için varsayılan değer ver ve desteklenen sürümden daha yeni içeriği reddet.
 - Yeni ekleri ayrı konumlara yaz ve kayıtları `database.withTransaction` içinde değiştir. İşlem başarısız olursa yeni dosyaları temizle. Commit sonrası eski ekleri temizle ve alarmları yeniden planla.
 - Yedek ve klasör eşitleme hedeflerine kullanıcının seçtiği SAF `Uri` üzerinden eriş. Sonradan tekrar kullanılacak URI’ler için kalıcı erişim izni al. Ek dosyalarını uygulamaya özel depoda tut.

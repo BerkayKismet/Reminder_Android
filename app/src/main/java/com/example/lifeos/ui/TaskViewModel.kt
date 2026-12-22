@@ -8,6 +8,7 @@ import com.example.lifeos.domain.LifeReviewItem
 import com.example.lifeos.domain.SavedViewRules
 import com.example.lifeos.domain.ShareCaptureInput
 import com.example.lifeos.domain.TaskTagRules
+import com.example.lifeos.domain.TodayFocusRules
 import com.example.lifeos.domain.DailyCapacityCalculator
 import com.example.lifeos.domain.WeeklyDistributionPlanner
 import com.example.lifeos.domain.WeeklyInsight
@@ -30,9 +31,12 @@ import com.example.lifeos.domain.repository.LifeReviewProgressRepository
 import com.example.lifeos.domain.repository.ProjectRepository
 import com.example.lifeos.domain.repository.SavedViewRepository
 import com.example.lifeos.domain.repository.TaskRepository
+import com.example.lifeos.domain.repository.TodayFocusRepository
 import com.example.lifeos.domain.repository.TaskTemplateRepository
 import com.example.lifeos.domain.repository.UserPreferencesRepository
 import com.example.lifeos.domain.usecase.DecisionNoteConflict
+import com.example.lifeos.domain.scheduleZone
+import com.example.lifeos.domain.usecase.PlanTaskWorkUseCase
 import com.example.lifeos.domain.usecase.SaveDecisionNoteUseCase
 import com.example.lifeos.domain.usecase.DeleteTaskUseCase
 import com.example.lifeos.domain.usecase.EnsureRepeatingTasksUseCase
@@ -44,6 +48,7 @@ import com.example.lifeos.domain.usecase.MergeTaskTagsUseCase
 import com.example.lifeos.notification.AlarmScheduleResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import com.example.lifeos.domain.repository.WeeklyDistributionRepository
+import java.io.IOException
 import java.time.LocalDate
 import java.time.LocalDateTime
 import javax.inject.Inject
@@ -72,6 +77,7 @@ class TaskViewModel @Inject constructor(
     private val ensureRepeatingTasks: EnsureRepeatingTasksUseCase,
     private val getTaskStatsUseCase: GetTaskStatsUseCase,
     private val getTodayHubUseCase: GetTodayHubUseCase,
+    private val todayFocusRepository: TodayFocusRepository,
     private val getWeeklyInsightUseCase: GetWeeklyInsightUseCase,
     private val attachmentRepository: AttachmentRepository,
     private val userPreferencesRepository: UserPreferencesRepository,
@@ -80,6 +86,7 @@ class TaskViewModel @Inject constructor(
     private val getHealthHabitContextUseCase: GetHealthHabitContextUseCase,
     private val schedule: TaskScheduleSync,
     private val taskWrites: TaskWrites,
+    private val planTaskWork: PlanTaskWorkUseCase,
     private val saveDecisionNote: SaveDecisionNoteUseCase,
     private val deleteTaskUseCase: DeleteTaskUseCase,
     private val mergeTaskTagsUseCase: MergeTaskTagsUseCase,
@@ -185,13 +192,22 @@ class TaskViewModel @Inject constructor(
     private var lastNotificationsGranted: Boolean? = null
     private var lastExactAlarmsAllowed: Boolean? = null
 
+    private data class DatedTodayHub(
+        val date: LocalDate,
+        val hub: TodayHub,
+        val pinnedIds: List<Long>,
+    )
+
     private val todayHub = agendaAnchorDate.flatMapLatest { today ->
-        getTodayHubUseCase.observe(today)
+        combine(getTodayHubUseCase.observe(today), todayFocusRepository.observePinnedIds(today)) { hub, pins ->
+            DatedTodayHub(today, hub, pins)
+        }
     }
 
     private data class TaskFeed(
         val lists: TaskPlanLists,
         val hub: TodayHub,
+        val focus: TodayFocusState,
         val templates: List<TaskTemplate>,
         val activeTasks: List<Task>,
         val preferences: UserPreferences,
@@ -207,10 +223,15 @@ class TaskViewModel @Inject constructor(
         ) { templates, views -> templates to views },
         taskRepository.observeActiveTasks(),
         userPreferencesRepository.preferencesFlow,
-    ) { lists, hub, templatesAndViews, activeTasks, preferences ->
+    ) { lists, today, templatesAndViews, activeTasks, preferences ->
         TaskFeed(
             lists = lists,
-            hub = hub,
+            hub = today.hub,
+            focus = TodayFocusState(
+                date = today.date,
+                eligibleTasks = TodayFocusRules.eligibleTasks(today.hub.todayTasks, activeTasks),
+                pinnedIds = today.pinnedIds,
+            ),
             templates = templatesAndViews.first,
             activeTasks = activeTasks,
             preferences = preferences,
@@ -229,6 +250,7 @@ class TaskViewModel @Inject constructor(
             lists = feed.lists,
             plan = planState,
             todayHub = feed.hub,
+            todayFocus = feed.focus,
             activeTasks = feed.activeTasks,
             preferences = feed.preferences,
             templates = feed.templates,
@@ -270,6 +292,7 @@ class TaskViewModel @Inject constructor(
         lists: TaskPlanLists,
         plan: TaskPlanUiState,
         todayHub: TodayHub,
+        todayFocus: TodayFocusState,
         activeTasks: List<Task>,
         preferences: UserPreferences,
         templates: List<TaskTemplate>,
@@ -308,6 +331,7 @@ class TaskViewModel @Inject constructor(
         homeTab = homeTab,
         planPane = plan.pane,
         todayHub = todayHub,
+        todayFocus = todayFocus,
         selectionMode = selectionMode,
         selectedTaskIds = selectedTaskIds,
         preferences = preferences,
@@ -330,6 +354,35 @@ class TaskViewModel @Inject constructor(
                 controls.update { it.copy(userMessage = null) }
             }
             TaskUserAction.AppResumed -> onAppResumed()
+            is TaskUserAction.SaveTodayFocus -> saveTodayFocus(action)
+            is TaskUserAction.SplitTaskWork -> launchTaskPlanning(action.onResult) {
+                planTaskWork.split(
+                    action.taskId, action.start, action.count, action.estimatedMinutes, LocalDate.now(),
+                ).takeIf { it.isNotEmpty() }?.let {
+                    TaskWriteOutcome(reloadDates = true, refreshStats = true, refreshWidget = true)
+                }
+            }
+            is TaskUserAction.MutePlanningSuggestion -> launchTaskPlanning(action.onResult) {
+                if (planTaskWork.mute(action.taskId, action.suggestion)) TaskWriteOutcome() else null
+            }
+            is TaskUserAction.ApplyAlternateTaskTime -> launchTaskPlanning(action.onResult) {
+                val now = LocalDateTime.now(action.task.scheduleZone())
+                val move = planTaskWork.applyAlternateSlot(action.task.id, action.slot, now)
+                    ?: return@launchTaskPlanning null
+                try {
+                    taskWrites.planBlockMoved(move)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    TaskWriteOutcome(
+                        message = TaskUserMessage.TaskUpdatedAlarmSyncFailed,
+                        reloadDates = true,
+                        refreshStats = true,
+                        refreshWidget = true,
+                        syncGeofences = true,
+                    )
+                }
+            }
             is TaskUserAction.NotificationCapabilityChanged -> onNotificationCapabilityChanged(
                 notificationsGranted = action.notificationsGranted,
                 exactAlarmsAllowed = action.exactAlarmsAllowed,
@@ -713,6 +766,23 @@ class TaskViewModel @Inject constructor(
                 TaskWriteOutcome(message = message, reloadDates = true, refreshWidget = true, refreshStats = true),
             )
             action.onResult(DecisionNoteSaveStatus.SAVED)
+        }
+    }
+
+    private fun launchTaskPlanning(
+        onResult: (Boolean) -> Unit,
+        block: suspend () -> TaskWriteOutcome?,
+    ) {
+        viewModelScope.launch {
+            val outcome = try {
+                block()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            outcome?.let(::applyWriteOutcome)
+            onResult(outcome != null)
         }
     }
 
@@ -1202,6 +1272,19 @@ class TaskViewModel @Inject constructor(
                 pendingOpenToday = true,
                 pendingOpenJournal = true,
             )
+        }
+    }
+
+    private fun saveTodayFocus(action: TaskUserAction.SaveTodayFocus) {
+        val focus = uiState.value.todayFocus ?: return
+        if (action.date != focus.date || action.date != LocalDate.now()) return
+        val eligibleIds = focus.eligibleTasks.mapTo(hashSetOf(), Task::id)
+        viewModelScope.launch {
+            try {
+                todayFocusRepository.savePinnedIds(action.date, action.taskIds.filter(eligibleIds::contains))
+            } catch (_: IOException) {
+                showUserMessage(TaskUserMessage.TodayFocusSaveFailed)
+            }
         }
     }
 

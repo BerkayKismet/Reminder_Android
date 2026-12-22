@@ -235,9 +235,14 @@ private fun PlanTitleField(@StringRes label: Int, title: String, onChange: (Stri
 }
 
 @Composable
-private fun ProjectPlanDate(@StringRes label: Int, date: LocalDate, onChange: (LocalDate) -> Unit) {
+internal fun ProjectPlanDate(
+    @StringRes label: Int,
+    date: LocalDate,
+    enabled: Boolean = true,
+    onChange: (LocalDate) -> Unit,
+) {
     var picking by rememberSaveable { mutableStateOf(false) }
-    TextButton(onClick = { picking = true }) { NamedDate(stringResource(label), date) }
+    TextButton(enabled = enabled, onClick = { picking = true }) { NamedDate(stringResource(label), date) }
     if (picking) {
         val picker = rememberDatePickerState(
             initialSelectedDateMillis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),

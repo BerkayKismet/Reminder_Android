@@ -125,5 +125,7 @@ data class TaskEntity(
     val icsEventKey: String? = null,
     val decisionNoteJson: String? = null,
     val decisionSourceId: Long? = null,
+    val workPartSourceId: Long? = null,
+    val mutedPlanningSuggestion: String? = null,
     val repeatOptions: String? = null,
 )

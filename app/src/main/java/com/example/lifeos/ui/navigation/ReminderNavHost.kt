@@ -45,7 +45,9 @@ import com.example.lifeos.ui.TaskUserAction
 import com.example.lifeos.ui.TaskUserMessage
 import com.example.lifeos.ui.catalog.CatalogUiState
 import com.example.lifeos.ui.screens.AddTaskScreen
+import com.example.lifeos.domain.TaskPlanningRules
 import com.example.lifeos.ui.screens.DecisionNoteDialog
+import com.example.lifeos.ui.screens.SplitTaskWorkDialog
 import com.example.lifeos.ui.screens.DataSyncSection
 import com.example.lifeos.domain.model.SavedPlaceKeys
 import com.example.lifeos.ui.screens.AssetsScreen
@@ -624,6 +626,8 @@ fun ReminderNavHost(
             }
             val currentRecord = uiState.activeTasks.find { it.id == key.taskId } ?: editingTask
             var showDecisionNote by rememberSaveable(key.taskId) { mutableStateOf(false) }
+            var showSplitWork by rememberSaveable(key.taskId) { mutableStateOf(false) }
+            val workParts = uiState.activeTasks.filter { it.workPartSourceId == key.taskId }
             val openRelated = { task: Task ->
                 navigator.popEditorIfPresent()
                 navigator.navigate(EditTaskRoute(task.id))
@@ -636,6 +640,22 @@ fun ReminderNavHost(
                 },
                 onSaveTask = { onAction(TaskUserAction.UpdateTask(it)) },
                 recordTools = {
+                    if (currentRecord != null && workParts.isEmpty() && TaskPlanningRules.canSplit(currentRecord)) {
+                        TextButton(onClick = { showSplitWork = true }) {
+                            Text(stringResource(R.string.task_planning_split))
+                        }
+                    }
+                    workParts.forEach { part ->
+                        TextButton(onClick = { openRelated(part) }) { Text(part.title) }
+                    }
+                    val source = currentRecord?.workPartSourceId?.let { id ->
+                        uiState.activeTasks.find { it.id == id }
+                    }
+                    if (source != null) {
+                        TextButton(onClick = { openRelated(source) }) {
+                            Text(stringResource(R.string.task_planning_open_source))
+                        }
+                    }
                     when {
                         currentRecord?.kind == LifeItemKind.EVENT ||
                             (currentRecord?.kind == LifeItemKind.NOTE &&
@@ -703,6 +723,9 @@ fun ReminderNavHost(
                 onSaveDraft = { onAction(TaskUserAction.SaveTaskDraft(it)) },
                 onDiscardDraft = { onAction(TaskUserAction.DiscardTaskDraft) },
             )
+            if (showSplitWork && currentRecord != null) {
+                SplitTaskWorkDialog(currentRecord, onAction, onDismiss = { showSplitWork = false })
+            }
             if (showDecisionNote && currentRecord != null) {
                 DecisionNoteDialog(
                     source = currentRecord,

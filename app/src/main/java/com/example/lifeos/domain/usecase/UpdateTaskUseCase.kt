@@ -417,6 +417,8 @@ class UpdateTaskUseCase @Inject constructor(
             icsEventKey = null,
             decisionNote = null,
             decisionSourceId = null,
+            workPartSourceId = null,
+            mutedPlanningSuggestion = null,
             repeatOptions = task.repeatOptions.copy(scheduleOrigin = origin, scheduleFrom = from),
         ))
         taskRepository.assignSeriesId(inserted.id, inserted.id)

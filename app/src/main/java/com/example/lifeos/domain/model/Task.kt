@@ -103,6 +103,8 @@ data class Task(
     val icsEventKey: String? = null,
     val decisionNote: DecisionNote? = null,
     val decisionSourceId: Long? = null,
+    val workPartSourceId: Long? = null,
+    val mutedPlanningSuggestion: String? = null,
 ) {
     fun missesDeadline(today: LocalDate): Boolean {
         val deadline = deadlineDate ?: return false

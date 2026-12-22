@@ -764,6 +764,16 @@ fun HomeScreen(
                 }
             }
 
+            if (homeTab == HomeTab.TODAY && !uiState.selectionMode) {
+                item(key = "today_task_planning") {
+                    TodayTaskPlanningSuggestion(
+                        tasks = uiState.activeTasks,
+                        onAction = onAction,
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                    )
+                }
+            }
+
             item {
                 when (homeTab) {
                     HomeTab.TODAY -> {
@@ -771,6 +781,10 @@ fun HomeScreen(
                         val resources = LocalResources.current
                         TodayHubSection(
                             hub = uiState.todayHub,
+                            todayFocus = uiState.todayFocus,
+                            onSaveTodayFocus = { date, ids ->
+                                onAction(TaskUserAction.SaveTodayFocus(date, ids))
+                            },
                             categories = catalog.categories,
                             onToggleHabit = {
                                 onAction(TaskUserAction.ToggleHabitCompletion(it))

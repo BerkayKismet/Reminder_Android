@@ -56,6 +56,7 @@ object DatabaseModule {
                 TaskDatabase.MIGRATION_19_20,
                 TaskDatabase.MIGRATION_20_21,
                 TaskDatabase.MIGRATION_21_22,
+                TaskDatabase.MIGRATION_22_23,
             )
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
