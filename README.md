@@ -11,7 +11,7 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 | Bu README | Ürün özeti, tamamlanan özellikler, kurulum, izinler |
 | [AGENTS.md](AGENTS.md) | Proje mimarisi, kod sözleşmeleri ve IDE/ajan çalışma kuralları |
 
-Çekirdek + H–P + **Faz Q** (Q1–Q5) tamam. Room **18** (11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 geçişleri yerel veriyi korur), yedek **v32**. S1–S3, S5–S10, **T1**–**T11**, **X2**–**X3** eklendi.
+Çekirdek + H–P + **Faz Q** (Q1–Q5) tamam. Room **20** (11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 → 19 → 20 geçişleri yerel veriyi korur), yedek **v34**. S1–S3, S5–S10, **T1**–**T11**, **X2**–**X3** eklendi.
 
 ## Özellikler
 
@@ -44,6 +44,9 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 
 ### Organizasyon (Faz H) ve hedefler (Faz J)
 - **Projeler** (`projects` + `tasks.projectId`); form ve Bugün/Alanlar filtre
+- **Proje panosu ve beklenen yanıtlar (W-A).** Projeyi açıp Gelen, Sıradaki, Bekleyen ve Biten sütunları arasında kart menüsünden taşı. **Liste** aynı kayıtların güncel durumunu gösterir. **Bekleme kaydı ekle** ile kişi, tarih ve bildirim saatini seç. **Yanıt geldi** ile kaydı Gelen veya Sıradaki sütununa alırken takip uyarısını kapatabilirsin. Kişi ve tarih kayıtta kalır. Durum ve takip bilgileri mevcut JSON yedeği ve G1 eşitlemesiyle taşınır.
+- **Görev önkoşulları (W-B).** Görev formunda birden çok önkoşul seçebilir, açık ve tamamlanan bağlantıları görebilirsin. Proje panosu ile liste görünümü açık önkoşulları ve kalan sayıyı gösterir. Doğrudan veya dolaylı döngü oluşturan seçim kaydedilmez ve kaldırılacak bağlantı gösterilir. Eski tekli bağlantılar korunur.
+- **Kilometre taşları ve proje şablonu (W-C).** Proje ayrıntısında kilometre taşlarını oluştur, tek seferlik görevleri bağla ve kalan işleri gör. Ara teslim tarihi kayınca bağlı açık görevlerin plan ve son tarihleri kayıttan önce listelenir. **Şablondan proje oluştur** ile kaynak projenin en erken tarihini seçtiğin başlangıca taşı ve yeni tarihleri, kilometre taşlarını ve iç önkoşulları topluca önizle. Yeni proje açık görevler ve işaretlenmemiş kontrol listeleriyle başlar. Özel görevler, kişisel ekler, notlar ve proje dışı bağlantılar aktarılmaz.
 - **Hedefler** (`goals`: metrik, dönem, `categoryId`, isteğe bağlı `projectId` / `linkedHabitId`); ilerleme habit log veya proje görevlerinden
 - Alanlar dashboard: açık proje, hedef ilerleme, haftalık yük
 - Üst çubuktan tek global arama. Görev, kişi, varlık, proje, hedef, alan, **yer**, **liste**, **alt görev** ve **ek** sonuçları tür etiketiyle görünür; seçilen kayıt (veya ekin bağlı olduğu kayıt) açılır (T8). İlk 12 sonucun ötesindeki eşleşmeler **Daha fazla** ile açılır. Geri dönünce arama sorgusu korunur. Ayarlar, Yedek ve Yerler komutları Plan filtresinden bağımsız çalışır.
@@ -104,7 +107,7 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 
 ### Veri, yedek ve süreklilik
 - Room + DataStore, çevrimdışı çalışır. Geçiş tanımlanmayan şema değişikliklerinde veri sürekliliği yedek ve eşitlemeyle sağlanır.
-- JSON yedek **v32** ve G1 eşitleme kopyası, esnek tekrar kurallarını, ICS etkinlik kimliğini ve bağlam hatırlatmalarının gün, saat, tekrar ve yedek saat ayarlarını taşır. Tatil modu ve son bağlam uyarısı zamanı cihazda saklanır. Eski yedeklerde tekrarlar önceki kurallarıyla açılır. Plan saati, teslim tarihi ve tam gün bilgileri de yedeğe dahildir. .ics içe/dışa aktarma desteklenir.
+- JSON yedek **v34** ve G1 eşitleme kopyası, proje kilometre taşlarını, görev önkoşullarını, esnek tekrar kurallarını, ICS etkinlik kimliğini ve bağlam hatırlatmalarının gün, saat, tekrar ve yedek saat ayarlarını taşır. Tatil modu ve son bağlam uyarısı zamanı cihazda saklanır. Eski yedeklerde tekrarlar önceki kurallarıyla açılır. Plan saati, teslim tarihi ve tam gün bilgileri de yedeğe dahildir. .ics içe/dışa aktarma desteklenir.
 - Opt-in şifreli yedek (PBKDF2 + AES-GCM zarf). **Yedeği denetle** (S5): geri yüklemeden önce sürüm, tarih, kayıt/ek sayıları ve ek bütünlüğü (eksik/bozuk içerik) görünür; yanlış parola veya bozuk dosyada tekrar deneyebilir veya başka dosya seçebilirsin. Geri yükleme açık onayla başlar.
 - **Sürümlü yedekler** (S6): seçilen SAF klasöründe tarihli şifreli kopyalar listelenir; yeni kopya yazıldıktan sonra okunup doğrulanır. Doğrulama başarısızsa yalnızca yeni dosya silinir, son sağlam kopya korunur.
 - Opt-in sync: **SAF DocumentTree** veya **WebDAV** (varsayılan kapalı). WorkManager, uzak hedef boşsa veya kopya bu cihazın son gönderdiği ya da onaylayarak aldığı kopyaysa şifreli yedek gönderir. Diğer uzak kopyalar manuel inceleme bekler. Uzak kopyayı yerelde geri yüklemek için önizleme ve onay gerekir.

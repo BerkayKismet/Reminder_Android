@@ -114,6 +114,7 @@ data class TaskEntity(
     val projectId: Long? = null,
     val gtdStatus: GtdStatus = GtdStatus.INBOX,
     val blockedByTaskId: Long? = null,
+    val additionalPrerequisiteIds: String? = null,
     val subtasks: List<SubTask> = emptyList(),
     /** Soft-delete zamanı (epoch ms); null = aktif. */
     val deletedAt: Long? = null,

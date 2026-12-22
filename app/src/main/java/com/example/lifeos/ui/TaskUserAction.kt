@@ -6,6 +6,8 @@ import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.RoutineSlot
 import com.example.lifeos.domain.model.SavedView
+import com.example.lifeos.domain.model.Project
+import com.example.lifeos.domain.model.ProjectTaskColumn
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.model.TaskEditorDraft
 import java.time.LocalDate
@@ -66,6 +68,13 @@ sealed interface TaskUserAction {
     data object ClearSavedViewSelection : TaskUserAction
 
     data object ShowTaskEditor : TaskUserAction
+    data class ShowProjectWaitingEditor(val project: Project) : TaskUserAction
+    data class MoveProjectTask(
+        val projectId: Long,
+        val taskId: Long,
+        val column: ProjectTaskColumn,
+        val resolveResponse: Boolean = false,
+    ) : TaskUserAction
     /** T3: sistem paylaşımından düzenlenebilir taslak. */
     data class CaptureIncomingShare(val input: ShareCaptureInput) : TaskUserAction
     data class ExpandQuickAdd(val draft: QuickAddDraft) : TaskUserAction

@@ -27,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,7 +36,6 @@ import com.example.lifeos.R
 import com.example.lifeos.domain.model.Category
 import com.example.lifeos.domain.model.Project
 import com.example.lifeos.domain.model.ProjectStatus
-import com.example.lifeos.domain.model.Task
 import com.example.lifeos.ui.components.CatalogListScaffold
 import com.example.lifeos.ui.components.EmptyState
 
@@ -45,17 +43,14 @@ import com.example.lifeos.ui.components.EmptyState
 fun ProjectsScreen(
     projects: List<Project>,
     categories: List<Category>,
-    linkedTasksByProjectId: Map<Long, List<Task>>,
     onBack: () -> Unit,
     onUpsertProject: (Project) -> Unit,
     onArchiveProject: (Long) -> Unit,
-    onOpenTask: (Task) -> Unit,
+    onOpenProject: (Project) -> Unit,
     modifier: Modifier = Modifier,
-    initialRecordId: Long? = null,
 ) {
     var editing by remember { mutableStateOf<Project?>(null) }
     var isAdding by remember { mutableStateOf(value = false) }
-    var detailProjectId by rememberSaveable { mutableStateOf(initialRecordId) }
 
     CatalogListScaffold(
         title = stringResource(R.string.projects_title),
@@ -76,7 +71,7 @@ fun ProjectsScreen(
             ProjectRow(
                 project = project,
                 categoryName = categories.find { it.id == project.categoryId }?.name,
-                onOpen = { detailProjectId = project.id },
+                onOpen = { onOpenProject(project) },
                 onEdit = { editing = project },
             ) { onArchiveProject(project.id) }
         }
@@ -97,24 +92,6 @@ fun ProjectsScreen(
         }
     }
 
-    detailProjectId?.let { id ->
-        val project = projects.find { it.id == id }
-        if (project != null) {
-            LinkedItemsDialog(
-                title = project.title,
-                emptyLabel = stringResource(R.string.project_linked_tasks_empty),
-                tasks = linkedTasksByProjectId[id].orEmpty(),
-                onDismiss = {
-                    if (initialRecordId != null) onBack() else detailProjectId = null
-                },
-                onOpenTask = {
-                    detailProjectId = null
-                    onOpenTask(it)
-                },
-                sectionLabelRes = R.string.project_linked_tasks,
-            )
-        }
-    }
 }
 
 @Composable

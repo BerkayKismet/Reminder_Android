@@ -15,4 +15,5 @@ data class Project(
     val notes: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val isArchived: Boolean = false,
+    val milestones: List<ProjectMilestone> = emptyList(),
 )

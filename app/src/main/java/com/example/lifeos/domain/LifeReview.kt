@@ -5,6 +5,8 @@ import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Project
 import com.example.lifeos.domain.model.ProjectStatus
 import com.example.lifeos.domain.model.Task
+import com.example.lifeos.domain.model.isOpenPrerequisite
+import com.example.lifeos.domain.model.prerequisiteIds
 import java.time.LocalDate
 
 /**
@@ -38,9 +40,7 @@ object LifeReviewComposer {
         }
         val tasksById = tasks.associateBy { it.id }
         val blockedOpen = open.filter { task ->
-            val blockerId = task.blockedByTaskId ?: return@filter false
-            val blocker = tasksById[blockerId] ?: return@filter false
-            !blocker.isCompleted && !blocker.isArchived
+            task.prerequisiteIds.any { tasksById[it]?.isOpenPrerequisite == true }
         }
         val overdue = open.filter { date -> date.date?.isBefore(today) == true }
         val activeProjects = projects.filter { !it.isArchived && it.status == ProjectStatus.ACTIVE }

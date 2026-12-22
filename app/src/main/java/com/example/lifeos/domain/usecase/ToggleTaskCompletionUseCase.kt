@@ -1,5 +1,6 @@
 package com.example.lifeos.domain.usecase
 
+import com.example.lifeos.domain.model.ProjectTaskColumn
 import com.example.lifeos.domain.model.RepeatType
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.repository.TaskRepository
@@ -10,20 +11,25 @@ import javax.inject.Inject
 data class ToggleCompletionResult(
     val task: Task?,
     val isCompleted: Boolean,
-    /** Tamamlanmaya çalışırken engelleyen açık görev (uyarı için). */
-    val blockingTask: Task? = null,
+    val blockingTasks: List<Task> = emptyList(),
     val successor: Task? = null,
     val removedSuccessorId: Long? = null,
     val reopenConflict: Boolean = false,
 ) {
-    val isBlocked: Boolean get() = blockingTask != null
+    val isBlocked: Boolean get() = blockingTasks.isNotEmpty()
 }
+
+data class ProjectTaskMoveResult(
+    val previous: Task,
+    val completion: ToggleCompletionResult,
+    val cancelFollowUp: Boolean = false,
+)
 
 class ToggleTaskCompletionUseCase @Inject constructor(
     private val taskRepository: TaskRepository,
 ) {
     /**
-     * @param forceBlocked true ise [Task.blockedByTaskId] açık olsa da tamamlar.
+     * @param forceBlocked Açık önkoşullar varken tamamlamaya izin verir.
      */
     suspend operator fun invoke(
         taskId: Long,
@@ -34,17 +40,47 @@ class ToggleTaskCompletionUseCase @Inject constructor(
         val existing = taskRepository.getTaskById(taskId)
             ?: return@withTaskTransaction ToggleCompletionResult(task = null, isCompleted = isCompleted)
 
+        changeCompletion(existing, isCompleted, forceBlocked, completedOn)
+    }
+
+    suspend fun moveProjectTask(
+        projectId: Long,
+        taskId: Long,
+        column: ProjectTaskColumn,
+        resolveResponse: Boolean,
+    ): ProjectTaskMoveResult? = taskRepository.withTaskTransaction {
+        val existing = taskRepository.getTaskById(taskId)
+            ?.takeIf { it.projectId == projectId && ProjectTaskColumn.contains(it) }
+            ?: return@withTaskTransaction null
+        if (resolveResponse && !ProjectTaskColumn.isWaitingForPerson(existing)) {
+            return@withTaskTransaction null
+        }
+
+        val isCompleted = column == ProjectTaskColumn.DONE
+        val cancelFollowUp = resolveResponse && ProjectTaskColumn.hasFollowUp(existing)
+        val updated = existing.copy(
+            gtdStatus = column.status ?: existing.gtdStatus,
+            hasNotification = existing.hasNotification && !cancelFollowUp,
+        )
+        val result = if (isCompleted == existing.isCompleted) {
+            if (updated != existing) taskRepository.updateTask(updated)
+            ToggleCompletionResult(updated, isCompleted)
+        } else {
+            changeCompletion(updated, isCompleted, forceBlocked = false, completedOn = LocalDate.now())
+        }
+        ProjectTaskMoveResult(existing, result, cancelFollowUp)
+    }
+
+    private suspend fun changeCompletion(
+        existing: Task,
+        isCompleted: Boolean,
+        forceBlocked: Boolean,
+        completedOn: LocalDate,
+    ): ToggleCompletionResult {
         if (isCompleted && !forceBlocked) {
-            val blockerId = existing.blockedByTaskId
-            if (blockerId != null) {
-                val blocker = taskRepository.getTaskById(blockerId)
-                if (blocker != null && !blocker.isCompleted && !blocker.isArchived) {
-                    return@withTaskTransaction ToggleCompletionResult(
-                        task = existing,
-                        isCompleted = false,
-                        blockingTask = blocker,
-                    )
-                }
+            val blockers = taskRepository.openPrerequisites(existing)
+            if (blockers.isNotEmpty()) {
+                return ToggleCompletionResult(task = existing, isCompleted = false, blockingTasks = blockers)
             }
         }
 
@@ -56,7 +92,7 @@ class ToggleTaskCompletionUseCase @Inject constructor(
                 subtasks = existing.subtasks.map { it.copy(isCompleted = isCompleted) },
             )
         }
-        taskRepository.persistCompletion(existing, updated, completedOn)
+        return taskRepository.persistCompletion(existing, updated, completedOn)
     }
 }
 

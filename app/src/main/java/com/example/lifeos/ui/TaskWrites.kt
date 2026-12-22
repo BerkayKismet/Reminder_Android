@@ -14,6 +14,7 @@ import com.example.lifeos.domain.ShareCaptureRules
 import com.example.lifeos.domain.StagedShareAttachment
 import com.example.lifeos.domain.WriteAttemptRules
 import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.domain.model.ProjectTaskColumn
 import com.example.lifeos.domain.model.RoutineSlot
 import com.example.lifeos.domain.model.SubTask
 import com.example.lifeos.domain.model.Task
@@ -41,6 +42,7 @@ import com.example.lifeos.domain.usecase.ToggleSubTaskUseCase
 import com.example.lifeos.domain.usecase.ToggleTaskCompletionUseCase
 import com.example.lifeos.domain.usecase.ToggleCompletionResult
 import com.example.lifeos.domain.usecase.SeriesEditConflict
+import com.example.lifeos.domain.usecase.TaskPrerequisiteCycle
 import com.example.lifeos.domain.usecase.UpdateTaskUseCase
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -62,7 +64,7 @@ data class TaskWriteOutcome(
     val refreshWidget: Boolean = false,
     val syncGeofences: Boolean = false,
     val selectDate: LocalDate? = null,
-    val blockedCompletion: Pair<Task, Task>? = null,
+    val blockedCompletion: Pair<Task, List<Task>>? = null,
     val exitSelection: Boolean = false,
     /** T10: kısmi hatada seçimde kalacak kimlikler ([exitSelection] yerine). */
     val retainSelectionIds: Set<Long>? = null,
@@ -269,6 +271,8 @@ class TaskWrites @Inject constructor(
                 syncGeofences = true,
                 createdTaskId = taskId,
             )
+        } catch (cycle: TaskPrerequisiteCycle) {
+            TaskWriteOutcome(message = TaskUserMessage.PrerequisiteCycle(cycle.taskTitle, cycle.prerequisiteTitle))
         } catch (_: Throwable) {
             if (touchedTaskId != null) {
                 pendingFailedAddFingerprint = fingerprint
@@ -290,7 +294,7 @@ class TaskWrites @Inject constructor(
             return TaskWriteOutcome(message = TaskUserMessage.SeriesEditConflict)
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
             if (form.seriesScope == null &&
                 (existing.hasNotification || existing.contextReminderPolicy.locationFallbackAt != null) &&
                 !existing.isCompleted && !existing.isArchived
@@ -303,7 +307,14 @@ class TaskWrites @Inject constructor(
                     // The persisted record is still available for the next alarm sync.
                 }
             }
-            return TaskWriteOutcome(message = TaskUserMessage.TaskUpdateFailed)
+            return if (failure is TaskPrerequisiteCycle) {
+                TaskWriteOutcome(
+                    message = TaskUserMessage.PrerequisiteCycle(failure.taskTitle, failure.prerequisiteTitle),
+                    syncGeofences = form.seriesScope == null,
+                )
+            } else {
+                TaskWriteOutcome(message = TaskUserMessage.TaskUpdateFailed)
+            }
         }
 
         val message = try {
@@ -341,8 +352,50 @@ class TaskWrites @Inject constructor(
             isCompleted = isCompleted,
             forceBlocked = forceBlocked,
         )
-        if (result.isBlocked && (result.task != null) && (result.blockingTask != null)) {
-            return TaskWriteOutcome(blockedCompletion = result.task to result.blockingTask)
+        return completionOutcome(before, result, isCompleted)
+    }
+
+    suspend fun moveProjectTask(
+        projectId: Long,
+        taskId: Long,
+        column: ProjectTaskColumn,
+        resolveResponse: Boolean,
+    ): TaskWriteOutcome {
+        val move = try {
+            toggleTaskCompletionUseCase.moveProjectTask(projectId, taskId, column, resolveResponse)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return TaskWriteOutcome(message = TaskUserMessage.TaskUpdateFailed)
+        } ?: return TaskWriteOutcome(message = TaskUserMessage.TaskUpdateFailed)
+
+        val result = move.completion
+        return try {
+            if (move.previous.isCompleted != result.isCompleted || result.isBlocked || result.reopenConflict) {
+                completionOutcome(move.previous, result, column == ProjectTaskColumn.DONE)
+            } else {
+                if (move.cancelFollowUp) schedule.cancel(taskId)
+                TaskWriteOutcome(refreshStats = true, refreshWidget = true)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            TaskWriteOutcome(
+                message = TaskUserMessage.TaskUpdatedAlarmSyncFailed,
+                reloadDates = result.successor != null || result.removedSuccessorId != null,
+                refreshStats = true,
+                refreshWidget = true,
+            )
+        }
+    }
+
+    private fun completionOutcome(
+        before: Task?,
+        result: ToggleCompletionResult,
+        isCompleted: Boolean,
+    ): TaskWriteOutcome {
+        if (result.isBlocked && (result.task != null)) {
+            return TaskWriteOutcome(blockedCompletion = result.task to result.blockingTasks)
         }
         if (result.reopenConflict) return TaskWriteOutcome(message = TaskUserMessage.RepeatReopenConflict)
         syncCompletionSchedule(result)
@@ -651,8 +704,8 @@ class TaskWrites @Inject constructor(
     ): TaskWriteOutcome {
         val result = toggleSubTaskUseCase(taskId, subTaskId, isCompleted)
         val task = result.task ?: return TaskWriteOutcome()
-        if (result.isBlocked && (result.blockingTask != null)) {
-            return TaskWriteOutcome(blockedCompletion = task to result.blockingTask)
+        if (result.isBlocked) {
+            return TaskWriteOutcome(blockedCompletion = task to result.blockingTasks)
         }
         val completion = result.completion ?: return TaskWriteOutcome()
         if (completion.reopenConflict) return TaskWriteOutcome(message = TaskUserMessage.RepeatReopenConflict)
@@ -929,13 +982,13 @@ class TaskWrites @Inject constructor(
 
     suspend fun completeSelected(ids: Set<Long>): TaskWriteOutcome {
         if (ids.isEmpty()) return TaskWriteOutcome()
-        var blocked: Pair<Task, Task>? = null
+        var blocked: Pair<Task, List<Task>>? = null
         var createdSuccessor = false
         ids.forEach { taskId ->
             val result = toggleTaskCompletionUseCase(taskId, isCompleted = true)
-            if (result.isBlocked && (result.task != null) && (result.blockingTask != null)) {
+            if (result.isBlocked && (result.task != null)) {
                 if (blocked == null) {
-                    blocked = result.task to result.blockingTask
+                    blocked = result.task to result.blockingTasks
                 }
                 return@forEach
             }

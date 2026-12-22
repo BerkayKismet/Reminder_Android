@@ -52,6 +52,7 @@ data class AddTaskForm(
     val projectId: Long? = null,
     val gtdStatus: GtdStatus = GtdStatus.INBOX,
     val blockedByTaskId: Long? = null,
+    val additionalPrerequisiteIds: List<Long> = emptyList(),
     val subtasks: List<SubTask> = emptyList(),
     val planTime: LocalTime? = null,
     val deadlineDate: LocalDate? = null,
@@ -103,6 +104,7 @@ fun AddTaskForm.toAddTaskParams(dateOverride: LocalDate? = this.date): AddTaskPa
     projectId = projectId,
     gtdStatus = gtdStatus,
     blockedByTaskId = blockedByTaskId,
+    additionalPrerequisiteIds = additionalPrerequisiteIds,
     subtasks = subtasks,
 )
 
@@ -150,5 +152,6 @@ fun AddTaskForm.toUpdateTaskParams(existing: Task): UpdateTaskParams = UpdateTas
     projectId = projectId,
     gtdStatus = gtdStatus,
     blockedByTaskId = blockedByTaskId,
+    additionalPrerequisiteIds = additionalPrerequisiteIds,
     subtasks = subtasks,
 )

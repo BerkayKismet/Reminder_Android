@@ -63,7 +63,7 @@ data class TaskUiState(
     val showLifeReview: Boolean = false,
     val lifeReview: LifeReview? = null,
     /** Tamamlanmaya çalışılan görev engellenmiş; kullanıcı onayı bekleniyor. */
-    val pendingBlockedCompletion: Pair<Task, Task>? = null,
+    val pendingBlockedCompletion: Pair<Task, List<Task>>? = null,
     val itemKindFilter: LifeItemKind? = null,
     val homeTab: HomeTab = HomeTab.TODAY,
     val planPane: PlanPane = PlanPane.CALENDAR,

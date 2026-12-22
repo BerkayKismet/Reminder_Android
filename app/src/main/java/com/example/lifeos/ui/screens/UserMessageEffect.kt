@@ -113,6 +113,7 @@ internal fun UserMessageEffect(
     userMessage?.let { message ->
         LaunchedEffect(message) {
             when (message) {
+                is TaskUserMessage.PrerequisiteCycle -> return@LaunchedEffect
                 is TaskUserMessage.PlanBlockMoved -> {
                     val result = snackbarHostState.showSnackbar(
                         message = resources.getString(R.string.plan_block_moved),

@@ -36,6 +36,13 @@ class DefaultProjectRepository @Inject constructor(
     override suspend fun updateProject(project: Project) =
         projectDao.updateProject(project.toEntity())
 
+    override suspend fun updateProjectDetails(project: Project) = project.toEntity().let {
+        projectDao.updateProjectDetails(
+            it.id, it.title, it.categoryId, it.status, it.targetDate,
+            it.notes, it.createdAt, it.isArchived,
+        )
+    }
+
     override suspend fun archiveProject(id: Long, archived: Boolean) =
         projectDao.updateArchived(id, archived)
 

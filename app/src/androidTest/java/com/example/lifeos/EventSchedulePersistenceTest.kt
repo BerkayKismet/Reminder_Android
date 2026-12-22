@@ -7,11 +7,16 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.lifeos.data.backup.BackupTaskJson
 import com.example.lifeos.data.local.TaskDatabase
 import com.example.lifeos.data.local.entity.CategoryEntity
+import com.example.lifeos.data.local.entity.ProjectEntity
+import com.example.lifeos.data.mapper.toDomain
+import com.example.lifeos.data.mapper.toEntity
 import com.example.lifeos.data.repository.DefaultTaskRepository
 import com.example.lifeos.domain.model.ContextReminderPolicy
 import com.example.lifeos.domain.model.ContextTriggerType
 import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.domain.model.ProjectMilestone
 import com.example.lifeos.domain.model.Task
+import com.example.lifeos.domain.model.prerequisiteIds
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
@@ -50,6 +55,16 @@ class EventSchedulePersistenceTest {
     }
 
     @Test
+    fun backupPreservesMultiplePrerequisitesAndReadsLegacySingleLink() {
+        val linked = event.copy(blockedByTaskId = 2L, additionalPrerequisiteIds = listOf(3L, 4L))
+        val restored = BackupTaskJson.tasksFrom(BackupTaskJson.tasksToJson(listOf(linked))).single()
+        assertEquals(listOf(2L, 3L, 4L), restored.prerequisiteIds)
+
+        val legacy = JSONArray("""[{"id":1,"title":"Görev","categoryId":1,"blockedByTaskId":2}]""")
+        assertEquals(listOf(2L), BackupTaskJson.tasksFrom(legacy).single().prerequisiteIds)
+    }
+
+    @Test
     fun migrationPreservesAnExistingTimedEvent() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val name = "event-migration-${UUID.randomUUID()}.db"
@@ -61,6 +76,8 @@ class EventSchedulePersistenceTest {
                 TaskDatabase.MIGRATION_15_16,
                 TaskDatabase.MIGRATION_16_17,
                 TaskDatabase.MIGRATION_17_18,
+                TaskDatabase.MIGRATION_18_19,
+                TaskDatabase.MIGRATION_19_20,
             )
             .build()
 
@@ -68,7 +85,10 @@ class EventSchedulePersistenceTest {
             val original = openDatabase()
             try {
                 original.categoryDao().insertCategory(CategoryEntity(id = 1L, name = "Events", color = 0L))
-                DefaultTaskRepository(original).insertTask(timedEvent)
+                original.projectDao().insertProject(ProjectEntity(id = 1L, title = "Legacy", categoryId = 1L))
+                val repository = DefaultTaskRepository(original)
+                repository.insertTask(Task(id = 2L, title = "Önkoşul", categoryId = 1L))
+                repository.insertTask(timedEvent.copy(blockedByTaskId = 2L))
             } finally {
                 original.close()
             }
@@ -81,6 +101,8 @@ class EventSchedulePersistenceTest {
                 old.execSQL("ALTER TABLE tasks DROP COLUMN scheduleZoneId")
                 old.execSQL("ALTER TABLE tasks DROP COLUMN icsEventKey")
                 old.execSQL("ALTER TABLE tasks DROP COLUMN contextReminderPolicy")
+                old.execSQL("ALTER TABLE tasks DROP COLUMN additionalPrerequisiteIds")
+                old.execSQL("ALTER TABLE projects DROP COLUMN milestones")
                 old.version = 13
             } finally {
                 old.close()
@@ -88,9 +110,18 @@ class EventSchedulePersistenceTest {
 
             val migrated = openDatabase()
             try {
+                val projectDao = migrated.projectDao()
+                val project = checkNotNull(projectDao.getProjectById(1L)).toDomain()
+                assertEquals("Legacy", project.title)
+                assertEquals(emptyList<ProjectMilestone>(), project.milestones)
+                val milestone = ProjectMilestone("m", "Ara teslim", start, listOf(timedEvent.id))
+                projectDao.updateProject(project.copy(milestones = listOf(milestone)).toEntity())
+                assertEquals(listOf(milestone), projectDao.getProjectById(1L)?.toDomain()?.milestones)
+
                 val repository = DefaultTaskRepository(migrated)
                 val restored = checkNotNull(repository.getTaskById(timedEvent.id))
                 assertEquals(timedEvent.planTime, restored.planTime)
+                assertEquals(listOf(2L), restored.prerequisiteIds)
                 assertEquals(start, restored.date)
                 assertNull(restored.allDayEventDays)
                 assertNull(restored.scheduleZoneId)

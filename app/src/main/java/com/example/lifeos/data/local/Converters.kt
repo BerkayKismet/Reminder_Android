@@ -1,6 +1,8 @@
 package com.example.lifeos.data.local
 
 import androidx.room.TypeConverter
+import com.example.lifeos.data.mapper.ProjectMilestoneJson
+import com.example.lifeos.domain.model.ProjectMilestone
 import com.example.lifeos.domain.model.AssetType
 import com.example.lifeos.domain.model.ContextTriggerType
 import com.example.lifeos.domain.model.GoalPeriod
@@ -17,6 +19,14 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 class Converters {
+    @TypeConverter
+    fun fromProjectMilestones(value: List<ProjectMilestone>?): String? =
+        value?.let { ProjectMilestoneJson.encode(it).toString() }
+
+    @TypeConverter
+    fun toProjectMilestones(value: String?): List<ProjectMilestone>? =
+        value?.let { ProjectMilestoneJson.decode(JSONArray(it)) }
+
     @TypeConverter
     fun fromAssetType(type: AssetType?): String? = type?.name
 

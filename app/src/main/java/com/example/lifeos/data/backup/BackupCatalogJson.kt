@@ -14,6 +14,7 @@ import com.example.lifeos.domain.model.ProjectStatus
 import com.example.lifeos.domain.model.SharedList
 import com.example.lifeos.domain.model.SharedListMembership
 import java.time.LocalDate
+import com.example.lifeos.data.mapper.ProjectMilestoneJson
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -158,6 +159,7 @@ internal object BackupCatalogJson {
                             obj.optString("status", ProjectStatus.ACTIVE.name),
                         ),
                         targetDate = obj.optLocalDate("targetDate"),
+                        milestones = ProjectMilestoneJson.decode(obj.optJSONArray("milestones")),
                         notes = obj.optString("notes").trim().takeIf { it.isNotEmpty() },
                         createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
                         isArchived = obj.optBoolean("isArchived", false),
@@ -279,6 +281,7 @@ internal object BackupCatalogJson {
             .put("categoryId", project.categoryId)
             .put("status", project.status.name)
             .put("targetDate", project.targetDate?.toString())
+            .put("milestones", ProjectMilestoneJson.encode(project.milestones))
             .put("notes", project.notes)
             .put("createdAt", project.createdAt)
             .put("isArchived", project.isArchived)

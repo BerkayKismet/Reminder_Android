@@ -249,6 +249,7 @@ class AddTaskEditorStateTest {
             personId = 2L,
             projectId = 3L,
             blockedByTaskId = 4L,
+            additionalPrerequisiteIds = listOf(6L, 8L),
         )
         val state = createAddTaskEditorState(
             editingTask = task,
@@ -270,6 +271,7 @@ class AddTaskEditorStateTest {
         assertEquals(2L, form.personId)
         assertEquals(3L, form.projectId)
         assertEquals(4L, form.blockedByTaskId)
+        assertEquals(listOf(6L, 8L), form.additionalPrerequisiteIds)
     }
 
     private fun reminderState(trigger: ContextTriggerType): AddTaskEditorState {

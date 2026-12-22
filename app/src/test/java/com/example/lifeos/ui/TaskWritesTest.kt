@@ -9,9 +9,11 @@ import com.example.lifeos.domain.attachment.ContentAttachmentReader
 import com.example.lifeos.domain.model.Attachment
 import com.example.lifeos.domain.model.Category
 import com.example.lifeos.domain.model.Goal
+import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.HabitCompletion
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Place
+import com.example.lifeos.domain.model.ProjectTaskColumn
 import com.example.lifeos.domain.model.RepeatOptions
 import com.example.lifeos.domain.model.RepeatType
 import com.example.lifeos.domain.model.SubTask
@@ -657,6 +659,144 @@ class TaskWritesTest {
         assertEquals(setOf(selected.id, following.id), schedule.cancelled.toSet())
         assertEquals(listOf(selected.date, following.date), schedule.scheduled.map { it.date })
         assertTrue(schedule.scheduled.all { it.notificationTime == LocalTime.of(10, 0) })
+    }
+
+    @Test
+    fun updateRejectsIndirectPrerequisiteCycleAndAllowsCorrectedSave() = runBlocking {
+        val (tasks, writes, _) = harness()
+        val task = tasks.insertTask(Task(title = "Teklif", date = date, categoryId = 1))
+        val middle = tasks.insertTask(Task(title = "Onay", categoryId = 1, blockedByTaskId = task.id))
+        val cyclic = tasks.insertTask(Task(title = "Gönderim", categoryId = 1, blockedByTaskId = middle.id))
+        val valid = tasks.insertTask(Task(title = "Dosya", categoryId = 1))
+        val secondValid = tasks.insertTask(Task(title = "Taslak", categoryId = 1))
+        val form = AddTaskForm(
+            title = task.title,
+            date = task.date,
+            categoryId = task.categoryId,
+            blockedByTaskId = valid.id,
+            additionalPrerequisiteIds = listOf(cyclic.id, secondValid.id),
+            isRepeating = false,
+            repeatInterval = 0,
+            repeatType = RepeatType.NONE,
+            notificationTime = task.notificationTime,
+            hasNotification = false,
+        )
+
+        val rejected = writes.update(form, task)
+
+        assertFalse(rejected.closeEditor)
+        assertEquals(TaskUserMessage.PrerequisiteCycle(task.title, cyclic.title), rejected.message)
+        assertEquals(task, tasks.getTaskById(task.id))
+
+        val corrected = writes.update(form.copy(additionalPrerequisiteIds = listOf(secondValid.id)), task)
+
+        assertTrue(corrected.closeEditor)
+        val saved = checkNotNull(tasks.getTaskById(task.id))
+        assertEquals(valid.id, saved.blockedByTaskId)
+        assertEquals(listOf(secondValid.id), saved.additionalPrerequisiteIds)
+    }
+
+    @Test
+    fun projectMoveUpdatesTheSameRecordAndLeavesItsAlarmAlone() = runBlocking {
+        val (tasks, writes, schedule) = harness()
+        val incoming = tasks.insertTask(Task(title = "Teklif", date = date, categoryId = 1, projectId = 7))
+        assertEquals(ProjectTaskColumn.INBOX, ProjectTaskColumn.of(incoming))
+
+        writes.moveProjectTask(7, incoming.id, ProjectTaskColumn.WAITING, resolveResponse = false)
+
+        val saved = tasks.getAllTasks().single()
+        assertEquals(incoming.copy(gtdStatus = GtdStatus.WAITING), saved)
+        assertEquals(ProjectTaskColumn.WAITING, ProjectTaskColumn.of(saved))
+        assertTrue(schedule.cancelled.isEmpty())
+    }
+
+    @Test
+    fun projectResponseCancelsFollowUpAndPreservesThePersonAndDate() = runBlocking {
+        val (tasks, writes, schedule) = harness()
+        val time = LocalTime.of(15, 30)
+        val added = writes.add(
+            form = AddTaskForm(
+                title = "Teklif",
+                isRepeating = false,
+                repeatInterval = 0,
+                repeatType = RepeatType.NONE,
+                notificationTime = time,
+                hasNotification = true,
+                categoryId = 1,
+                projectId = 7,
+                personId = 3,
+                gtdStatus = GtdStatus.WAITING,
+            ),
+            date = date,
+        )
+        val waiting = tasks.getAllTasks().single()
+        assertTrue(added.closeEditor)
+        assertEquals(date, waiting.date)
+        assertEquals(time, waiting.notificationTime)
+        assertEquals(3L, waiting.personId)
+        assertEquals(7L, waiting.projectId)
+        assertTrue(ProjectTaskColumn.hasFollowUp(waiting))
+        assertEquals(listOf(waiting), schedule.scheduled)
+
+        writes.moveProjectTask(7, waiting.id, ProjectTaskColumn.NEXT, resolveResponse = true)
+
+        val saved = tasks.getAllTasks().single()
+        assertEquals(waiting.copy(gtdStatus = GtdStatus.NEXT, hasNotification = false), saved)
+        assertEquals(ProjectTaskColumn.NEXT, ProjectTaskColumn.of(saved))
+        assertEquals(listOf(waiting.id), schedule.cancelled)
+        assertEquals(listOf(waiting), schedule.scheduled)
+    }
+
+    @Test
+    fun projectCompletionHonorsBlockersAndCanMoveAReopenedTask() = runBlocking {
+        val (tasks, writes, _) = harness()
+        val blocker = tasks.insertTask(Task(title = "Onay", categoryId = 1))
+        val task = tasks.insertTask(
+            Task(title = "Teklif", categoryId = 1, projectId = 7, blockedByTaskId = blocker.id),
+        )
+
+        val blocked = writes.moveProjectTask(7, task.id, ProjectTaskColumn.DONE, resolveResponse = false)
+        assertEquals(task to listOf(blocker), blocked.blockedCompletion)
+        assertEquals(task, tasks.getTaskById(task.id))
+
+        writes.updateCompletion(blocker.id, isCompleted = true, forceBlocked = false)
+        writes.moveProjectTask(7, task.id, ProjectTaskColumn.DONE, resolveResponse = false)
+        assertEquals(ProjectTaskColumn.DONE, ProjectTaskColumn.of(requireNotNull(tasks.getTaskById(task.id))))
+
+        writes.moveProjectTask(7, task.id, ProjectTaskColumn.NEXT, resolveResponse = false)
+        assertEquals(task.copy(gtdStatus = GtdStatus.NEXT), tasks.getTaskById(task.id))
+    }
+
+    @Test
+    fun projectMoveCanBeRetriedAfterAWriteFailureWithoutCancellingTheAlarmEarly() = runBlocking {
+        var failUpdate = true
+        val repository = object : FakeTaskRepository() {
+            override suspend fun updateTask(task: Task) {
+                if (failUpdate) error("write failed")
+                super.updateTask(task)
+            }
+        }
+        val (tasks, writes, schedule) = harness(repository)
+        val waiting = tasks.insertTask(
+            Task(
+                title = "Teklif",
+                date = date,
+                categoryId = 1,
+                projectId = 7,
+                personId = 3,
+                gtdStatus = GtdStatus.WAITING,
+            ),
+        )
+
+        val failed = writes.moveProjectTask(7, waiting.id, ProjectTaskColumn.NEXT, resolveResponse = true)
+        assertEquals(TaskUserMessage.TaskUpdateFailed, failed.message)
+        assertEquals(waiting, tasks.getTaskById(waiting.id))
+        assertTrue(schedule.cancelled.isEmpty())
+
+        failUpdate = false
+        writes.moveProjectTask(7, waiting.id, ProjectTaskColumn.NEXT, resolveResponse = true)
+        assertEquals(waiting.copy(gtdStatus = GtdStatus.NEXT, hasNotification = false), tasks.getTaskById(waiting.id))
+        assertEquals(listOf(waiting.id), schedule.cancelled)
     }
 
     private data class Harness(

@@ -111,7 +111,10 @@ fun AddTaskScreen(
 ) {
     val isEditing = editingTask != null
     var draftBannerVisible by rememberSaveable(editingTask?.id, restoredDraft?.updatedAtEpochMillis) {
-        mutableStateOf(restoredDraft != null && quickAddDraft == null && shareCaptureDraft == null)
+        mutableStateOf(
+            restoredDraft != null && restoredDraft.updatedAtEpochMillis > 0 &&
+                quickAddDraft == null && shareCaptureDraft == null,
+        )
     }
     val state = remember(
         editingTask?.id,
@@ -381,6 +384,7 @@ fun AddTaskScreen(
                                 state.selectedSharedListId = reset.selectedSharedListId
                                 state.selectedProjectId = reset.selectedProjectId
                                 state.blockedByTaskId = reset.blockedByTaskId
+                                state.additionalPrerequisiteIds = reset.additionalPrerequisiteIds
                                 state.newSubtaskTitle = ""
                             },
                         ) {

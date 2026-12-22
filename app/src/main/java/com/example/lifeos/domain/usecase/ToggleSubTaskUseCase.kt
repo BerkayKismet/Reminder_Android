@@ -7,11 +7,10 @@ import javax.inject.Inject
 
 data class ToggleSubTaskResult(
     val task: Task?,
-    /** Parent would complete but is blocked by this open task. */
-    val blockingTask: Task? = null,
+    val blockingTasks: List<Task> = emptyList(),
     val completion: ToggleCompletionResult? = null,
 ) {
-    val isBlocked: Boolean get() = blockingTask != null
+    val isBlocked: Boolean get() = blockingTasks.isNotEmpty()
 }
 
 class ToggleSubTaskUseCase @Inject constructor(
@@ -29,17 +28,11 @@ class ToggleSubTaskUseCase @Inject constructor(
         }
         val allDone = updatedSubtasks.isNotEmpty() && updatedSubtasks.all { it.isCompleted }
         if (allDone) {
-            val blockerId = task.blockedByTaskId
-            if (blockerId != null) {
-                val blocker = taskRepository.getTaskById(blockerId)
-                if (blocker != null && !blocker.isCompleted && !blocker.isArchived) {
-                    val updated = task.copy(
-                        subtasks = updatedSubtasks,
-                        isCompleted = false,
-                    )
-                    taskRepository.updateTask(updated)
-                    return@withTaskTransaction ToggleSubTaskResult(task = updated, blockingTask = blocker)
-                }
+            val blockers = taskRepository.openPrerequisites(task)
+            if (blockers.isNotEmpty()) {
+                val updated = task.copy(subtasks = updatedSubtasks, isCompleted = false)
+                taskRepository.updateTask(updated)
+                return@withTaskTransaction ToggleSubTaskResult(task = updated, blockingTasks = blockers)
             }
         }
         val updated = task.copy(

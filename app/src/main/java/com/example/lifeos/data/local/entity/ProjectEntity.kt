@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.example.lifeos.domain.model.ProjectMilestone
 import com.example.lifeos.domain.model.ProjectStatus
 import java.time.LocalDate
 
@@ -34,4 +35,5 @@ data class ProjectEntity(
     val notes: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val isArchived: Boolean = false,
+    val milestones: List<ProjectMilestone>? = null,
 )

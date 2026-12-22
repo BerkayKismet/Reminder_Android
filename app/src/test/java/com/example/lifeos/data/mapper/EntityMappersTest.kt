@@ -92,6 +92,7 @@ class EntityMappersTest {
             projectId = 4L,
             gtdStatus = GtdStatus.NEXT,
             blockedByTaskId = 9L,
+            additionalPrerequisiteIds = listOf(10L, 11L),
             subtasks = listOf(SubTask(id = "a", title = "Dial")),
         )
 
@@ -100,6 +101,8 @@ class EntityMappersTest {
 
         assertEquals(5L, restored.id)
         assertEquals("Call", restored.title)
+        assertEquals(9L, restored.blockedByTaskId)
+        assertEquals(listOf(10L, 11L), restored.additionalPrerequisiteIds)
         assertEquals(LocalTime.of(9, 15), restored.notificationTime)
         assertEquals(LocalTime.of(10, 0), restored.planTime)
         assertEquals(3, restored.allDayEventDays)

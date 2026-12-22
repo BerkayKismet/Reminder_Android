@@ -7,11 +7,13 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Today
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
@@ -59,6 +61,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.lifeos.ui.screens.PeopleScreen
 import com.example.lifeos.ui.screens.PlacesScreen
+import com.example.lifeos.ui.screens.BlockedCompletionDialog
+import com.example.lifeos.ui.catalog.ProjectPlanningViewModel
+import com.example.lifeos.ui.screens.ProjectTasksScreen
 import com.example.lifeos.ui.screens.ProjectsScreen
 import com.example.lifeos.ui.screens.SettingsScreen
 import com.example.lifeos.ui.screens.SharedListsScreen
@@ -497,17 +502,34 @@ fun ReminderNavHost(
             )
         }
         entry<ProjectsRoute> { key ->
-            ProjectsScreen(
-                projects = key.recordId?.let { id -> catalog.projects.filter { it.id == id } }
-                    ?: catalog.projects,
-                categories = catalog.categories,
-                linkedTasksByProjectId = taskLinks.byProjectId,
-                initialRecordId = key.recordId,
-                onBack = dropUnlessResumed { navigator.goBack() },
-                onUpsertProject = { onCatalogAction(CatalogUserAction.UpsertProject(it)) },
-                onArchiveProject = { onCatalogAction(CatalogUserAction.ArchiveProject(it)) },
-                onOpenTask = { task -> onAction(TaskUserAction.ShowEditTaskDialog(task)) },
-            )
+            val project = catalog.projects.find { it.id == key.recordId }
+            val onBack = dropUnlessResumed { navigator.goBack() }
+            if (project == null) {
+                ProjectsScreen(
+                    projects = if (key.recordId == null) catalog.projects else emptyList(),
+                    categories = catalog.categories,
+                    onBack = onBack,
+                    onUpsertProject = { onCatalogAction(CatalogUserAction.UpsertProject(it)) },
+                    onArchiveProject = { onCatalogAction(CatalogUserAction.ArchiveProject(it)) },
+                    onOpenProject = { navigator.navigate(ProjectsRoute(it.id)) },
+                )
+            } else {
+                val planning: ProjectPlanningViewModel = hiltViewModel()
+                ProjectTasksScreen(
+                    project = project,
+                    planning = planning,
+                    onOpenProject = { navigator.navigate(ProjectsRoute(it)) },
+                    tasks = taskLinks.byProjectId[project.id].orEmpty(),
+                    linkableTasks = uiState.activeTasks,
+                    people = catalog.people,
+                    onBack = onBack,
+                    onAddWaiting = { onAction(TaskUserAction.ShowProjectWaitingEditor(project)) },
+                    onOpenTask = { onAction(TaskUserAction.ShowEditTaskDialog(it)) },
+                    onMoveTask = { taskId, column, resolveResponse ->
+                        onAction(TaskUserAction.MoveProjectTask(project.id, taskId, column, resolveResponse))
+                    },
+                )
+            }
         }
         entry<GoalsRoute> { key ->
             GoalsScreen(
@@ -713,6 +735,37 @@ fun ReminderNavHost(
             snackbarHostState = settingsSnackbarHostState,
             onMessageShown = onSettingsMessageShown,
         )
+        val currentRoute = navigationState.currentKey()
+        val previousRoute = (navigationState.topLevelRoute as? AppRoute)?.let { top ->
+            navigationState.backStacks[top]?.dropLast(1)?.lastOrNull()
+        }
+        val isProjectFlow = currentRoute is ProjectsRoute ||
+            (currentRoute.isTaskEditor() && previousRoute is ProjectsRoute)
+        val projectSnackbar = remember { SnackbarHostState() }
+        if (isProjectFlow) {
+            UserMessageEffect(
+                userMessage = uiState.userMessage,
+                snackbarHostState = projectSnackbar,
+                onMessageShown = { onAction(TaskUserAction.UserMessageShown) },
+                onUndoDelete = { onAction(TaskUserAction.UndoDelete) },
+                onDiscardUndoDelete = { onAction(TaskUserAction.DiscardUndoDelete) },
+            )
+            BlockedCompletionDialog(uiState.pendingBlockedCompletion, onAction)
+        }
+        val cycle = uiState.userMessage as? TaskUserMessage.PrerequisiteCycle
+        if (cycle != null) {
+            val dismiss = { onAction(TaskUserAction.UserMessageShown) }
+            AlertDialog(
+                onDismissRequest = dismiss,
+                title = { Text(stringResource(R.string.prerequisite_cycle_title)) },
+                text = {
+                    Text(stringResource(R.string.prerequisite_cycle, cycle.taskTitle, cycle.prerequisiteTitle))
+                },
+                confirmButton = {
+                    TextButton(onClick = dismiss) { Text(stringResource(R.string.prerequisite_cycle_edit)) }
+                },
+            )
+        }
         Box(modifier = Modifier.fillMaxSize()) {
             NavDisplay(
                 entries = navigationState.toDecoratedEntries(entryProvider),
@@ -727,6 +780,12 @@ fun ReminderNavHost(
                 if (leavingEditor) {
                     onAction(TaskUserAction.HideTaskEditor)
                 }
+            }
+            if (isProjectFlow) {
+                SnackbarHost(
+                    hostState = projectSnackbar,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
             }
             SnackbarHost(
                 hostState = settingsSnackbarHostState,

@@ -88,6 +88,7 @@ data class Task(
     val gtdStatus: GtdStatus = GtdStatus.INBOX,
     /** Bu görev tamamlanmadan önce bitmesi gereken görev (tek FK). */
     val blockedByTaskId: Long? = null,
+    val additionalPrerequisiteIds: List<Long> = emptyList(),
     val subtasks: List<SubTask> = emptyList(),
     /** Soft-delete zamanı (epoch ms); null = aktif kayıt. */
     val deletedAt: Long? = null,

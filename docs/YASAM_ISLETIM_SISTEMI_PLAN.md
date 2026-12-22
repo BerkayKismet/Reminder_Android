@@ -4,7 +4,7 @@ Tamamlanan özellikler [README.md](../README.md) dosyasında, çalışma kuralla
 
 ## Bir sohbet, bir paket
 
-> `docs/YASAM_ISLETIM_SISTEMI_PLAN.md` dosyasındaki W-A paketini uygula. Plandan yalnız ortak kuralları, öncelik tablosunu, ilgili bölüm girişini ve seçilen kutuyu oku.
+> `docs/YASAM_ISLETIM_SISTEMI_PLAN.md` dosyasındaki W-D paketini uygula. Plandan yalnız ortak kuralları, öncelik tablosunu, ilgili bölüm girişini ve seçilen kutuyu oku.
 
 Örnekteki kodu değiştirebilir veya her sohbette “sıradaki açık paket” diyebilirsin. Bu durumda dosya sırasına göre önkoşulları karşılanan ilk açık kutuyu seç. Her kutu bir sohbet için planlandı. Parantezdeki eski kimlikler o kutunun kapsamını gösterir. Paketi uygularken aşağıdaki kuralları izle.
 
@@ -29,15 +29,6 @@ Tamamlanan özellikler [README.md](../README.md) dosyasında, çalışma kuralla
 ### W — Projeler, hedefler ve kararlar
 
 “Bir sonraki adım ne, kimden ne bekliyorum?” sorusu için ayrı bir iş takip sistemi gerekmemeli.
-
-- [ ] **W-A · Proje panosunda işleri ve beklenen yanıtları yönet** (W1, W3) —
-  Gelen, sıradaki, bekleyen ve biten işleri sütunlarda görürüm. Kartı taşıyınca aynı iş liste görünümünde de güncellenir. Kişiye bağladığım bekleme kaydına takip tarihi verebilirim. Yanıt geldiğinde takip uyarısını kaldırıp sıradaki adımı seçebilirim.
-
-- [ ] **W-B · Birden çok önkoşulu ve döngüleri denetle** (W2) —
-  İşi engelleyen tüm kayıtları ve kalanları görebilirim. Döngü oluşturacak bağlantı reddedildiğinde hangi bağı değiştireceğim gösterilir.
-
-- [ ] **W-C · Kilometre taşlarını ve şablondan üretilen proje tarihlerini önizle** (W5, W4) · İlgili paket **W-B** —
-  Projeyi ara teslimlere bölebilir, her teslimin kalan işlerini görebilirim. Tarih değişince etkilenen işler onaydan önce listelenir. Başlangıç tarihine göre kayan görevleri ve bağımlılıkları topluca önizlerim. Yeni proje önceki projenin kişisel eklerini veya tamamlanmalarını devralmaz.
 
 - [ ] **W-D · Hedef geçmişinden haftalık tempoyu hesapla** (W6, W7) —
   Sayısal hedefe tarihli ilerleme ekleyebilirim. Yanlış girişi düzeltince grafik ve toplam birlikte değişir. Dönem sonunda hedefe ulaşmak için haftada kaç birim kaldığını görebilirim. Hedefi duraklatınca o dönem için uyarı gelmez.

@@ -66,7 +66,7 @@ class UpsertProjectUseCaseTest {
         Unit
     }
 
-    private class FakeProjectRepository : ProjectRepository {
+    internal class FakeProjectRepository : ProjectRepository {
         private val projects = mutableListOf<Project>()
         private var nextId = 1L
 

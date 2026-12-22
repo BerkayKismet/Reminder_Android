@@ -11,6 +11,7 @@ interface ProjectRepository {
     suspend fun getProjectsByCategoryId(categoryId: Long): List<Project>
     suspend fun insertProject(project: Project): Long
     suspend fun updateProject(project: Project)
+    suspend fun updateProjectDetails(project: Project) = updateProject(project)
     suspend fun archiveProject(id: Long, archived: Boolean = true)
     suspend fun deleteProject(project: Project)
     suspend fun replaceAllProjects(projects: List<Project>)

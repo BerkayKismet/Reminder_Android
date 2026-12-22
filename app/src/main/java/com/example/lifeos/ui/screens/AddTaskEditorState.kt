@@ -103,6 +103,7 @@ internal class AddTaskEditorState {
     var selectedProjectId by mutableStateOf<Long?>(null)
     var gtdStatus by mutableStateOf(GtdStatus.INBOX)
     var blockedByTaskId by mutableStateOf<Long?>(null)
+    var additionalPrerequisiteIds by mutableStateOf(emptyList<Long>())
     var estimatedMinutesText by mutableStateOf("")
     var isStarred by mutableStateOf(value = false)
     var isPrivate by mutableStateOf(value = false)
@@ -183,6 +184,7 @@ internal class AddTaskEditorState {
         selectedProjectId = draft.projectId
         gtdStatus = draft.gtdStatus
         blockedByTaskId = draft.blockedByTaskId
+        additionalPrerequisiteIds = draft.additionalPrerequisiteIds
         estimatedMinutesText = draft.estimatedMinutes?.toString().orEmpty()
         isStarred = draft.isStarred
         isPrivate = draft.isPrivate
@@ -228,6 +230,7 @@ internal class AddTaskEditorState {
             projectId = selectedProjectId,
             gtdStatus = gtdStatus,
             blockedByTaskId = blockedByTaskId,
+            additionalPrerequisiteIds = additionalPrerequisiteIds,
             isStarred = isStarred,
             isPrivate = isPrivate,
             subtasks = subtasks,
@@ -346,6 +349,7 @@ internal class AddTaskEditorState {
             projectId = selectedProjectId,
             gtdStatus = gtdStatus,
             blockedByTaskId = blockedByTaskId,
+            additionalPrerequisiteIds = additionalPrerequisiteIds,
             estimatedMinutes = if (
                 itemKind == LifeItemKind.NOTE || itemKind == LifeItemKind.REMINDER
             ) {
@@ -482,6 +486,7 @@ internal fun createAddTaskEditorState(
     state.selectedProjectId = editingTask?.projectId
     state.gtdStatus = editingTask?.gtdStatus ?: GtdStatus.INBOX
     state.blockedByTaskId = editingTask?.blockedByTaskId
+    state.additionalPrerequisiteIds = editingTask?.additionalPrerequisiteIds.orEmpty()
     state.estimatedMinutesText = editingTask?.estimatedMinutes?.toString().orEmpty()
     state.isStarred = editingTask?.isStarred ?: false
     state.isPrivate = editingTask?.isPrivate ?: false

@@ -7,6 +7,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import com.example.lifeos.data.local.entity.ProjectEntity
+import com.example.lifeos.domain.model.ProjectStatus
+import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -34,6 +36,25 @@ interface ProjectDao {
 
     @Update
     suspend fun updateProject(project: ProjectEntity)
+
+    @Query(
+        """
+        UPDATE projects
+        SET title = :title, categoryId = :categoryId, status = :status, targetDate = :targetDate,
+            notes = :notes, createdAt = :createdAt, isArchived = :isArchived
+        WHERE id = :id
+        """,
+    )
+    suspend fun updateProjectDetails(
+        id: Long,
+        title: String,
+        categoryId: Long,
+        status: ProjectStatus,
+        targetDate: LocalDate?,
+        notes: String?,
+        createdAt: Long,
+        isArchived: Boolean,
+    )
 
     @Query("UPDATE projects SET isArchived = :archived WHERE id = :id")
     suspend fun updateArchived(id: Long, archived: Boolean)

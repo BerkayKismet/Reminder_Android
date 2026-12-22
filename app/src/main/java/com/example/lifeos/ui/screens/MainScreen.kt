@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
@@ -56,6 +58,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.lifeos.R
 import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.domain.model.Task
 import com.example.lifeos.ui.HomeTab
 import com.example.lifeos.ui.TaskUiState
 import com.example.lifeos.ui.TaskUserAction
@@ -251,31 +254,7 @@ fun HomeScreen(
         onAction(TaskUserAction.DiscardUndoDelete)
     }
 
-    uiState.pendingBlockedCompletion?.let { [task, blocker] ->
-        AlertDialog(
-            onDismissRequest = { onAction(TaskUserAction.CancelBlockedCompletion) },
-            title = { Text(stringResource(R.string.blocked_completion_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        R.string.blocked_completion_body,
-                        task.title,
-                        blocker.title,
-                    ),
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { onAction(TaskUserAction.ConfirmBlockedCompletion) }) {
-                    Text(stringResource(R.string.blocked_completion_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { onAction(TaskUserAction.CancelBlockedCompletion) }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        )
-    }
+    BlockedCompletionDialog(uiState.pendingBlockedCompletion, onAction)
 
     var showStarterExamples by rememberSaveable { mutableStateOf(false) }
     val emptyToday = homeTab == HomeTab.TODAY &&
@@ -955,5 +934,38 @@ fun HomeScreen(
 
             item { Spacer(modifier = Modifier.height(88.dp)) }
         }
+    }
+}
+
+@Composable
+internal fun BlockedCompletionDialog(
+    pending: Pair<Task, List<Task>>?,
+    onAction: (TaskUserAction) -> Unit,
+) {
+    pending?.let { [task, blockers] ->
+        AlertDialog(
+            onDismissRequest = { onAction(TaskUserAction.CancelBlockedCompletion) },
+            title = { Text(stringResource(R.string.blocked_completion_title)) },
+            text = {
+                Text(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    text = stringResource(
+                        R.string.blocked_completion_body,
+                        task.title,
+                        blockers.joinToString("\n") { it.title },
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { onAction(TaskUserAction.ConfirmBlockedCompletion) }) {
+                    Text(stringResource(R.string.blocked_completion_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { onAction(TaskUserAction.CancelBlockedCompletion) }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
     }
 }

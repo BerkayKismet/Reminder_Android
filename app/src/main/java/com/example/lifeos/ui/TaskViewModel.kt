@@ -17,6 +17,7 @@ import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.HealthHabitContext
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.SavedView
+import com.example.lifeos.domain.model.Project
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.model.TaskEditorDraft
 import com.example.lifeos.domain.model.TaskStats
@@ -70,7 +71,7 @@ class TaskViewModel @Inject constructor(
     private val getTodayHubUseCase: GetTodayHubUseCase,
     private val getWeeklyInsightUseCase: GetWeeklyInsightUseCase,
     private val attachmentRepository: AttachmentRepository,
-    userPreferencesRepository: UserPreferencesRepository,
+    private val userPreferencesRepository: UserPreferencesRepository,
     taskTemplateRepository: TaskTemplateRepository,
     private val sessionRefresh: SessionRefresh,
     private val getHealthHabitContextUseCase: GetHealthHabitContextUseCase,
@@ -138,7 +139,7 @@ class TaskViewModel @Inject constructor(
         val gtdStatusFilter: GtdStatus? = null,
         val showLifeReview: Boolean = false,
         val lifeReview: LifeReview? = null,
-        val pendingBlockedCompletion: Pair<Task, Task>? = null,
+        val pendingBlockedCompletion: Pair<Task, List<Task>>? = null,
         val itemKindFilter: LifeItemKind? = null,
         val homeTab: HomeTab = HomeTab.TODAY,
         val selectionMode: Boolean = false,
@@ -376,6 +377,7 @@ class TaskViewModel @Inject constructor(
                 it.copy(activeSavedViewId = null)
             }
             TaskUserAction.ShowTaskEditor -> showTaskEditor()
+            is TaskUserAction.ShowProjectWaitingEditor -> showProjectWaitingEditor(action.project)
             is TaskUserAction.CaptureIncomingShare -> captureIncomingShare(action.input)
             is TaskUserAction.ExpandQuickAdd -> showTaskEditor(action.draft)
             is TaskUserAction.ShowTaskEditorForKind -> showTaskEditorForKind(action.kind)
@@ -450,6 +452,9 @@ class TaskViewModel @Inject constructor(
             }
             TaskUserAction.ConsumeOpenFocus -> {
                 controls.update { it.copy(pendingOpenFocusTaskId = null) }
+            }
+            is TaskUserAction.MoveProjectTask -> launchWrite {
+                taskWrites.moveProjectTask(action.projectId, action.taskId, action.column, action.resolveResponse)
             }
             is TaskUserAction.UpdateTaskCompletion -> launchWrite {
                 taskWrites.updateCompletion(
@@ -1250,6 +1255,31 @@ class TaskViewModel @Inject constructor(
             }
             if (staged.droppedUnreadable) {
                 showUserMessage(TaskUserMessage.ShareAttachmentUnreadable)
+            }
+        }
+    }
+
+    private fun showProjectWaitingEditor(project: Project) {
+        viewModelScope.launch {
+            val draft = matchingTaskDraft(editingTaskId = null)?.takeIf {
+                it.projectId == project.id && it.gtdStatus == GtdStatus.WAITING
+            } ?: userPreferencesRepository.preferencesFlow.first().let { preferences ->
+                TaskEditorDraft(
+                    projectId = project.id,
+                    categoryId = project.categoryId,
+                    gtdStatus = GtdStatus.WAITING,
+                    notificationTime = preferences.defaultNotificationTime,
+                )
+            }
+            editor.update {
+                it.copy(
+                    showTaskEditor = true,
+                    editingTask = null,
+                    editorPreferredKind = draft.kind,
+                    quickAddDraft = null,
+                    restoredDraft = draft,
+                    shareCaptureDraft = null,
+                )
             }
         }
     }

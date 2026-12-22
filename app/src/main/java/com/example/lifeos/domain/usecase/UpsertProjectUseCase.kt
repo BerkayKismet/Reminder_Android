@@ -37,7 +37,7 @@ class UpsertProjectUseCase @Inject constructor(
             val id = projectRepository.insertProject(draft)
             draft.copy(id = id)
         } else {
-            projectRepository.updateProject(draft)
+            projectRepository.updateProjectDetails(draft)
             draft
         }
     }

@@ -82,6 +82,7 @@ fun TaskEntity.toDomain(): Task {
         projectId = projectId,
         gtdStatus = gtdStatus,
         blockedByTaskId = blockedByTaskId,
+        additionalPrerequisiteIds = additionalPrerequisiteIds?.split(',').orEmpty().mapNotNull(String::toLongOrNull),
         subtasks = subtasks,
         deletedAt = deletedAt,
     )
@@ -142,6 +143,7 @@ fun Task.toEntity(): TaskEntity {
         projectId = projectId,
         gtdStatus = gtdStatus,
         blockedByTaskId = blockedByTaskId,
+        additionalPrerequisiteIds = additionalPrerequisiteIds.takeIf { it.isNotEmpty() }?.joinToString(","),
         subtasks = subtasks,
         deletedAt = deletedAt,
     )
@@ -258,6 +260,7 @@ fun ProjectEntity.toDomain(): Project = Project(
     notes = notes?.trim()?.takeIf { it.isNotEmpty() },
     createdAt = createdAt,
     isArchived = isArchived,
+    milestones = milestones.orEmpty(),
 )
 
 fun Project.toEntity(): ProjectEntity = ProjectEntity(
@@ -269,6 +272,7 @@ fun Project.toEntity(): ProjectEntity = ProjectEntity(
     notes = notes?.trim()?.takeIf { it.isNotEmpty() },
     createdAt = createdAt,
     isArchived = isArchived,
+    milestones = milestones,
 )
 
 fun PlaceEntity.toDomain(): Place = Place(

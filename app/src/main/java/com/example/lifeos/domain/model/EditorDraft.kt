@@ -36,6 +36,7 @@ data class TaskEditorDraft(
     val projectId: Long? = null,
     val gtdStatus: GtdStatus = GtdStatus.INBOX,
     val blockedByTaskId: Long? = null,
+    val additionalPrerequisiteIds: List<Long> = emptyList(),
     val isStarred: Boolean = false,
     val isPrivate: Boolean = false,
     val subtasks: List<SubTask> = emptyList(),

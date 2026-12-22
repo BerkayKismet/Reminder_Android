@@ -5,8 +5,6 @@ import com.example.lifeos.domain.model.Task
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -23,12 +21,14 @@ class ToggleTaskCompletionBlockedTest {
                 categoryId = 1,
             ),
         )
+        val second = repository.insertTask(Task(title = "İkinci", categoryId = 1))
         val blocked = repository.insertTask(
             Task(
                 title = "Sonra bu",
                 date = LocalDate.of(2026, 4, 2),
                 categoryId = 1,
                 blockedByTaskId = blocker.id,
+                additionalPrerequisiteIds = listOf(second.id),
             ),
         )
         val useCase = ToggleTaskCompletionUseCase(repository)
@@ -36,10 +36,13 @@ class ToggleTaskCompletionBlockedTest {
         val result = useCase(blocked.id, isCompleted = true)
 
         assertTrue(result.isBlocked)
-        assertNotNull(result.blockingTask)
-        assertEquals(blocker.id, result.blockingTask!!.id)
         assertFalse(result.isCompleted)
         assertFalse(repository.getTaskById(blocked.id)!!.isCompleted)
+        assertEquals(listOf(blocker.id, second.id), result.blockingTasks.map(Task::id))
+        useCase(blocker.id, isCompleted = true)
+        assertEquals(listOf(second.id), useCase(blocked.id, true).blockingTasks.map(Task::id))
+        useCase(second.id, isCompleted = true)
+        assertTrue(useCase(blocked.id, true).isCompleted)
     }
 
     @Test
@@ -64,7 +67,7 @@ class ToggleTaskCompletionBlockedTest {
 
         val result = useCase(blocked.id, isCompleted = true, forceBlocked = true)
 
-        assertNull(result.blockingTask)
+        assertTrue(result.blockingTasks.isEmpty())
         assertTrue(result.isCompleted)
         assertTrue(repository.getTaskById(blocked.id)!!.isCompleted)
     }
