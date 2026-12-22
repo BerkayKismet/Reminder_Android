@@ -149,13 +149,21 @@ internal object BackupRecordJson {
         return buildList {
             for (i in 0 until array.length()) {
                 val obj = array.optJSONObject(i) ?: continue
+                val count = obj.optInt("count", 1).coerceAtLeast(1)
+                val values = obj.optJSONArray("amounts")
+                val amounts = List(values?.length() ?: 0) { values?.optInt(it) ?: 0 }
+                val quickAmount = obj.optInt("quickAmount").coerceIn(0, count)
                 add(
                     HabitCompletion(
                         id = obj.optLong("id", 0L),
                         habitId = obj.getLong("habitId"),
                         date = LocalDate.parse(obj.getString("date")),
                         completedAt = obj.optLong("completedAt", System.currentTimeMillis()),
-                        count = obj.optInt("count", 1).coerceAtLeast(1),
+                        count = count,
+                        amounts = amounts.takeIf { entries ->
+                            entries.all { it > 0 } && entries.sumOf { it.toLong() } + quickAmount <= count
+                        }.orEmpty(),
+                        quickAmount = quickAmount,
                     ),
                 )
             }
@@ -209,5 +217,7 @@ internal object BackupRecordJson {
             .put("date", log.date.toString())
             .put("completedAt", log.completedAt)
             .put("count", log.count)
+            .put("amounts", JSONArray(log.amounts))
+            .put("quickAmount", log.quickAmount)
     }
 }

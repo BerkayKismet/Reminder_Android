@@ -1,5 +1,7 @@
 package com.example.lifeos.data.repository
 
+import androidx.room.withTransaction
+import com.example.lifeos.data.local.TaskDatabase
 import com.example.lifeos.data.local.dao.HabitCompletionDao
 import com.example.lifeos.data.local.dao.TaskDao
 import com.example.lifeos.data.mapper.toDomain
@@ -15,6 +17,7 @@ import javax.inject.Singleton
 
 @Singleton
 class DefaultHabitRepository @Inject constructor(
+    private val database: TaskDatabase,
     private val taskDao: TaskDao,
     private val habitCompletionDao: HabitCompletionDao,
 ) : HabitRepository {
@@ -40,6 +43,14 @@ class DefaultHabitRepository @Inject constructor(
 
     override suspend fun deleteCompletion(habitId: Long, date: LocalDate) {
         habitCompletionDao.deleteCompletion(habitId, date)
+    }
+
+    override suspend fun updateCompletion(
+        habitId: Long,
+        date: LocalDate,
+        update: (HabitCompletion?) -> HabitCompletion?,
+    ): HabitCompletion? = database.withTransaction {
+        super.updateCompletion(habitId, date, update)
     }
 
     override suspend fun getAllCompletions(): List<HabitCompletion> =

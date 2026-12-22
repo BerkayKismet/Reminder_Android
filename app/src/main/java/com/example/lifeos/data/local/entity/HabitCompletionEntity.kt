@@ -1,5 +1,6 @@
 package com.example.lifeos.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -28,4 +29,6 @@ data class HabitCompletionEntity(
     val date: LocalDate,
     val completedAt: Long = System.currentTimeMillis(),
     val count: Int = 1,
+    @ColumnInfo(defaultValue = "''") val amounts: String = "",
+    @ColumnInfo(defaultValue = "0") val quickAmount: Int = 0,
 )

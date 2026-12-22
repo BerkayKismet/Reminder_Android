@@ -3,6 +3,8 @@ package com.example.lifeos.domain
 import com.example.lifeos.domain.model.HabitCompletion
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Task
+import com.example.lifeos.domain.model.isHabitPausedOn
+import java.time.LocalDate
 
 
 enum class TodayWidgetItemKind {
@@ -18,6 +20,7 @@ data class TodayWidgetItem(
     val checked: Boolean,
     val showSnooze: Boolean,
     val subtitle: String? = null,
+    val canToggle: Boolean = true,
 )
 
 /**
@@ -30,6 +33,7 @@ object TodayWidgetComposer {
         habits: Collection<Task>,
         completions: Collection<HabitCompletion>,
         maxItems: Int = 8,
+        today: LocalDate = LocalDate.now(),
     ): List<TodayWidgetItem> {
         val completionByHabit = completions.associateBy { it.habitId }
         val timed = dayTasks
@@ -57,10 +61,11 @@ object TodayWidgetComposer {
             .asSequence()
             .filterNot { it.isArchived }
             .filter(PrivateContentRules::visibleInWidget)
-            .filter { it.kind == LifeItemKind.HABIT }
+            .filter { it.kind == LifeItemKind.HABIT && !it.isHabitPausedOn(today) }
             .map { habit ->
                 val target = habit.habitTargetPerDay.coerceAtLeast(1)
-                val count = completionByHabit[habit.id]?.count ?: 0
+                val completion = completionByHabit[habit.id]
+                val count = completion?.count ?: 0
                 val done = count >= target
                 TodayWidgetItem(
                     id = habit.id,
@@ -69,6 +74,7 @@ object TodayWidgetComposer {
                     checked = done,
                     showSnooze = false,
                     subtitle = if (target > 1) "$count/$target" else null,
+                    canToggle = !done || (completion?.quickAmount ?: 0) > 0 || habit.isMedication,
                 )
             }
         return (timed + habitItems)

@@ -45,6 +45,7 @@ fun WeeklyDensityRow(
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
         )
+        Text(stringResource(R.string.weekly_density_minutes, density.days.sumOf { it.estimatedMinutes }))
         Row(
             modifier = Modifier
                 .fillMaxWidth()

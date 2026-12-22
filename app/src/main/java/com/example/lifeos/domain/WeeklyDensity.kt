@@ -31,11 +31,13 @@ object WeeklyDensityCalculator {
         anchor: LocalDate = LocalDate.now(),
     ): WeeklyDensity {
         val weekStart = anchor.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val splitSourceIds = TaskPlanningRules.workPartSourceIds(tasks)
         val days = (0..6).map { offset ->
             val date = weekStart.plusDays(offset.toLong())
             val dayTasks = tasks.filter {
                 !it.isArchived &&
-                    !it.isCompleted &&
+                    !it.isCompleted && !it.isSkipped && !it.isInTrash &&
+                    it.id !in splitSourceIds &&
                     it.date == date &&
                     it.kind != LifeItemKind.NOTE
             }

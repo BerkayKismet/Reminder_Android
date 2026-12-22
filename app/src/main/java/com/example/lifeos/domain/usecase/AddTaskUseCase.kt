@@ -1,6 +1,7 @@
 package com.example.lifeos.domain.usecase
 
 import com.example.lifeos.domain.model.ContextReminderPolicy
+import com.example.lifeos.domain.model.HabitUnit
 
 import com.example.lifeos.domain.LifeLinkRules
 import com.example.lifeos.domain.ReminderOffsets
@@ -36,6 +37,7 @@ data class AddTaskParams(
     val kind: LifeItemKind = LifeItemKind.TASK,
     val estimatedMinutes: Int? = null,
     val habitTargetPerDay: Int = 1,
+    val habitUnit: String = "COUNT",
     val habitTargetPerWeek: Int = 0,
     val isMedication: Boolean = false,
     val doseLabel: String? = null,
@@ -143,6 +145,7 @@ class AddTaskUseCase @Inject constructor(
             kind = params.kind,
             estimatedMinutes = params.estimatedMinutes.takeIf { !isNote && allDayEventDays == null },
             habitTargetPerDay = params.habitTargetPerDay.coerceAtLeast(1),
+            habitUnit = HabitUnit.from(params.habitUnit).name,
             habitTargetPerWeek = if (isHabit) {
                 params.habitTargetPerWeek.coerceIn(0, 7)
             } else {

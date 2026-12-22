@@ -11,6 +11,7 @@
 ## Bildirimler ve bağlam
 
 - Varış ve ayrılış hatırlatmalarına yedek saat ekleyebilirsin. Seçilen saatin bir sonraki gelişinde konum izni yoksa ve kayıt hâlâ açıksa bir kez bildirim gelir.
+- Ara verilen alışkanlığın ara günlerine denk gelen uyarıları susturulur. Ara bittiğinde veya erken dönüldüğünde geçmiş uyarılar gönderilmez.
 - Exact alarm; bildirimden **1 saat / bu akşam / yarın / tamamla**
 - Liste swipe ve seçim çubuğunda **bu akşam** erteleme (19:00)
 - Bağlam bildiriminde **neden** satırı (Eve vardın / Wi‑Fi / BT)
@@ -24,5 +25,5 @@
 ## Widget, kısayollar ve platform (Faz M)
 
 - Glance **Bugün** widget’ı: özet, görev/alışkanlık tamamla, Bugün / Odak / Günlük deep link
-- Glance widget: görev **ve** alışkanlık kutudan tamamlanır
+- Glance widget’ında görevler ve alışkanlıklar kutudan tamamlanır. Alışkanlık işareti günlük hedefe kalan miktarı ekler. İşareti kaldırınca widget’ın veya Bugün’ün eklediği pay geri alınır, elle girilen miktarlar korunur.
 - Launcher kısayolları + **App Functions** (ekle, özetle, odak, journal)

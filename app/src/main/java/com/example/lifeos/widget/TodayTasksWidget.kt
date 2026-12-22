@@ -315,12 +315,16 @@ private fun WidgetItemRow(
     ) {
         CheckBox(
             checked = item.checked,
-            onCheckedChange = actionRunCallback<ToggleWidgetItemAction>(
-                actionParametersOf(
-                    ItemIdKey to item.id,
-                    ItemKindKey to item.itemKind.name,
+            onCheckedChange = if (item.canToggle) {
+                actionRunCallback<ToggleWidgetItemAction>(
+                    actionParametersOf(
+                        ItemIdKey to item.id,
+                        ItemKindKey to item.itemKind.name,
+                    )
                 )
-            ),
+            } else {
+                null
+            },
             modifier = GlanceModifier.padding(end = 8.dp)
         )
         Column(modifier = GlanceModifier.defaultWeight()) {

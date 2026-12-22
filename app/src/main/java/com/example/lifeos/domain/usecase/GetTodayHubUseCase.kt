@@ -14,6 +14,8 @@ import com.example.lifeos.domain.model.Person
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.model.TodayHabitStatus
 import com.example.lifeos.domain.model.TodayHub
+import com.example.lifeos.domain.model.isHabitPausedOn
+import com.example.lifeos.domain.model.supportsHabitPause
 import com.example.lifeos.domain.repository.AssetRepository
 import com.example.lifeos.domain.repository.HabitRepository
 import com.example.lifeos.domain.repository.JournalRepository
@@ -95,16 +97,20 @@ class GetTodayHubUseCase @Inject constructor(
                     val doneDates = completionsByHabit[habit.id]
                         .orEmpty()
                         .asSequence()
-                        .filter { it.count >= target }
+                        .filter { it.count >= target && !habit.isHabitPausedOn(it.date) }
                         .map { it.date }
                         .toSet()
                     TodayHabitStatus(
                         habit = habit,
                         completionCount = count,
                         targetPerDay = target,
-                        streakDays = TaskStatsCalculator.streakDays(doneDates, today),
+                        streakDays = TaskStatsCalculator.streakDays(
+                            doneDates, today, pauses = habit.habitPauses.takeIf { habit.supportsHabitPause }.orEmpty(),
+                        ),
+                        isPaused = habit.isHabitPausedOn(today),
                         weekDaysDone = HabitWeekProgress.daysMetThisWeek(doneDates, today),
                         targetPerWeek = weekTarget,
+                        hasQuickCompletion = (todayCompletionByHabit[habit.id]?.quickAmount ?: 0) > 0,
                     )
                 },
                 contextReminders = contextReminders.filter { !it.isArchived && !it.isCompleted },

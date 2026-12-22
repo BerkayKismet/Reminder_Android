@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import androidx.room.withTransaction
+import com.example.lifeos.data.mapper.PersonalRoutineJson
 import com.example.lifeos.data.local.TaskDatabase
 import com.example.lifeos.domain.IcsExporter
 import com.example.lifeos.domain.IcsImporter
@@ -28,6 +29,7 @@ import com.example.lifeos.domain.repository.CategoryRepository
 import com.example.lifeos.domain.repository.ExpenseRepository
 import com.example.lifeos.domain.repository.GoalRepository
 import com.example.lifeos.domain.repository.HabitRepository
+import com.example.lifeos.domain.repository.PersonalRoutineRepository
 import com.example.lifeos.domain.repository.JournalRepository
 import com.example.lifeos.domain.repository.PersonRepository
 import com.example.lifeos.domain.repository.PlaceRepository
@@ -56,6 +58,7 @@ class BackupManager @Inject constructor(
     private val taskRepository: TaskRepository,
     private val categoryRepository: CategoryRepository,
     private val habitRepository: HabitRepository,
+    private val personalRoutineRepository: PersonalRoutineRepository,
     private val personRepository: PersonRepository,
     private val assetRepository: AssetRepository,
     private val sharedListRepository: SharedListRepository,
@@ -266,6 +269,7 @@ class BackupManager @Inject constructor(
             .put("tasks", BackupTaskJson.tasksToJson(tasks))
             .put("habitLogs", BackupRecordJson.habitLogsToJson(habitLogs))
             .put("expenseLogs", BackupRecordJson.expenseLogsToJson(expenseLogs))
+            .put("personalRoutines", PersonalRoutineJson.encodeAll(personalRoutineRepository.getAll()))
         root.toString(2)
     }
 
@@ -298,6 +302,7 @@ class BackupManager @Inject constructor(
                 goalRepository.replaceAllGoals(snapshot.goals)
                 journalRepository.replaceAllEntries(snapshot.journalEntries)
                 expenseRepository.replaceAllLogs(snapshot.expenseLogs)
+                personalRoutineRepository.replaceAll(snapshot.personalRoutines)
                 attachmentRepository.replaceAllAttachments(attachments)
                 previousPaths
             }
@@ -329,6 +334,7 @@ class BackupManager @Inject constructor(
         val expenseLogs = BackupRecordJson.expenseLogsFrom(root.optJSONArray("expenseLogs"))
         val tasks = BackupTaskJson.tasksFrom(root.getJSONArray("tasks"))
         val habitLogs = BackupRecordJson.habitLogsFrom(root.optJSONArray("habitLogs"))
+        val personalRoutines = PersonalRoutineJson.decodeAll(root.optJSONArray("personalRoutines"))
 
         val preview = BackupRestorePreview(
             exportedAtEpochMillis = root.optLong("exportedAt", 0L).takeIf { it > 0L },
@@ -336,7 +342,7 @@ class BackupManager @Inject constructor(
             taskCount = tasks.size,
             otherRecordCount = categories.size + people.size + assets.size + sharedLists.size +
                 projects.size + places.size + goals.size + journalEntries.size +
-                expenseLogs.size + habitLogs.size,
+                expenseLogs.size + habitLogs.size + personalRoutines.size,
             attachmentCount = attachmentPayloads.size,
             attachmentsWithContent = attachmentPayloads.count {
                 it.contentStatus == BackupAttachmentContentStatus.PRESENT

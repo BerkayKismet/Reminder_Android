@@ -4,22 +4,22 @@ Kapsamlı kişisel yaşam işletim sistemi. Görev, alışkanlık, etkinlik, hat
 
 Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 
-**Room 23** · **JSON yedek v37** · [Veri geçişleri ve G1 eşitleme](docs/data-backup-sync.md)
+**Room 26** · **JSON yedek v40** · [Veri geçişleri ve G1 eşitleme](docs/data-backup-sync.md)
 
 ## Özellikler
 
 | Konu | Kapsam |
 | --- | --- |
 | [Kayıt, arama ve düzenleme](docs/features/tasks.md) | Görevler, hızlı ekleme, etiketler, taslaklar ve çöp kutusu |
-| [Plan ve takvim](docs/features/planning.md) | Tekrarlar, haftalık yük, çalışma parçaları (X-B), ICS ve cihaz takvimi |
-| [Bugün, odak ve alışkanlıklar](docs/features/focus.md) | Karşılama, odak seçimi (X-A), sayaç, rutinler ve kısayollar |
+| [Plan ve takvim](docs/features/planning.md) | Tekrarlar, haftalık yük, çalışma parçaları ve kalan süre (X-B, X-F), ICS ve cihaz takvimi |
+| [Bugün, odak ve alışkanlıklar](docs/features/focus.md) | Karşılama, odak seçimi (X-A), alışkanlık takvimi, miktar takibi ve tarih aralığıyla ara verme (X-E), sayaç, kişisel rutinler (X-D) ve kısayollar |
 | [Projeler, hedefler ve notlar](docs/features/projects.md) | Önkoşullar, kararlar, haftalık değerlendirme, günlük ve ekler |
 | [İnsanlar, varlıklar, finans ve sağlık](docs/features/areas.md) | Aile panosu, ortak listeler, giderler, ilaçlar ve Health Connect |
 | [Bildirimler, yerler ve widget](docs/features/notifications.md) | Konum, sessiz saatler, günlük özet, Glance ve App Functions |
 | [Veri, yedek ve eşitleme](docs/features/backup-sync.md) | Geri yükleme, G1, depolama, gizlilik ve uygulama kilidi |
 
-Çekirdek, H–P ve Q (Q1–Q5) tamamlandı. S1–S3, S5–S10, T1–T11, X2–X3, X-A ve X-B eklendi.
-Room 11’den 23’e kadar ardışık geçişler yerel veriyi korur.
+Çekirdek, H–P ve Q (Q1–Q5) tamamlandı. S1–S3, S5–S10, T1–T11, X2–X3 ve X-A–X-C eklendi.
+Room 11’den 24’e kadar ardışık geçişler yerel veriyi korur.
 
 [Açık paketler ve öncelikler](docs/YASAM_ISLETIM_SISTEMI_PLAN.md#öncelikler) · [Proje kuralları ve teknik rehberler](AGENTS.md)
 

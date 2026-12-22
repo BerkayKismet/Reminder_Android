@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.lifeos.R
+import com.example.lifeos.domain.TaskPlanningRules
 import com.example.lifeos.domain.TimeBlockPlanner
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.usecase.RescheduleTaskDateUseCase
@@ -55,7 +56,10 @@ internal fun WeeklySchedule(
     modifier: Modifier = Modifier,
 ) {
     val dates = remember(uiState.selectedDate) { TimeBlockPlanner.weekDates(uiState.selectedDate) }
-    val tasks = uiState.filteredWeekTasks
+    val tasks = remember(uiState.activeTasks, uiState.filteredWeekTasks) {
+        val splitSourceIds = TaskPlanningRules.workPartSourceIds(uiState.activeTasks)
+        uiState.filteredWeekTasks.filterNot { it.id in splitSourceIds }
+    }
     val blocks = remember(tasks, dates) {
         dates.map { date -> TimeBlockPlanner.blocksForDay(tasks, date).groupBy { it.start.hour } }
     }

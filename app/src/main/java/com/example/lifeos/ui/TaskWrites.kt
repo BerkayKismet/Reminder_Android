@@ -14,6 +14,8 @@ import com.example.lifeos.domain.ShareCaptureRules
 import com.example.lifeos.domain.StagedShareAttachment
 import com.example.lifeos.domain.WriteAttemptRules
 import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.domain.model.HabitPause
+import com.example.lifeos.domain.model.withHabitPause
 import com.example.lifeos.domain.model.ProjectTaskColumn
 import com.example.lifeos.domain.model.RoutineSlot
 import com.example.lifeos.domain.model.SubTask
@@ -37,6 +39,8 @@ import com.example.lifeos.domain.usecase.DeleteTaskUseCase
 import com.example.lifeos.domain.usecase.PromoteNoteToTaskUseCase
 import com.example.lifeos.domain.usecase.PlanBlockMove
 import com.example.lifeos.domain.usecase.RescheduleTaskDateUseCase
+import com.example.lifeos.domain.usecase.HabitAmountEdit
+import com.example.lifeos.domain.usecase.ToggleHabitCompletionResult
 import com.example.lifeos.domain.usecase.ToggleHabitCompletionUseCase
 import com.example.lifeos.domain.usecase.ToggleSubTaskUseCase
 import com.example.lifeos.domain.usecase.ToggleTaskCompletionUseCase
@@ -109,16 +113,45 @@ class TaskWrites @Inject constructor(
     private var pendingFailedAddFingerprint: String? = null
     private var pendingFailedAddTaskId: Long? = null
 
-    suspend fun toggleHabit(habitId: Long, date: LocalDate): TaskWriteOutcome {
-        val (habit, isDoneForDate) = toggleHabitCompletionUseCase(habitId, date)
-        if ((habit != null) && habit.hasNotification && (date == LocalDate.now())) {
-            if (isDoneForDate) {
-                schedule.cancel(habit.id)
-            } else if (!habit.isArchived) {
-                schedule.schedule(habit)
+    suspend fun toggleHabit(habitId: Long, date: LocalDate): TaskWriteOutcome =
+        afterHabitWrite(toggleHabitCompletionUseCase(habitId, date), date)
+
+    suspend fun editHabitAmount(habitId: Long, date: LocalDate, edit: HabitAmountEdit): TaskWriteOutcome =
+        afterHabitWrite(toggleHabitCompletionUseCase.editAmount(habitId, date, edit), date)
+
+    suspend fun setHabitPause(habitId: Long, pause: HabitPause?): TaskWriteOutcome {
+        val habit = taskRepository.withTaskTransaction {
+            val current = requireNotNull(taskRepository.getTaskById(habitId))
+            current.withHabitPause(pause, LocalDate.now()).also { taskRepository.updateTask(it) }
+        }
+        val message = try {
+            if (habit.hasNotification) schedule.schedule(habit)
+            null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            TaskUserMessage.TaskUpdatedAlarmSyncFailed
+        }
+        return TaskWriteOutcome(message = message, refreshStats = true, refreshWidget = true)
+    }
+
+    private fun afterHabitWrite(result: ToggleHabitCompletionResult, date: LocalDate): TaskWriteOutcome {
+        val (habit, isDoneForDate) = result
+        var message: TaskUserMessage? = null
+        if (habit != null && habit.hasNotification && date == LocalDate.now()) {
+            try {
+                if (isDoneForDate) {
+                    schedule.cancel(habit.id)
+                } else if (!habit.isArchived) {
+                    schedule.schedule(habit)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                message = TaskUserMessage.TaskUpdatedAlarmSyncFailed
             }
         }
-        return TaskWriteOutcome(refreshStats = true, refreshWidget = true)
+        return TaskWriteOutcome(message = message, refreshStats = true, refreshWidget = true)
     }
 
     suspend fun promoteNote(noteId: Long, date: LocalDate): TaskWriteOutcome {

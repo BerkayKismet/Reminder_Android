@@ -8,6 +8,7 @@ import android.net.Uri
 import androidx.core.app.NotificationManagerCompat
 import com.example.lifeos.R
 import com.example.lifeos.domain.NotificationTriggerCalculator
+import com.example.lifeos.domain.HabitReminderRules
 import com.example.lifeos.domain.LocationFallbackRules
 import com.example.lifeos.domain.scheduleZone
 import java.time.ZoneId
@@ -42,7 +43,11 @@ class TaskAlarmScheduler @Inject constructor(
 
     @Synchronized
     fun scheduleNotification(task: Task): AlarmScheduleResult {
-        if (reminderStore.pending(task) != null) return AlarmScheduleResult.Scheduled
+        val pending = reminderStore.pending(task)
+        if (pending != null) {
+            if (!HabitReminderRules.isPausedAt(task, pending)) return AlarmScheduleResult.Scheduled
+            cancelNotification(task.id)
+        }
         if (task.hasLocationContextTrigger) return scheduleLocationFallback(task)
         if (!UndatedInboxRules.canScheduleTimedAlarm(task)) {
             return AlarmScheduleResult.Skipped
@@ -58,11 +63,16 @@ class TaskAlarmScheduler @Inject constructor(
         )
         var nextTrigger: Long? = null
         var sawPast = false
+        var sawPaused = false
 
         val privatePlaceholder = context.getString(R.string.private_notification_title)
         val taskItem = PrivateContentRules.externalTitle(task, privatePlaceholder)
         val description = PrivateContentRules.externalDescription(task)
         triggers.forEachIndexed { index, triggerMillis ->
+            if (HabitReminderRules.suppressesTimedReminder(task, triggerMillis)) {
+                sawPaused = true
+                return@forEachIndexed
+            }
             when (
                 scheduleAt(
                     taskId = task.id,
@@ -84,6 +94,10 @@ class TaskAlarmScheduler @Inject constructor(
             nextTrigger != null -> {
                 reminderStore.record(task, TaskReminderStatus(TaskReminderState.PLANNED, nextTrigger))
                 AlarmScheduleResult.Scheduled
+            }
+            sawPaused -> {
+                reminderStore.record(task, TaskReminderStatus(TaskReminderState.SKIPPED, System.currentTimeMillis()))
+                AlarmScheduleResult.Skipped
             }
             sawPast -> recordSkipped(task, AlarmScheduleResult.SkippedPastTime)
             else -> AlarmScheduleResult.Skipped
@@ -134,6 +148,7 @@ class TaskAlarmScheduler @Inject constructor(
 
     @Synchronized
     fun scheduleOneTimeReminder(task: Task, millis: Long): AlarmScheduleResult {
+        if (HabitReminderRules.isPausedAt(task, millis)) return AlarmScheduleResult.Skipped
         when (task.oneTimeReminderRejection(millis, System.currentTimeMillis())) {
             TaskReminderReason.TASK_INACTIVE -> return AlarmScheduleResult.Skipped
             TaskReminderReason.PAST_TIME -> return AlarmScheduleResult.SkippedPastTime
@@ -152,7 +167,9 @@ class TaskAlarmScheduler @Inject constructor(
             val task = repository.getTaskById(id)
             synchronized(this) {
                 val millis = task?.let(reminderStore::pending)
-                if (task == null || !task.canSetOneTimeReminder() || millis == null) {
+                if (task == null || !task.canSetOneTimeReminder() || millis == null ||
+                    HabitReminderRules.isPausedAt(task, millis)
+                ) {
                     reminderStore.removePending(id)
                 } else {
                     val result = scheduleOneTimeAlarm(task, millis)
@@ -170,6 +187,10 @@ class TaskAlarmScheduler @Inject constructor(
     @Synchronized
     fun deliverOneTimeReminder(task: Task, expectedMillis: Long, deferredMillis: Long?, deliver: () -> Unit) {
         if (reminderStore.pending(task) != expectedMillis || System.currentTimeMillis() < expectedMillis) return
+        if (deferredMillis != null && HabitReminderRules.isPausedAt(task, deferredMillis)) {
+            reminderStore.removePending(task.id)
+            return
+        }
         if (deferredMillis != null) {
             val result = scheduleOneTimeAlarm(task, deferredMillis)
             if (result == AlarmScheduleResult.Scheduled) {
@@ -188,6 +209,13 @@ class TaskAlarmScheduler @Inject constructor(
         }
         reminderStore.removePending(task.id)
         deliver()
+    }
+
+    @Synchronized
+    fun discardOneTimeReminder(task: Task, expectedMillis: Long) {
+        if (reminderStore.pending(task) == expectedMillis) {
+            reminderStore.removePending(task.id)
+        }
     }
 
     private fun scheduleOneTimeAlarm(task: Task, millis: Long): AlarmScheduleResult =

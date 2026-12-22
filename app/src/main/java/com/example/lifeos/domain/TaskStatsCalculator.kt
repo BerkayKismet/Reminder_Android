@@ -1,5 +1,6 @@
 package com.example.lifeos.domain
 
+import com.example.lifeos.domain.model.HabitPause
 import java.time.LocalDate
 
 data class StreakResult(
@@ -15,19 +16,29 @@ object TaskStatsCalculator {
         completedDates: Set<LocalDate>,
         today: LocalDate = LocalDate.now(),
         maxForgivenMisses: Int = DEFAULT_MAX_FORGIVEN_MISSES,
-    ): Int = calculateStreak(completedDates, today, maxForgivenMisses).days
+        pauses: List<HabitPause> = emptyList(),
+    ): Int = calculateStreak(completedDates, today, maxForgivenMisses, pauses).days
 
     fun calculateStreak(
         completedDates: Set<LocalDate>,
         today: LocalDate = LocalDate.now(),
         maxForgivenMisses: Int = DEFAULT_MAX_FORGIVEN_MISSES,
+        pauses: List<HabitPause> = emptyList(),
     ): StreakResult {
         if (completedDates.isEmpty()) return StreakResult(days = 0)
 
-        var day = today
-        if (day !in completedDates) {
+        fun skipPausedDays(date: LocalDate): LocalDate {
+            var activeDay = date
+            while (true) {
+                val pause = pauses.firstOrNull { activeDay in it } ?: return activeDay
+                activeDay = pause.start.minusDays(1)
+            }
+        }
+
+        var day = skipPausedDays(today)
+        if (day == today && day !in completedDates) {
             // Bugün henüz tamamlanmadıysa dünden başla; bu telafi sayılmaz.
-            day = day.minusDays(1)
+            day = skipPausedDays(day.minusDays(1))
         }
         if (day !in completedDates && maxForgivenMisses <= 0) {
             return StreakResult(days = 0)
@@ -40,7 +51,7 @@ object TaskStatsCalculator {
         while (true) {
             if (day in completedDates) {
                 streak++
-                day = day.minusDays(1)
+                day = skipPausedDays(day.minusDays(1))
                 continue
             }
 
@@ -50,7 +61,7 @@ object TaskStatsCalculator {
             var peek = day
             var missed = 0
             while (missed < remainingForgiveness && peek !in completedDates) {
-                peek = peek.minusDays(1)
+                peek = skipPausedDays(peek.minusDays(1))
                 missed++
             }
             if (peek !in completedDates || missed == 0) break

@@ -4,6 +4,7 @@ import com.example.lifeos.domain.MultilineAddMode
 import com.example.lifeos.domain.ShareCaptureInput
 import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.domain.model.HabitPause
 import com.example.lifeos.domain.model.RoutineSlot
 import com.example.lifeos.domain.model.SavedView
 import com.example.lifeos.domain.model.Project
@@ -15,6 +16,7 @@ import com.example.lifeos.domain.TaskPlanningRules.Suggestion
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import com.example.lifeos.domain.usecase.HabitAmountEdit
 import java.time.YearMonth
 
 enum class DecisionNoteSaveStatus { SAVED, FAILED, CONFLICT }
@@ -118,6 +120,17 @@ sealed interface TaskUserAction {
     data class ShowTaskEditorForKind(val kind: LifeItemKind) : TaskUserAction
     data class ShowEditTaskDialog(val task: Task) : TaskUserAction
     data class ToggleHabitCompletion(val habitId: Long) : TaskUserAction
+    data class SetHabitPause(
+        val habitId: Long,
+        val pause: HabitPause?,
+        val onResult: (Boolean) -> Unit,
+    ) : TaskUserAction
+    data class EditHabitAmount(
+        val habitId: Long,
+        val date: LocalDate,
+        val edit: HabitAmountEdit,
+        val onResult: (Boolean) -> Unit,
+    ) : TaskUserAction
     data class PromoteNoteToTask(val noteId: Long) : TaskUserAction
     data class ApplyRoutine(val slot: RoutineSlot) : TaskUserAction
     data object HideTaskEditor : TaskUserAction

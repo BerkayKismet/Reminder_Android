@@ -6,6 +6,7 @@ import com.example.lifeos.domain.model.HabitCompletion
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.ProjectStatus
 import com.example.lifeos.domain.model.Task
+import com.example.lifeos.domain.model.isHabitPausedOn
 import java.time.LocalDate
 
 data class GoalProgress(
@@ -51,11 +52,14 @@ object GoalProgressCalculator {
 
         val habitId = goal.linkedHabitId
         if (habitId != null && habitId > 0L) {
+            val habit = projectTasks.firstOrNull { it.id == habitId }
             val inWindow = habitCompletions.filter {
-                it.habitId == habitId && !it.date.isBefore(goal.startDate) &&
+                it.habitId == habitId && habit?.isHabitPausedOn(it.date) != true &&
+                    !it.date.isBefore(goal.startDate) &&
                     (goal.endDate == null || !it.date.isAfter(goal.endDate))
             }
-            val done = inWindow.sumOf { it.count.coerceAtLeast(1) }
+            val done = inWindow.sumOf { it.count.coerceAtLeast(1).toLong() }
+                .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
             val target = goal.metricTarget.takeIf { it > 0 } ?: defaultHabitTarget(goal, today)
             return if (goal.metricTarget > 0) withHistory(done, target) else ratioProgress(goal.id, done, target)
         }
@@ -65,6 +69,7 @@ object GoalProgressCalculator {
             val linked = projectTasks.filter {
                 !it.isArchived &&
                     it.projectId == projectId &&
+                    it.workPartSourceId == null &&
                     it.kind != LifeItemKind.NOTE &&
                     it.kind != LifeItemKind.HABIT
             }
@@ -110,8 +115,9 @@ object GoalProgressCalculator {
         tasks: List<Task>,
         anchor: LocalDate = LocalDate.now(),
     ): Int {
+        val splitSourceIds = TaskPlanningRules.workPartSourceIds(tasks)
         val density = WeeklyDensityCalculator.forWeek(
-            tasks = tasks.filter { it.categoryId == categoryId },
+            tasks = tasks.filter { it.categoryId == categoryId && it.id !in splitSourceIds },
             anchor = anchor,
         )
         return density.days.sumOf { it.estimatedMinutes }

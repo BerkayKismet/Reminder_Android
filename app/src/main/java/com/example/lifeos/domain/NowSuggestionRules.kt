@@ -36,7 +36,7 @@ object NowSuggestionRules {
         )?.let { task ->
             return NowSuggestion.OpenTask(task = task, overdue = false)
         }
-        hub.habits.firstOrNull { !it.isDoneForToday }?.let { status ->
+        hub.habits.firstOrNull { it.needsCompletion }?.let { status ->
             return NowSuggestion.ToggleHabit(habit = status.habit)
         }
         return NowSuggestion.AddSomething

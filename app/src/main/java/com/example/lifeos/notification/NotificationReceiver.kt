@@ -17,7 +17,9 @@ import com.example.lifeos.domain.QuietHoursCalculator
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.domain.model.canSetOneTimeReminder
+import com.example.lifeos.domain.model.supportsHabitPause
 import com.example.lifeos.domain.LocationFallbackRules
+import com.example.lifeos.domain.HabitReminderRules
 import com.example.lifeos.domain.repository.CategoryRepository
 import com.example.lifeos.domain.repository.TaskRepository
 import com.example.lifeos.domain.repository.UserPreferencesRepository
@@ -191,6 +193,18 @@ class NotificationReceiver : BroadcastReceiver() {
                 ) return@goAsyncWithCoroutine
                 val preferences = userPreferencesRepository.preferencesFlow.first()
                 val now = System.currentTimeMillis()
+                val oneTime = reminderIndex == TaskAlarmScheduler.ONE_TIME_REMINDER_INDEX
+                val trigger = intent.getLongExtra(EXTRA_TRIGGER_MILLIS, now).takeIf { it > 0 } ?: now
+                val original = originalFallbackMillis.takeIf { it > 0 } ?: trigger
+                val pausedTrigger = if (oneTime) {
+                    HabitReminderRules.isPausedAt(task, trigger)
+                } else {
+                    HabitReminderRules.suppressesTimedReminder(task, original)
+                }
+                if (pausedTrigger || HabitReminderRules.isPausedAt(task, now)) {
+                    if (oneTime) alarmScheduler.discardOneTimeReminder(task, trigger)
+                    return@goAsyncWithCoroutine
+                }
                 val deferredMillis = QuietHoursCalculator.deferIfNeeded(
                     nowEpochMilli = now,
                     preferences = preferences,
@@ -206,7 +220,7 @@ class NotificationReceiver : BroadcastReceiver() {
                     NotificationChannels.ensureTaskRemindersChannel(context)
                     showNotification(context, task, safeTitle, safeDescription, reminderIndex)
                 }
-                if (reminderIndex == TaskAlarmScheduler.ONE_TIME_REMINDER_INDEX) {
+                if (oneTime) {
                     areaDigestQueue.deliveryLock.withLock {
                         var deliveredSeparately = false
                         alarmScheduler.deliverOneTimeReminder(
@@ -225,13 +239,14 @@ class NotificationReceiver : BroadcastReceiver() {
                 }
                 if (alarmScheduler.hasOneTimeReminder(task)) return@goAsyncWithCoroutine
                 if (deferredMillis > now) {
+                    if (HabitReminderRules.isPausedAt(task, deferredMillis)) return@goAsyncWithCoroutine
                     val scheduled = alarmScheduler.scheduleAtMillis(
                         taskId = taskId,
                         taskItem = safeTitle,
                         description = safeDescription,
                         triggerMillis = deferredMillis,
                         reminderIndex = reminderIndex,
-                        contextEventMillis = originalFallbackMillis,
+                        contextEventMillis = if (task.supportsHabitPause) original else originalFallbackMillis,
                     )
                     alarmScheduler.recordQuietHoursResult(task, deferredMillis, scheduled)
                     if (scheduled != AlarmScheduleResult.SkippedPastTime) return@goAsyncWithCoroutine
@@ -240,9 +255,8 @@ class NotificationReceiver : BroadcastReceiver() {
                     AreaDigestRules.includes(task, preferences) &&
                     canDeliverAreaDigest(context)
                 ) {
-                    val triggerMillis = intent.getLongExtra(EXTRA_TRIGGER_MILLIS, now)
                     val queued = try {
-                        areaDigestQueue.enqueue(task, triggerMillis)
+                        areaDigestQueue.enqueue(task, if (task.supportsHabitPause) original else trigger)
                     } catch (_: IOException) {
                         false
                     }
@@ -267,7 +281,11 @@ class NotificationReceiver : BroadcastReceiver() {
                 val task = repository.getTaskById(taskId) ?: return@mapNotNull null
                 task.takeIf {
                     AreaDigestRules.includes(it, preferences) &&
-                        !alarmScheduler.hasOneTimeReminder(it) && entries.any { entry -> entry.matches(it) }
+                        !alarmScheduler.hasOneTimeReminder(it) &&
+                        !HabitReminderRules.isPausedAt(it, System.currentTimeMillis()) &&
+                        entries.any { entry ->
+                            entry.matches(it) && !HabitReminderRules.suppressesTimedReminder(it, entry.triggerMillis)
+                        }
                 }
             }
         if (tasks.isEmpty()) {

@@ -15,6 +15,7 @@ import com.example.lifeos.data.local.entity.TaskEntity
 import com.example.lifeos.domain.ReminderOffsets
 import com.example.lifeos.domain.TaskTagRules
 import com.example.lifeos.domain.model.Asset
+import com.example.lifeos.domain.model.HabitUnit
 import com.example.lifeos.domain.model.Attachment
 import com.example.lifeos.domain.model.Category
 import com.example.lifeos.domain.model.ExpenseLog
@@ -64,6 +65,8 @@ fun TaskEntity.toDomain(): Task {
         loggedMinutes = loggedMinutes.coerceAtLeast(0),
         rescheduleCount = rescheduleCount.coerceAtLeast(0),
         habitTargetPerDay = habitTargetPerDay.coerceAtLeast(1),
+        habitPauses = HabitPauseEncoding.decode(habitPauses),
+        habitUnit = HabitUnit.from(habitUnit).name,
         habitTargetPerWeek = habitTargetPerWeek.coerceIn(0, 7),
         isSkipped = isSkipped,
         isMedication = isMedication,
@@ -129,6 +132,8 @@ fun Task.toEntity(): TaskEntity {
         loggedMinutes = loggedMinutes.coerceAtLeast(0),
         rescheduleCount = rescheduleCount.coerceAtLeast(0),
         habitTargetPerDay = habitTargetPerDay.coerceAtLeast(1),
+        habitPauses = HabitPauseEncoding.encode(habitPauses),
+        habitUnit = HabitUnit.from(habitUnit).name,
         habitTargetPerWeek = habitTargetPerWeek.coerceIn(0, 7),
         isSkipped = isSkipped,
         isMedication = isMedication,
@@ -177,6 +182,8 @@ fun HabitCompletionEntity.toDomain(): HabitCompletion = HabitCompletion(
     date = date,
     completedAt = completedAt,
     count = count,
+    amounts = amounts.split(',').mapNotNull(String::toIntOrNull),
+    quickAmount = quickAmount,
 )
 
 fun HabitCompletion.toEntity(): HabitCompletionEntity = HabitCompletionEntity(
@@ -185,6 +192,8 @@ fun HabitCompletion.toEntity(): HabitCompletionEntity = HabitCompletionEntity(
     date = date,
     completedAt = completedAt,
     count = count.coerceAtLeast(1),
+    amounts = amounts.joinToString(","),
+    quickAmount = quickAmount,
 )
 
 fun PersonEntity.toDomain(): Person = Person(

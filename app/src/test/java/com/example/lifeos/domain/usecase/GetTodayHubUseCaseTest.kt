@@ -3,8 +3,12 @@ package com.example.lifeos.domain.usecase
 import com.example.lifeos.domain.FakeAssetRepository
 import com.example.lifeos.domain.FakePersonRepository
 import com.example.lifeos.domain.FakeTaskRepository
+import com.example.lifeos.domain.GoalProgressCalculator
+import com.example.lifeos.domain.HabitWeekProgress
 import com.example.lifeos.domain.model.Asset
+import com.example.lifeos.domain.model.Goal
 import com.example.lifeos.domain.model.HabitCompletion
+import com.example.lifeos.domain.model.HabitPause
 import com.example.lifeos.domain.model.JournalEntry
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Person
@@ -127,6 +131,38 @@ class GetTodayHubUseCaseTest {
     }
 
     @Test
+    fun pausedHabitPreservesStreakWithoutContributingToTargets() = runBlocking {
+        val monday = HabitWeekProgress.weekStartMonday(today)
+        val paused = task(40, "Reading", LifeItemKind.HABIT).copy(
+            habitPauses = listOf(HabitPause(today, today.plusDays(4))),
+            habitTargetPerWeek = 5,
+        )
+        val medication = task(41, "Medication", LifeItemKind.HABIT).copy(isMedication = true)
+        val logs = listOf(
+            HabitCompletion(habitId = paused.id, date = monday, count = 1),
+            HabitCompletion(habitId = paused.id, date = today, count = 1),
+        )
+        val hub = GetTodayHubUseCase(
+            taskRepository = HubTaskRepository(),
+            habitRepository = FakeHabitRepository(habits = listOf(paused, medication), completions = logs),
+            personRepository = FakePersonRepository(),
+            assetRepository = FakeAssetRepository(),
+            journalRepository = FakeJournalRepository(null),
+        ).observe(today).first()
+
+        val status = hub.habits.first()
+        assertTrue(status.isPaused)
+        assertFalse(status.needsCompletion)
+        assertFalse(status.isDoneForToday)
+        assertEquals(1, status.streakDays)
+        assertEquals(1, status.weekDaysDone)
+        assertTrue(hub.habits.last().needsCompletion)
+
+        val goal = Goal(title = "Reading", categoryId = 1, startDate = monday, linkedHabitId = paused.id, metricTarget = 5)
+        assertEquals(1, GoalProgressCalculator.progress(goal, logs, listOf(paused), today).numerator)
+    }
+
+    @Test
     fun observe_emptySources_emitsEmptyHub() = runBlocking {
         val useCase = GetTodayHubUseCase(
             taskRepository = HubTaskRepository(),
@@ -194,6 +230,33 @@ class GetTodayHubUseCaseTest {
         assertEquals(3, status.weekDaysDone)
         assertTrue(status.hasWeeklyTarget)
         assertFalse(status.isWeekGoalMet)
+    }
+
+    @Test
+    fun correctedDailyTotalUpdatesStreakWeekAndLinkedGoal() = runBlocking {
+        val monday = HabitWeekProgress.weekStartMonday(today)
+        val tuesday = monday.plusDays(1)
+        val habit = task(1, "Oku", LifeItemKind.HABIT, habitTarget = 20, habitWeekTarget = 3)
+        val goal = Goal(
+            id = 1, title = "Oku", categoryId = 1, startDate = monday, metricTarget = 100, linkedHabitId = 1,
+        )
+        val mondayLog = HabitCompletion(habitId = habit.id, date = monday, count = 8, amounts = listOf(8))
+        val tuesdayLog = HabitCompletion(habitId = habit.id, date = tuesday, count = 20)
+        suspend fun snapshot(log: HabitCompletion): Triple<Int, Int, Int> {
+            val completions = listOf(log, tuesdayLog)
+            val status = GetTodayHubUseCase(
+                taskRepository = HubTaskRepository(),
+                habitRepository = FakeHabitRepository(listOf(habit), completions),
+                personRepository = FakePersonRepository(),
+                assetRepository = FakeAssetRepository(),
+                journalRepository = FakeJournalRepository(null),
+            ).observe(tuesday).first().habits.single()
+            val goalProgress = GoalProgressCalculator.progress(goal, completions, today = tuesday)
+            return Triple(status.streakDays, status.weekDaysDone, goalProgress.numerator)
+        }
+
+        assertEquals(Triple(1, 1, 28), snapshot(mondayLog))
+        assertEquals(Triple(2, 2, 40), snapshot(mondayLog.copy(count = 20, amounts = listOf(20))))
     }
 
     private fun task(

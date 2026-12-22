@@ -31,6 +31,7 @@ class TodayWidgetComposerTest {
         assertEquals(TodayWidgetItemKind.HABIT, habit.itemKind)
         assertTrue(habit.checked)
         assertFalse(habit.showSnooze)
+        assertFalse(habit.canToggle)
         assertEquals("2/2", habit.subtitle)
     }
 
@@ -59,6 +60,15 @@ class TodayWidgetComposerTest {
             completions = emptyList(),
         )
         assertEquals(listOf(2L, 1L), items.map { it.id })
+    }
+
+    @Test
+    fun quickCompletionCanBeUndoneInWidget() {
+        val habit = task(10, "Oku", LifeItemKind.HABIT, target = 20)
+        val log = HabitCompletion(habitId = habit.id, date = today, count = 20, amounts = listOf(8), quickAmount = 12)
+        val item = TodayWidgetComposer.compose(emptyList(), listOf(habit), listOf(log)).single()
+        assertTrue(item.checked)
+        assertTrue(item.canToggle)
     }
 
     private fun task(

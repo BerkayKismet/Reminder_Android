@@ -24,6 +24,8 @@
 - Takvimde etkinlik ve **doğum günü** işaretleri
 - **Plan önerileri ve çalışma parçaları (X-B)**. Bugün, en az iki kez ertelenen tek seferlik işlere çevrimdışı öneri verir. Öneriyi geçebilir veya aynı iş için susturabilirsin. En az 60 dakikalık bir işte, görev düzenleyicisinden de açılabilen önizleme ile toplam süreyi seçtiğin tarihten başlayarak 2–7 güne dağıtabilirsin. Parçalar Plan’da ayrı görünür ve ana işin tarihi ile tamamlanma durumu korunur. Saat önerisini uyguladıktan sonra taşıma işlemini geri alabilirsin.
 
+- **Çalışma parçalarında kalan süre (X-F)**. 120 dakikalık bir işi aynı hafta iki güne böldüğünde Plan her güne 60 dakika, haftalık toplama 120 dakika yazar. İlk parçayı tamamladığında haftalık yük 60 dakikaya düşer. Ana iş kendi tarihinde ve listede kalır. Projeye bağlı hedefin iş sayısı ve tamamlanma durumu ana iş üzerinden hesaplanır. Tüm parçaları arşivler veya kaldırırsan açık ana işin tahmini tekrar yüke girer.
+
 ## Takvim kaynakları (Faz I)
 
 - **ICS içe aktarma kontrolü (U13)**. Yedekleme ekranında bir takvim dosyası seçtiğinde yeni, değişen ve yinelenen etkinlikler ayrı listelenir. Onayla yeni etkinlikleri ekleyebilir ve eşleşen kayıtların takvim bilgilerini güncelleyebilirsin. Yinelenenler atlanır. UID bulunamazsa aynı içerik karşılaştırılır. Dosyadaki açık etkinlik kayıtları okunur ve tekrar kurallarından yeni tarihler türetilmez.

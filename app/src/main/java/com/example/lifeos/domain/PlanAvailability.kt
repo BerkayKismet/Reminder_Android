@@ -26,8 +26,9 @@ object PlanAvailabilityFinder {
         require(durationMinutes > 0 && preparationMinutes >= 0 && travelMinutes >= 0)
         val dayStart = date.atStartOfDay()
         val dayEnd = dayStart.plusDays(1)
+        val splitSourceIds = TaskPlanningRules.workPartSourceIds(tasks)
         val active = tasks.filterNot {
-            it.isCompleted || it.isArchived || it.isSkipped || it.isInTrash
+            it.isCompleted || it.isArchived || it.isSkipped || it.isInTrash || it.id in splitSourceIds
         }
         val allDay = TimeBlockPlanner.allDayEventsForDay(active, date)
             .map { Occupied(it, PlanInterval(dayStart, dayEnd)) }

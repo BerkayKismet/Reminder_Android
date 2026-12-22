@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
@@ -26,12 +27,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.lifeos.R
 import com.example.lifeos.domain.TaskTagRules
 import com.example.lifeos.domain.model.ContextTags
 import com.example.lifeos.domain.model.ContextTriggerType
+import com.example.lifeos.domain.model.HabitUnit
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Place
 import com.example.lifeos.domain.model.PlaceKind
@@ -116,21 +119,23 @@ private fun kindLabel(kind: LifeItemKind): String {
 
 @Composable
 private fun AddTaskHabitFields(state: AddTaskEditorState) {
-    Text(
-        text = stringResource(R.string.habit_target_label),
-        fontSize = 14.sp,
-        fontWeight = FontWeight.Medium,
-        modifier = Modifier.padding(bottom = 8.dp),
+    OutlinedTextField(
+        value = state.habitTargetPerDay.takeIf { it > 0 }?.toString().orEmpty(),
+        onValueChange = { value ->
+            if (value.isEmpty()) state.habitTargetPerDay = 0
+            value.toIntOrNull()?.takeIf { it > 0 }?.let { state.habitTargetPerDay = it }
+        },
+        label = { Text(stringResource(R.string.habit_target_label)) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
     )
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.padding(bottom = 16.dp),
-    ) {
-        listOf(1, 2, 3, 5).forEach { target ->
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        HabitUnit.entries.forEach { unit ->
             FilterChip(
-                selected = state.habitTargetPerDay == target,
-                onClick = { state.habitTargetPerDay = target },
-                label = { Text(target.toString()) },
+                selected = state.habitUnit == unit.name,
+                onClick = { state.habitUnit = unit.name },
+                label = { Text(stringResource(unit.labelRes)) },
             )
         }
     }

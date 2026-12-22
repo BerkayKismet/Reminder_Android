@@ -368,6 +368,7 @@ fun AddTaskScreen(
                                 state.gtdStatus = reset.gtdStatus
                                 state.estimatedMinutesText = reset.estimatedMinutesText
                                 state.habitTargetPerDay = reset.habitTargetPerDay
+                                state.habitUnit = reset.habitUnit
                                 state.habitTargetPerWeek = reset.habitTargetPerWeek
                                 state.isMedication = reset.isMedication
                                 state.doseLabel = reset.doseLabel

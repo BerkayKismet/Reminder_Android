@@ -20,9 +20,10 @@ object DailyCapacityCalculator {
         require(availableMinutes in 0..MAX_AVAILABLE_MINUTES)
         var plannedMinutes = 0L
         var unknownDurationCount = 0
+        val splitSourceIds = TaskPlanningRules.workPartSourceIds(tasks)
         for (task in tasks) {
             if (task.kind != LifeItemKind.TASK || task.date != date || task.isCompleted ||
-                task.isArchived || task.isSkipped || task.isInTrash
+                task.isArchived || task.isSkipped || task.isInTrash || task.id in splitSourceIds
             ) continue
 
             val minutes = task.estimatedMinutes

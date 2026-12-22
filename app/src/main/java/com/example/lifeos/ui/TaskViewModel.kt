@@ -453,6 +453,21 @@ class TaskViewModel @Inject constructor(
             is TaskUserAction.ToggleHabitCompletion -> launchWrite {
                 taskWrites.toggleHabit(action.habitId, agendaAnchorDate.value)
             }
+            is TaskUserAction.SetHabitPause -> launchTaskPlanning(action.onResult) {
+                taskWrites.setHabitPause(action.habitId, action.pause)
+            }
+            is TaskUserAction.EditHabitAmount -> launchWrite {
+                val outcome = try {
+                    taskWrites.editHabitAmount(action.habitId, action.date, action.edit)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    action.onResult(false)
+                    return@launchWrite TaskWriteOutcome()
+                }
+                action.onResult(true)
+                outcome
+            }
             is TaskUserAction.PromoteNoteToTask -> launchWrite {
                 taskWrites.promoteNote(action.noteId, agendaAnchorDate.value)
             }
@@ -1258,7 +1273,7 @@ class TaskViewModel @Inject constructor(
         showUserMessage(
             TaskUserMessage.TodayBrief(
                 openTasks = hub.todayTasks.count { !it.isCompleted },
-                habitsDue = hub.habits.count { !it.isDoneForToday },
+                habitsDue = hub.habits.count { it.needsCompletion },
                 overdue = hub.overdueTasks.size,
                 loadMinutes = hub.estimatedLoadMinutes,
             ),

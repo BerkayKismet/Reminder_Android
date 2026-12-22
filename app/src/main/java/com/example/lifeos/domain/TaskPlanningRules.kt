@@ -20,6 +20,13 @@ object TaskPlanningRules {
         !task.isCompleted && !task.isArchived && !task.isSkipped && !task.isInTrash &&
         !task.isRepeating && task.seriesId == null && task.workPartSourceId == null
 
+    internal fun workPartSourceIds(tasks: Collection<Task>): Set<Long> =
+        tasks.mapNotNullTo(mutableSetOf(), ::activeWorkPartSourceId)
+
+    // Completed parts still represent the source estimate.
+    internal fun activeWorkPartSourceId(task: Task): Long? =
+        task.workPartSourceId?.takeUnless { task.isInTrash || task.isArchived || task.isSkipped }
+
     fun canSplit(task: Task): Boolean =
         canPlan(task) && (task.estimatedMinutes ?: 0) >= MIN_LONG_TASK_MINUTES
 

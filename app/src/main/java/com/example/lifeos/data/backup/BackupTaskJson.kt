@@ -1,12 +1,14 @@
 package com.example.lifeos.data.backup
 
 import com.example.lifeos.data.mapper.ContextReminderPolicyEncoding
+import com.example.lifeos.data.mapper.HabitPauseEncoding
 import com.example.lifeos.data.mapper.DecisionNoteJson
 import com.example.lifeos.data.mapper.RepeatOptionsStorage
 import com.example.lifeos.domain.ReminderOffsets
 import com.example.lifeos.domain.TaskTagRules
 import com.example.lifeos.domain.backup.BackupFieldParsers
 import com.example.lifeos.domain.model.ContextTriggerType
+import com.example.lifeos.domain.model.HabitUnit
 import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.RepeatType
@@ -73,6 +75,8 @@ internal object BackupTaskJson {
                         loggedMinutes = obj.optInt("loggedMinutes", 0).coerceAtLeast(0),
                         rescheduleCount = obj.optInt("rescheduleCount", 0).coerceAtLeast(0),
                         habitTargetPerDay = obj.optInt("habitTargetPerDay", 1).coerceAtLeast(1),
+                        habitPauses = HabitPauseEncoding.decode(obj.optString("habitPauses")),
+                        habitUnit = HabitUnit.from(obj.optString("habitUnit")).name,
                         habitTargetPerWeek = obj.optInt("habitTargetPerWeek", 0).coerceIn(0, 7),
                         isSkipped = obj.optBoolean("isSkipped", false),
                         isMedication = obj.optBoolean("isMedication", false),
@@ -177,6 +181,8 @@ internal object BackupTaskJson {
             .put("loggedMinutes", task.loggedMinutes)
             .put("rescheduleCount", task.rescheduleCount)
             .put("habitTargetPerDay", task.habitTargetPerDay)
+            .put("habitUnit", task.habitUnit)
+            .put("habitPauses", HabitPauseEncoding.encode(task.habitPauses))
             .put("habitTargetPerWeek", task.habitTargetPerWeek)
             .put("isSkipped", task.isSkipped)
             .put("isMedication", task.isMedication)

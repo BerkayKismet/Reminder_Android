@@ -22,6 +22,7 @@ import com.example.lifeos.data.repository.DefaultExpenseRepository
 import com.example.lifeos.data.repository.DefaultGoalRepository
 import com.example.lifeos.data.repository.DefaultHabitRepository
 import com.example.lifeos.data.repository.DefaultJournalRepository
+import com.example.lifeos.data.repository.DefaultPersonalRoutineRepository
 import com.example.lifeos.data.repository.DefaultPersonRepository
 import com.example.lifeos.data.repository.DefaultPlaceRepository
 import com.example.lifeos.data.repository.DefaultProjectRepository
@@ -43,6 +44,7 @@ import com.example.lifeos.domain.repository.FocusSessionRepository
 import com.example.lifeos.domain.repository.GoalRepository
 import com.example.lifeos.domain.repository.HabitRepository
 import com.example.lifeos.domain.repository.JournalRepository
+import com.example.lifeos.domain.repository.PersonalRoutineRepository
 import com.example.lifeos.domain.repository.PersonRepository
 import com.example.lifeos.domain.repository.PlaceRepository
 import com.example.lifeos.domain.repository.ProjectRepository
@@ -68,6 +70,9 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class RepositoryModule {
+    @Binds
+    abstract fun bindPersonalRoutineRepository(impl: DefaultPersonalRoutineRepository): PersonalRoutineRepository
+
 
     @Binds
     @Singleton

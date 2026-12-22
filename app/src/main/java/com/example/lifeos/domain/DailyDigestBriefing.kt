@@ -26,7 +26,7 @@ data class DailyDigestBriefing(
             val openTasks = hub.overdueTasks.filter { !it.isCompleted } +
                 hub.todayTasks.filter { !it.isCompleted }
             val openEvents = hub.todayEvents.filter { !it.isCompleted }
-            val pendingHabits = hub.habits.filter { !it.isDoneForToday }
+            val pendingHabits = hub.habits.filter { it.needsCompletion }
             val notes = hub.inboxNotes
 
             val lines = buildList {

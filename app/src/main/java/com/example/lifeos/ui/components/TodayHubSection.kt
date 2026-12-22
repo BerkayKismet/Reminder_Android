@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.lifeos.R
+import com.example.lifeos.ui.routine.PersonalRoutineEntry
 import com.example.lifeos.domain.BackupFreshness
 import com.example.lifeos.domain.BackupFreshnessStatus
 import com.example.lifeos.domain.MedicationDoseCalculator
@@ -73,6 +75,7 @@ fun TodayHubSection(
     hub: TodayHub,
     categories: List<Category>,
     onToggleHabit: (Long) -> Unit,
+    onOpenHabitCalendar: (Task) -> Unit,
     onTaskCompleted: (Long, Boolean) -> Unit,
     onTaskClick: (Task) -> Unit,
     onPromoteNote: (Long) -> Unit,
@@ -113,7 +116,7 @@ fun TodayHubSection(
         hub.undatedInbox.isNotEmpty() ||
         hub.todayTasks.any { !it.isCompleted } ||
         hub.todayEvents.any { !it.isCompleted } ||
-        hub.habits.any { !it.isDoneForToday }
+        hub.habits.any { it.needsCompletion }
     val showTodayDone = !showBackupReminder && !hasOpenWork
 
     Column(
@@ -140,6 +143,8 @@ fun TodayHubSection(
             onAddKind = onAddKind,
             onApplyRoutine = onApplyRoutine,
         )
+
+        PersonalRoutineEntry()
 
         if (showTodayDone) {
             TodayHubCard(title = stringResource(R.string.today_done_title)) {
@@ -206,6 +211,7 @@ fun TodayHubSection(
             habits = hub.habits,
             categories = categories,
             onToggleHabit = onToggleHabit,
+            onOpenHabitCalendar = onOpenHabitCalendar,
             onTaskClick = onTaskClick,
         )
 
@@ -505,6 +511,7 @@ private fun TodayHabitsSection(
     habits: List<TodayHabitStatus>,
     categories: List<Category>,
     onToggleHabit: (Long) -> Unit,
+    onOpenHabitCalendar: (Task) -> Unit,
     onTaskClick: (Task) -> Unit,
 ) {
     TodayHubBlock(
@@ -518,6 +525,7 @@ private fun TodayHabitsSection(
                     status = status,
                     category = categories.find { (id) -> id == status.habit.categoryId },
                     onToggle = { onToggleHabit(status.habit.id) },
+                    onOpenCalendar = { onOpenHabitCalendar(status.habit) },
                 ) { onTaskClick(status.habit) }
             }
         }
@@ -951,6 +959,7 @@ private fun HabitRow(
     status: TodayHabitStatus,
     category: Category?,
     onToggle: () -> Unit,
+    onOpenCalendar: () -> Unit,
     onClick: () -> Unit,
 ) {
     Row(
@@ -962,7 +971,10 @@ private fun HabitRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        IconButton(onClick = onToggle) {
+        IconButton(
+            onClick = onToggle,
+            enabled = !status.isPaused && (status.needsCompletion || status.hasQuickCompletion || status.habit.isMedication),
+        ) {
             Icon(
                 imageVector = if (status.isDoneForToday) {
                     Icons.Outlined.CheckCircle
@@ -987,6 +999,12 @@ private fun HabitRow(
                     TextDecoration.None
                 },
             )
+            if (status.isPaused) {
+                Text(
+                    stringResource(R.string.habit_pause_day),
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
             val medicationStatusLabel = if (status.habit.isMedication && !status.isDoneForToday) {
                 when (MedicationDoseCalculator.status(status)) {
                     MedicationDoseStatus.UPCOMING ->
@@ -1017,7 +1035,8 @@ private fun HabitRow(
                         append(" · ")
                         append(stringResource(R.string.habit_week_goal_met))
                     }
-                } else {
+                }
+                if (!status.isPaused) {
                     if (isNotEmpty()) append(" · ")
                     append("${status.completionCount}/${status.targetPerDay}")
                 }
@@ -1042,6 +1061,11 @@ private fun HabitRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+        if (!status.habit.isMedication) {
+            IconButton(onClick = onOpenCalendar) {
+                Icon(Icons.Outlined.DateRange, contentDescription = stringResource(R.string.habit_calendar))
             }
         }
     }

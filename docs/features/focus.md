@@ -16,7 +16,11 @@
 
 ## Alışkanlıklar ve odak oturumları
 
+- **Alışkanlığa ara verme (X-E)**. Bugün’de alışkanlık takvimini açıp **Ara ver** ile başlangıç ve bitiş gününü seç. İki tarih de araya dahildir. Alışkanlık ara günlerinde Bugün’de **Ara günü** olarak görünür. Bu günler seriyi kesmez ve haftalık ya da bağlı hedefe eklenmez. Widget, günlük özet ve **Şimdi ne?** ara verilen alışkanlığı atlar. **Bugün devam et** bugünü yeniden açar ve geçmiş ara günlerini korur. Gelecekteki bir arayı başlamadan iptal edebilirsin. İlaç alışkanlıklarında ara verme seçeneği gösterilmez.
+- **Alışkanlık takvimi (X-C)**. Alışkanlığı düzenlerken günlük hedefi ve adet, sayfa veya dakika birimini seç. Bugün’de alışkanlık satırının takvim düğmesiyle kayıtlı günleri gör, tarih seç, miktar ekle veya gün toplamını düzelt. Örneğin 20 sayfa hedefi için 8 ve 12 sayfa eklediğinde hedef tamamlanır. **Son girişi geri al** ile ilk 8 sayfa kalır. Bugün ve widget işaretleri yalnız eksik miktarı tamamlar, işareti kaldırmak bu payı geri alır. Geçmiş günleri düzeltince seri, haftalık gün sayısı ve bağlı hedef güncellenir.
+
 - Not → göreve çevirme; rutin şablonları (sabah / akşam)
+- **Bugün → Kişisel rutinler** (X-D) üzerinden boş rutin, sabah veya akşam şablonu ile başla. Kaydetmeden önce adımları ekle, kaldır, sırala ve her adımın süresini dakika olarak gir. Kaydedilen rutinde sıradaki adımı tamamla veya **Yalnız bugün atla**. Aynı gün yeniden açtığında kaldığın adımdan devam edersin. Ertesi gün ilk adımdan başlarsın ve adımların sırası ile süreleri korunur.
 - Alışkanlık tamamlaması `habit_logs` üzerinden (görev tamamlamadan ayrı); isteğe bağlı **haftalık gün hedefi** (`habitTargetPerWeek`, hub’da “3/5 gün”); kaçırılan gün yargısız
 - Odak sayacı duraklatılabilir ve sürdürülebilir. Ekran değişiminde ve uygulama yeniden açıldığında oturum korunur. Bugün’deki **Odağa dön** seçeneği kayıtlı oturumu açar. **Odak geçmişi** (X2): tamamlanan veya yarım oturum süresini göreve işleyebilir (`loggedMinutes`) veya atabilirsin; işlenen süre tahminle yan yana görünür. **Çalışma/mola döngüsü** (X3): çalışma süresi, kısa mola ve tur sayısını seçebilirsin (N tur = N çalışma + N−1 mola); **Molayı atla** görevi tamamlamaz, sonraki çalışmaya geçer. Haftalık içgörü (yargılamayan dil).
 - “Bugün bitti”: sıcak metin + günlük kısayolu

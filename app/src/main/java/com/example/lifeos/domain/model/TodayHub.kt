@@ -13,9 +13,14 @@ data class TodayHabitStatus(
     val weekDaysDone: Int = 0,
     /** Haftalık gün hedefi; 0 = kapalı. */
     val targetPerWeek: Int = 0,
+    val hasQuickCompletion: Boolean = false,
+    val isPaused: Boolean = false,
 ) {
     val isDoneForToday: Boolean
-        get() = completionCount >= targetPerDay.coerceAtLeast(1)
+        get() = !isPaused && completionCount >= targetPerDay.coerceAtLeast(1)
+
+    val needsCompletion: Boolean
+        get() = !isPaused && !isDoneForToday
 
     val hasWeeklyTarget: Boolean
         get() = targetPerWeek > 0

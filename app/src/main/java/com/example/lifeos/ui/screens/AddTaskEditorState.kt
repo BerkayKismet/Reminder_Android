@@ -33,6 +33,7 @@ internal class AddTaskEditorState {
     var itemKind by mutableStateOf(LifeItemKind.TASK)
     var taskDate by mutableStateOf<LocalDate?>(null)
     var habitTargetPerDay by mutableIntStateOf(1)
+    var habitUnit by mutableStateOf("COUNT")
     var habitTargetPerWeek by mutableIntStateOf(0)
     var isMedication by mutableStateOf(value = false)
     var doseLabel by mutableStateOf("")
@@ -149,6 +150,7 @@ internal class AddTaskEditorState {
         itemKind = draft.kind
         taskDate = draft.date
         habitTargetPerDay = draft.habitTargetPerDay.coerceAtLeast(1)
+        habitUnit = draft.habitUnit
         habitTargetPerWeek = draft.habitTargetPerWeek.coerceIn(0, 7)
         isMedication = draft.isMedication
         doseLabel = draft.doseLabel.orEmpty()
@@ -213,6 +215,7 @@ internal class AddTaskEditorState {
             repeatOptions = currentRepeatOptions(),
             estimatedMinutes = estimatedMinutesText.toIntOrNull()?.takeIf { it > 0 },
             habitTargetPerDay = habitTargetPerDay.coerceAtLeast(1),
+            habitUnit = habitUnit,
             habitTargetPerWeek = habitTargetPerWeek.coerceIn(0, 7),
             isMedication = isMedication,
             doseLabel = doseLabel.trim().takeIf { it.isNotEmpty() },
@@ -239,6 +242,7 @@ internal class AddTaskEditorState {
 
     fun canSave(places: List<Place>, preferences: UserPreferences): Boolean = when {
         taskItem.isBlank() || (selectedCategoryId == null) -> false
+        itemKind == LifeItemKind.HABIT && habitTargetPerDay < 1 -> false
         isRepeating && taskDate != null &&
             (itemKind == LifeItemKind.TASK || itemKind == LifeItemKind.EVENT) &&
             (repeatCountInvalid() || repeatEndInvalid() || completionIntervalInvalid()) -> false
@@ -301,6 +305,7 @@ internal class AddTaskEditorState {
             isPrivate = isPrivate,
             kind = itemKind,
             habitTargetPerDay = habitTargetPerDay,
+            habitUnit = habitUnit,
             habitTargetPerWeek = if (itemKind == LifeItemKind.HABIT) {
                 habitTargetPerWeek.coerceIn(0, 7)
             } else {
@@ -444,6 +449,7 @@ internal fun createAddTaskEditorState(
         else -> null
     }
     state.habitTargetPerDay = (editingTask?.habitTargetPerDay ?: 1).coerceAtLeast(1)
+    state.habitUnit = editingTask?.habitUnit ?: "COUNT"
     state.habitTargetPerWeek = (editingTask?.habitTargetPerWeek ?: 0).coerceIn(0, 7)
     state.isMedication = editingTask?.isMedication == true
     state.doseLabel = editingTask?.doseLabel.orEmpty()

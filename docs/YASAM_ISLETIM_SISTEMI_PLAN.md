@@ -25,7 +25,6 @@ LifeOS’un amacı, aklıma geleni kaydetmekten günün planını değiştirmeye
 
 | Öncelik | Kullanıcı ihtiyacı | Bölüm ve ilk açık paket |
 | --- | --- | --- |
-| P1 | Rutinlerimi sürdüreyim, zamanımı doğru hesaplayayım | [Odak ve rutinler · X-C](#x) |
 | P1 | Soru sorayım, önerinin nedenini göreyim ve günümü yeniden planlayayım | [Günlük asistan · AH-A](#ah) |
 | P1 | Araçlara kolay ulaşayım, verilerimi kaybetmeden cihaz değiştireyim | [Kişiselleştirme · AF-A](#af) ve AF-B, [kurtarma · AG-C](#ag) ve AG-D |
 | P1 | Bilgiyi bulayım ve işe dönüştüreyim | [Notlar ve günlük · Y-A](#y) |
@@ -33,24 +32,6 @@ LifeOS’un amacı, aklıma geleni kaydetmekten günün planını değiştirmeye
 | P2 | Evi, alışverişi ve bütçeyi birlikte yöneteyim | [Envanter · AA-A](#aa), [mutfak · AB-A](#ab), [bütçe · AC-A](#ac) |
 | P2 | Sağlığımı, öğrenmemi, işimi ve seyahatlerimi takip edeyim | [Kişisel takip · AD-A](#ad), [okul, iş ve seyahat · AE-A](#ae) |
 | P2 | Sık yaptığım işlemleri hızlandırayım | P1 dışında kalan [kişiselleştirme · AF-C](#af) ve [otomasyon · AG-A](#ag) paketleri |
-
-<a id="x"></a>
-
-### X — Odak, alışkanlık ve rutinler
-
-Plan değiştiğinde kullanıcının tercihi puanlamanın önüne geçsin.
-
-- [ ] **X-C · Alışkanlık takviminde miktarları kaydet, düzelt ve geri al** (X8, X7) —
-  Sayfa, dakika veya adet girebilirim. Günlük hedefim 20 sayfaysa 8 ve 12 sayfalık iki girişten sonra hedefe ulaşırım. Son girişi geri aldığımda 8 sayfam korunur. Bugün ve widget üzerinden tamamlama önceki miktarı silmez. Geçmiş ayda kayıtlı günleri görüp bir günü düzelttiğimde seri, haftalık gün sayısı ve bağlı hedef birlikte güncellenir.
-
-- [ ] **X-D · Kişisel rutin oluştur ve bir adımı yalnız bugün atla** (X10) —
-  Sabah veya akşam şablonundan ya da boş bir rutinden başlayıp adımları sıralayabilir ve süre verebilirim. Yarıda bıraktığım rutine aynı gün kaldığım yerden dönebilirim. Bir adımı atlamak ertesi günün şablonunu değiştirmez.
-
-- [ ] **X-E · Alışkanlığa tarih aralığıyla ara ver** (X9) —
-  Ara günlerinde alışkanlık kaçırılmış sayılmaz, seri korunur ve o günler tamamlanmış gibi hedefe eklenmez. Bitişte veya erken dönüşte geçmiş uyarılar birikmez. Bu seçim diğer alışkanlıkları ve ilaç hatırlatmalarını etkilemez.
-
-- [ ] **X-F · Çalışma parçalarını süre ve hedeflerde bir kez say** —
-  120 dakikalık işi aynı haftanın iki gününe eşit böldüğümde Plan’da her güne 60 dakika, haftalık yüke toplam 120 dakika eklenir. Ana işin tarihi korunur. İlk parçayı bitirince 60 dakika kalır. Parçalar proje hedefindeki iş sayısını artırmaz, ana işi kapatma kararı bende kalır.
 
 <a id="ah"></a>
 
@@ -70,7 +51,7 @@ Plan değiştiğinde kullanıcının tercihi puanlamanın önüne geçsin.
 - [ ] **AH-D · Haftalık uygun saatlerimi ve istisnaları belirle** —
   Plan’da hafta içi iki çalışma aralığı, pazar için sıfır kapasite ve tek bir pazar için 60 dakikalık istisna tanımlayabilirim. Boşluk arama, saat önerisi ve Haftaya dağıt bu sınırları uygular. Tercih girmediysem mevcut varsayılanlar korunur.
 
-- [ ] **AH-E · Gün aksadığında kalan işleri yeniden yerleştir** · Önkoşul **AH-D**, **X-F** —
+- [ ] **AH-E · Gün aksadığında kalan işleri yeniden yerleştir** · Önkoşul **AH-D** —
   Toplantıyı uzattığımda çakışan tek seferlik işleri ve kalan boşlukları Plan’da görürüm. Yalnız seçtiğim işler taşınır. Sabitlediğim işler ve etkinlikler yerinde kalır. Teslime kadar sığmayan veya önkoşulu açık işler gerekçesiyle ayrı görünür. Önizleme eskirse seçimlerimi kaybetmeden yenileyebilirim.
 
 - [ ] **AH-F · Gelen kutusunu sırayla işle** —

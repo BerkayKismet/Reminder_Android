@@ -19,6 +19,7 @@ data class TaskEditorDraft(
     val repeatInterval: Int = 1,
     val estimatedMinutes: Int? = null,
     val habitTargetPerDay: Int = 1,
+    val habitUnit: String = "COUNT",
     val habitTargetPerWeek: Int = 0,
     val isMedication: Boolean = false,
     val doseLabel: String? = null,

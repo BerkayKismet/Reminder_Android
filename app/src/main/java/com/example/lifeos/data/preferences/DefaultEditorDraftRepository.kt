@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.lifeos.data.backup.optLocalDate
 import com.example.lifeos.domain.model.ContextTriggerType
+import com.example.lifeos.domain.model.HabitUnit
 import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.JournalEditorDraft
 import com.example.lifeos.domain.model.LifeItemKind
@@ -88,6 +89,7 @@ internal fun encodeTaskDraft(draft: TaskEditorDraft): String =
         .put("repeatInterval", draft.repeatInterval)
         .put("estimatedMinutes", draft.estimatedMinutes)
         .put("habitTargetPerDay", draft.habitTargetPerDay)
+        .put("habitUnit", draft.habitUnit)
         .put("habitTargetPerWeek", draft.habitTargetPerWeek)
         .put("isMedication", draft.isMedication)
         .put("doseLabel", draft.doseLabel)
@@ -164,6 +166,7 @@ internal fun decodeTaskDraft(raw: String): TaskEditorDraft? = runCatching {
             obj.optInt("estimatedMinutes").takeIf { it > 0 }
         },
         habitTargetPerDay = obj.optInt("habitTargetPerDay", 1).coerceAtLeast(1),
+        habitUnit = HabitUnit.from(obj.optString("habitUnit")).name,
         habitTargetPerWeek = obj.optInt("habitTargetPerWeek", 0).coerceIn(0, 7),
         isMedication = obj.optBoolean("isMedication", false),
         doseLabel = obj.optString("doseLabel").trim().takeIf { it.isNotEmpty() },

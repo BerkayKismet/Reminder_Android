@@ -82,5 +82,5 @@ class PlanTaskWorkUseCase @Inject constructor(private val tasks: TaskRepository)
     }
 
     private suspend fun hasParts(taskId: Long): Boolean =
-        tasks.getAllTasks().any { it.workPartSourceId == taskId && !it.isInTrash && !it.isArchived && !it.isSkipped }
+        tasks.getAllTasks().any { TaskPlanningRules.activeWorkPartSourceId(it) == taskId }
 }

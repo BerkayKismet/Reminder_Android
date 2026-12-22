@@ -188,6 +188,20 @@ fun HomeScreen(
 ) {
     var showDropdownMenu by remember { mutableStateOf(value = false) }
     var showCreateMenu by remember { mutableStateOf(value = false) }
+    var habitCalendarId by rememberSaveable { mutableStateOf<Long?>(null) }
+    uiState.todayHub.habits.firstOrNull { it.habit.id == habitCalendarId }?.habit?.let { habit ->
+        HabitCalendarDialog(
+            habit = habit,
+            logs = catalog.habitCompletions,
+            onDismiss = { habitCalendarId = null },
+            onPauseChange = { pause, onResult ->
+                onAction(TaskUserAction.SetHabitPause(habit.id, pause, onResult))
+            },
+            onEdit = { date, edit, onResult ->
+                onAction(TaskUserAction.EditHabitAmount(habit.id, date, edit, onResult))
+            },
+        )
+    }
     var showEveningWindDown by rememberSaveable { mutableStateOf(value = false) }
 
     var filtersExpanded by rememberSaveable { mutableStateOf(value = false) }
@@ -789,6 +803,7 @@ fun HomeScreen(
                             onToggleHabit = {
                                 onAction(TaskUserAction.ToggleHabitCompletion(it))
                             },
+                            onOpenHabitCalendar = { habitCalendarId = it.id },
                             onTaskCompleted = { id, completed ->
                                 onAction(TaskUserAction.UpdateTaskCompletion(id, completed))
                             },

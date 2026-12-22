@@ -2,9 +2,14 @@ package com.example.lifeos.domain.usecase
 
 import com.example.lifeos.data.mapper.toDomain
 import com.example.lifeos.data.mapper.toEntity
+import com.example.lifeos.domain.DailyCapacityCalculator
 import com.example.lifeos.domain.FakeTaskRepository
+import com.example.lifeos.domain.GoalProgressCalculator
+import com.example.lifeos.domain.PlanAvailabilityFinder
 import com.example.lifeos.domain.TaskPlanningRules
 import com.example.lifeos.domain.TaskPlanningRules.Suggestion
+import com.example.lifeos.domain.WeeklyDensityCalculator
+import com.example.lifeos.domain.model.Goal
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Task
 import java.time.LocalDate
@@ -38,6 +43,64 @@ class PlanTaskWorkUseCaseTest {
         parts.forEach { assertTrue(complete(it.id, true, completedOn = today).isCompleted) }
         assertEquals(source, tasks.getTaskById(source.id))
         assertTrue(plan.split(parts.first().id, today, 2, 41, today).isEmpty())
+    }
+
+    @Test
+    fun planCountsOnlyOpenPartsAndProjectGoalCountsOnlyTheSource() = runBlocking {
+        val source = tasks.insertTask(
+            Task(
+                title = "Report",
+                categoryId = 1,
+                projectId = 3,
+                date = today,
+                planTime = LocalTime.of(10, 0),
+                estimatedMinutes = 120,
+            ),
+        )
+        val tomorrow = today.plusDays(1)
+        val parts = plan.split(source.id, today, 2, 120, today)
+        val goal = Goal(title = "Finish report", categoryId = source.categoryId, projectId = source.projectId)
+        val complete = ToggleTaskCompletionUseCase(tasks)
+
+        suspend fun dailyMinutes(date: LocalDate) =
+            DailyCapacityCalculator.forDay(tasks.getAllTasks(), date, 480).plannedMinutes
+
+        suspend fun weeklyMinutes() =
+            WeeklyDensityCalculator.forWeek(tasks.getAllTasks(), today).days.sumOf { it.estimatedMinutes }
+
+        assertEquals(60L, dailyMinutes(today))
+        assertEquals(60L, dailyMinutes(tomorrow))
+        assertEquals(120, weeklyMinutes())
+        val availability = PlanAvailabilityFinder.forDay(tasks.getAllTasks(), today, 1, 0, 0)
+        assertTrue(availability.conflicts.isEmpty())
+        assertEquals(today.atTime(11, 0), availability.availableIntervals.last().start)
+
+        complete(parts.first().id, true, completedOn = today)
+
+        assertEquals(0L, dailyMinutes(today))
+        assertEquals(60L, dailyMinutes(tomorrow))
+        assertEquals(60, weeklyMinutes())
+        assertEquals(source, tasks.getTaskById(source.id))
+        val progress = GoalProgressCalculator.progress(goal, projectTasks = tasks.getAllTasks())
+        assertEquals(1, progress.denominator)
+        assertEquals(0, progress.numerator)
+
+        complete(parts.last().id, true, completedOn = tomorrow)
+        assertEquals(0, weeklyMinutes())
+        assertEquals(source, tasks.getTaskById(source.id))
+
+        complete(source.id, true, completedOn = tomorrow)
+        assertTrue(GoalProgressCalculator.progress(goal, projectTasks = tasks.getAllTasks()).isAchieved)
+    }
+
+    @Test
+    fun partsOutsideTheSelectedWeekStillReplaceTheSourceUntilRemoved() = runBlocking {
+        val source = tasks.insertTask(Task(title = "Report", categoryId = 1, date = today, estimatedMinutes = 120))
+        val parts = plan.split(source.id, today.plusWeeks(1), 2, 120, today)
+        assertEquals(0, WeeklyDensityCalculator.forWeek(tasks.getAllTasks(), today).days.sumOf { it.estimatedMinutes })
+
+        parts.forEach { tasks.updateTask(it.copy(isArchived = true)) }
+        assertEquals(120, WeeklyDensityCalculator.forWeek(tasks.getAllTasks(), today).days.sumOf { it.estimatedMinutes })
     }
 
     @Test

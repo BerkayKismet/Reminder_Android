@@ -46,6 +46,8 @@ data class Task(
     val rescheduleCount: Int = 0,
     /** Alışkanlık günlük hedef sayısı. */
     val habitTargetPerDay: Int = 1,
+    val habitUnit: String = "COUNT",
+    val habitPauses: List<HabitPause> = emptyList(),
     /**
      * Alışkanlık haftalık gün hedefi (1–7).
      * `0` = yalnızca günlük hedef; suçluluk için kullanılmaz.

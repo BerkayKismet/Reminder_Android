@@ -13,6 +13,19 @@ interface HabitRepository {
     suspend fun getCompletion(habitId: Long, date: LocalDate): HabitCompletion?
     suspend fun upsertCompletion(completion: HabitCompletion)
     suspend fun deleteCompletion(habitId: Long, date: LocalDate)
+    suspend fun updateCompletion(
+        habitId: Long,
+        date: LocalDate,
+        update: (HabitCompletion?) -> HabitCompletion?,
+    ): HabitCompletion? {
+        val previous = getCompletion(habitId, date)
+        val next = update(previous)
+        if (next != previous) {
+            if (next == null) deleteCompletion(habitId, date) else upsertCompletion(next)
+        }
+        return next
+    }
+
     suspend fun getAllCompletions(): List<HabitCompletion>
     fun observeAllCompletions(): Flow<List<HabitCompletion>>
     suspend fun replaceAllCompletions(completions: List<HabitCompletion>)

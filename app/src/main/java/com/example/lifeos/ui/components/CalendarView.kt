@@ -38,11 +38,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.lifeos.R
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -56,6 +58,9 @@ fun CalendarView(
     eventDates: Set<LocalDate> = emptySet(),
     overdueDates: Set<LocalDate> = emptySet(),
     birthdayDates: Set<LocalDate> = emptySet(),
+    contentPadding: Dp = 20.dp,
+    latestDate: LocalDate? = null,
+    recordedDates: Set<LocalDate> = emptySet(),
     onMonthChanged: (YearMonth) -> Unit = {},
 ) {
     var currentMonth by remember { mutableStateOf(YearMonth.from(selectedDate)) }
@@ -73,7 +78,7 @@ fun CalendarView(
         onMonthChanged(currentMonth)
     }
 
-    AppSurface(modifier = modifier, contentPadding = 20.dp) {
+    AppSurface(modifier = modifier, contentPadding = contentPadding) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -101,6 +106,7 @@ fun CalendarView(
 
             IconButton(
                 onClick = { currentMonth = currentMonth.plusMonths(1) },
+                enabled = latestDate == null || currentMonth < YearMonth.from(latestDate),
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
@@ -164,7 +170,9 @@ fun CalendarView(
                     isSelected = date == selectedDate,
                     isCurrentMonth = date.month == currentMonth.month,
                     isToday = date == LocalDate.now(),
-                    hasTask = taskDates.contains(date),
+                    hasTask = date in taskDates || date in recordedDates,
+                    enabled = latestDate == null || date <= latestDate,
+                    hasHabitRecord = date in recordedDates,
                     hasEvent = eventDates.contains(date),
                     isOverdue = overdueDates.contains(date),
                     hasBirthday = birthdayDates.contains(date),
@@ -186,6 +194,8 @@ fun DayCell(
     hasEvent: Boolean = false,
     isOverdue: Boolean = false,
     hasBirthday: Boolean = false,
+    enabled: Boolean = true,
+    hasHabitRecord: Boolean = false,
     onClick: () -> Unit,
 ) {
     val backgroundColor = when {
@@ -194,7 +204,14 @@ fun DayCell(
         else -> Color.Transparent
     }
 
+    val recordLabel = if (hasHabitRecord) {
+        val dateLabel = date.format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("tr-TR")))
+        stringResource(R.string.habit_calendar_recorded_day, dateLabel)
+    } else {
+        null
+    }
     val textColor = when {
+        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
         isSelected -> MaterialTheme.colorScheme.onPrimary
         isToday -> MaterialTheme.colorScheme.onPrimaryContainer
         !isCurrentMonth -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
@@ -217,7 +234,8 @@ fun DayCell(
                 },
             )
             .background(backgroundColor)
-            .clickable(onClick = onClick),
+            .clickable(enabled = enabled, onClick = onClick)
+            .then(if (recordLabel != null) Modifier.semantics { contentDescription = recordLabel } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Column(

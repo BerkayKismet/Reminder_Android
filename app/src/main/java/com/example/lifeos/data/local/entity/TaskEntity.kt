@@ -1,5 +1,6 @@
 package com.example.lifeos.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -91,6 +92,8 @@ data class TaskEntity(
     val loggedMinutes: Int = 0,
     val rescheduleCount: Int = 0,
     val habitTargetPerDay: Int = 1,
+    @ColumnInfo(defaultValue = "'COUNT'") val habitUnit: String = "COUNT",
+    @ColumnInfo(defaultValue = "''") val habitPauses: String = "",
     val habitTargetPerWeek: Int = 0,
     val isSkipped: Boolean = false,
     val isMedication: Boolean = false,

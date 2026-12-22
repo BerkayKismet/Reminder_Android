@@ -2,6 +2,8 @@ package com.example.lifeos.domain.usecase
 
 import com.example.lifeos.domain.FakeTaskRepository
 import com.example.lifeos.domain.model.HabitCompletion
+import com.example.lifeos.domain.model.HabitPause
+import com.example.lifeos.domain.model.withHabitPause
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.repository.HabitRepository
@@ -39,6 +41,25 @@ class ToggleHabitCompletionUseCaseTest {
         assertTrue(result.isDoneForDate)
         assertFalse(tasks.getTaskById(habit.id)!!.isCompleted)
         assertEquals(2, habits.getCompletion(habit.id, date)?.count)
+    }
+
+    @Test
+    fun pausedDayRejectsCompletionUntilTheHabitResumes() = runBlocking {
+        val tasks = FakeTaskRepository()
+        val habits = FakeHabitRepository()
+        val date = LocalDate.now()
+        val habit = tasks.insertTask(
+            Task(title = "Reading", date = date, categoryId = 1, kind = LifeItemKind.HABIT)
+                .withHabitPause(HabitPause(date, date.plusDays(2)), date),
+        )
+        val useCase = ToggleHabitCompletionUseCase(tasks, habits)
+
+        assertFalse(useCase(habit.id, date).isDoneForDate)
+        assertTrue(runCatching { useCase.editAmount(habit.id, date, HabitAmountEdit.Add(1)) }.isFailure)
+        assertNull(habits.getCompletion(habit.id, date))
+
+        tasks.updateTask(habit.withHabitPause(null, date))
+        assertTrue(useCase(habit.id, date).isDoneForDate)
     }
 
     @Test
@@ -90,6 +111,53 @@ class ToggleHabitCompletionUseCaseTest {
         assertTrue(habits.getAllCompletions().isEmpty())
         assertEquals(archived.id, useCase(archived.id, date).habit?.id)
         assertTrue(habits.getAllCompletions().isEmpty())
+    }
+
+    @Test
+    fun amountsReachTargetAndUndoKeepsPreviousAmount() = runBlocking {
+        val tasks = FakeTaskRepository()
+        val habits = FakeHabitRepository()
+        val date = LocalDate.now()
+        val habit = tasks.insertTask(
+            Task(title = "Oku", date = date, categoryId = 1, kind = LifeItemKind.HABIT, habitTargetPerDay = 20),
+        )
+        val useCase = ToggleHabitCompletionUseCase(tasks, habits)
+
+        assertFalse(useCase.editAmount(habit.id, date, HabitAmountEdit.Add(8)).isDoneForDate)
+        assertTrue(useCase.editAmount(habit.id, date, HabitAmountEdit.Add(12)).isDoneForDate)
+        val complete = checkNotNull(habits.getCompletion(habit.id, date))
+        assertEquals(listOf(8, 12), complete.amounts)
+
+        assertFalse(useCase.editAmount(habit.id, date, HabitAmountEdit.UndoLast(complete)).isDoneForDate)
+        assertEquals(8, habits.getCompletion(habit.id, date)?.count)
+
+        assertTrue(useCase(habit.id, date).isDoneForDate)
+        assertEquals(12, habits.getCompletion(habit.id, date)?.quickAmount)
+        assertFalse(useCase(habit.id, date).isDoneForDate)
+        assertEquals(listOf(8), habits.getCompletion(habit.id, date)?.amounts)
+    }
+
+    @Test
+    fun historicalCorrectionRejectsStalePreviewAndCanBeRetried() = runBlocking {
+        val tasks = FakeTaskRepository()
+        val habits = FakeHabitRepository()
+        val date = LocalDate.now().minusMonths(1)
+        val habit = tasks.insertTask(
+            Task(title = "Oku", date = date, categoryId = 1, kind = LifeItemKind.HABIT, habitTargetPerDay = 20),
+        )
+        val useCase = ToggleHabitCompletionUseCase(tasks, habits)
+        habits.upsertCompletion(HabitCompletion(habitId = habit.id, date = date, count = 8))
+        val initial = habits.getCompletion(habit.id, date)
+
+        useCase.editAmount(habit.id, date, HabitAmountEdit.Add(7))
+        assertTrue(runCatching {
+            useCase.editAmount(habit.id, date, HabitAmountEdit.SetTotal(20, initial))
+        }.isFailure)
+        val latest = habits.getCompletion(habit.id, date)
+        assertEquals(15, latest?.count)
+        assertTrue(useCase.editAmount(habit.id, date, HabitAmountEdit.SetTotal(20, latest)).isDoneForDate)
+        assertEquals(20, habits.getCompletion(habit.id, date)?.count)
+        assertNull(habits.getCompletion(habit.id, LocalDate.now()))
     }
 
     private class FakeHabitRepository : HabitRepository {

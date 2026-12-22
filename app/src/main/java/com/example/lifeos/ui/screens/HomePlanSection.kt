@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -37,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.lifeos.R
+import com.example.lifeos.domain.TaskPlanningRules
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.ui.PlanPane
 import com.example.lifeos.ui.TaskSortOrder
@@ -209,6 +211,11 @@ private fun CalendarDestination(
     useTwoPane: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val timeBlockTasks = remember(uiState.activeTasks, uiState.filteredTasks) {
+        val splitSourceIds = TaskPlanningRules.workPartSourceIds(uiState.activeTasks)
+        uiState.filteredTasks.filterNot { it.id in splitSourceIds }
+    }
+
     @Composable
     fun TaskPane(listModifier: Modifier) {
         TaskList(
@@ -281,7 +288,7 @@ private fun CalendarDestination(
                     tasks = uiState.activeTasks,
                     anchorDate = uiState.selectedDate,
                 )
-                TimeBlocksSection(tasks = uiState.filteredTasks, date = uiState.selectedDate)
+                TimeBlocksSection(tasks = timeBlockTasks, date = uiState.selectedDate)
             }
             TaskPane(Modifier.weight(1f))
         }
@@ -306,7 +313,7 @@ private fun CalendarDestination(
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
             TimeBlocksSection(
-                tasks = uiState.filteredTasks,
+                tasks = timeBlockTasks,
                 date = uiState.selectedDate,
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
