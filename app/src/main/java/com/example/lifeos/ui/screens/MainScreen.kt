@@ -188,8 +188,6 @@ fun HomeScreen(
     var showEveningWindDown by rememberSaveable { mutableStateOf(value = false) }
 
     var filtersExpanded by rememberSaveable { mutableStateOf(value = false) }
-    val simpleMode = uiState.preferences.simpleMode
-    val todayUrgentOnly = uiState.preferences.todayUrgentOnly
     val focusManager = LocalFocusManager.current
     val listState = rememberLazyListState()
     val fabExpanded by remember {
@@ -478,17 +476,13 @@ fun HomeScreen(
                                 onAction(TaskUserAction.EnterSelectionMode())
                             },
                         )
-                        if (!todayUrgentOnly &&
-                            uiState.todayHub.overdueTasks.none { !it.isCompleted }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.life_review_menu)) },
-                                onClick = {
-                                    showDropdownMenu = false
-                                    onAction(TaskUserAction.OpenLifeReview)
-                                },
-                            )
-                        }
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.life_review_menu)) },
+                            onClick = {
+                                showDropdownMenu = false
+                                onAction(TaskUserAction.OpenLifeReview)
+                            },
+                        )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.settings_menu)) },
                             onClick = {
@@ -513,7 +507,7 @@ fun HomeScreen(
             )
         },
         floatingActionButton = {
-            if (!uiState.selectionMode && !emptyToday) {
+            if (!uiState.selectionMode) {
                 Column(horizontalAlignment = Alignment.End) {
                     DropdownMenu(
                         expanded = showCreateMenu,
@@ -704,17 +698,15 @@ fun HomeScreen(
                             onAction(TaskUserAction.SetMaxEstimatedMinutesFilter(it))
                         },
                     )
-                    if (!simpleMode) {
-                        GtdFilterRow(
-                            selected = uiState.gtdStatusFilter,
-                            onSelected = { onAction(TaskUserAction.SetGtdStatusFilter(it)) },
-                        )
-                        ProjectFilterRow(
-                            projects = catalog.projects,
-                            selectedProjectId = uiState.selectedProjectFilter,
-                            onSelected = { onAction(TaskUserAction.SetProjectFilter(it)) },
-                        )
-                    }
+                    GtdFilterRow(
+                        selected = uiState.gtdStatusFilter,
+                        onSelected = { onAction(TaskUserAction.SetGtdStatusFilter(it)) },
+                    )
+                    ProjectFilterRow(
+                        projects = catalog.projects,
+                        selectedProjectId = uiState.selectedProjectFilter,
+                        onSelected = { onAction(TaskUserAction.SetProjectFilter(it)) },
+                    )
                     StarredFilterRow(
                         showStarredOnly = uiState.showStarredOnly,
                         onToggle = { onAction(TaskUserAction.ToggleStarredFilter) },
@@ -733,20 +725,13 @@ fun HomeScreen(
                 }
             }
 
-            if (!uiState.selectionMode && !emptyToday) {
+            if (!uiState.selectionMode) {
                 item {
-                    val suggestions = remember(
-                        uiState.templates,
-                        todayUrgentOnly,
-                    ) {
-                        if (todayUrgentOnly) {
-                            emptyList()
-                        } else {
-                            AssistantSuggestionRules.suggest(
-                                now = LocalTime.now(),
-                                templates = uiState.templates,
-                            )
-                        }
+                    val suggestions = remember(uiState.templates) {
+                        AssistantSuggestionRules.suggest(
+                            now = LocalTime.now(),
+                            templates = uiState.templates,
+                        )
                     }
                     QuickAddBar(
                         onExpand = { onAction(TaskUserAction.ExpandQuickAdd(it)) },
@@ -805,12 +790,8 @@ fun HomeScreen(
             item {
                 when (homeTab) {
                     HomeTab.TODAY -> {
-                        if (emptyToday) return@item
                         val insight = uiState.weeklyInsight
                         val resources = LocalResources.current
-                        val hasOpenOverdue =
-                            uiState.todayHub.overdueTasks.any { !it.isCompleted }
-                        val hideWeeklyInsight = todayUrgentOnly || hasOpenOverdue
                         TodayHubSection(
                             hub = uiState.todayHub,
                             categories = catalog.categories,
@@ -879,37 +860,22 @@ fun HomeScreen(
                             onOpenJournal = {
                                 onJournalAction(JournalUserAction.Show)
                             },
-                            weeklyInsightTitle = stringResource(R.string.weekly_insight_title)
-                                .takeUnless { hideWeeklyInsight },
-                            weeklyInsightBody = if (hideWeeklyInsight) {
-                                null
-                            } else {
-                                stringResource(
-                                    R.string.weekly_insight_body,
-                                    insight.completedCount,
-                                    insight.openCount,
-                                    insight.overdueCount,
-                                    insight.habitStreakDays,
+                            weeklyInsightTitle = stringResource(R.string.weekly_insight_title),
+                            weeklyInsightBody = stringResource(
+                                R.string.weekly_insight_body,
+                                insight.completedCount,
+                                insight.openCount,
+                                insight.overdueCount,
+                                insight.habitStreakDays,
+                            ),
+                            rescheduleLines = insight.topRescheduled.map { item ->
+                                resources.getString(
+                                    R.string.reschedule_insight_item,
+                                    item.title,
+                                    item.rescheduleCount,
                                 )
-                            },
-                            rescheduleLines = if (hideWeeklyInsight) {
-                                emptyList()
-                            } else {
-                                insight.topRescheduled.map { item ->
-                                    resources.getString(
-                                        R.string.reschedule_insight_item,
-                                        item.title,
-                                        item.rescheduleCount,
-                                    )
-                                }
                             },
                             healthHabitContext = uiState.healthHabitContext,
-                            urgentOnly = todayUrgentOnly,
-                            onUrgentOnlyChange = { enabled ->
-                                onSettingsAction(
-                                    SettingsUserAction.SetTodayUrgentOnly(enabled),
-                                )
-                            },
                             onOpenBackup = navigation.onOpenBackup,
                             showBackupReminder = BackupFreshness.shouldRemind(
                                 hasUserData = uiState.activeTasks.isNotEmpty(),
@@ -942,8 +908,6 @@ fun HomeScreen(
                                     uiState.preferences.eveningWindDownDismissedEpochDay,
                             ),
                             onOpenEveningWindDown = { showEveningWindDown = true },
-                            advancedLifeToolsEnabled =
-                                uiState.preferences.advancedLifeToolsEnabled,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 20.dp),

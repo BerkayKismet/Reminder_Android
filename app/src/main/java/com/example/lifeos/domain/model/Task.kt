@@ -75,6 +75,7 @@ data class Task(
     val wifiSsid: String? = null,
     /** Bluetooth cihaz adı eşleşmesi (araç / kulaklık). */
     val bluetoothName: String? = null,
+    val contextReminderPolicy: ContextReminderPolicy = ContextReminderPolicy(),
     /** Opsiyonel kişi bağı (Faz D). */
     val personId: Long? = null,
     /** Opsiyonel varlık bağı (Faz D). */

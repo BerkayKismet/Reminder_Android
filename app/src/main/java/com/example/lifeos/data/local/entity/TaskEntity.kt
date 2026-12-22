@@ -107,6 +107,7 @@ data class TaskEntity(
     val geofenceRadiusMeters: Int = 150,
     val wifiSsid: String? = null,
     val bluetoothName: String? = null,
+    val contextReminderPolicy: String? = null,
     val personId: Long? = null,
     val assetId: Long? = null,
     val sharedListId: Long? = null,

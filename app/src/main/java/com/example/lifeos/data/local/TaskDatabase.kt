@@ -45,7 +45,7 @@ import com.example.lifeos.data.local.entity.TaskEntity
         AttachmentEntity::class,
         ExpenseLogEntity::class,
     ],
-    version = 17,
+    version = 18,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -65,6 +65,12 @@ abstract class TaskDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "reminder.db"
+
+        internal val MIGRATION_17_18 = object : Migration(17, 18) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tasks ADD COLUMN contextReminderPolicy TEXT")
+            }
+        }
 
         internal val MIGRATION_16_17 = object : Migration(16, 17) {
             override fun migrate(db: SupportSQLiteDatabase) {

@@ -190,7 +190,21 @@
     <string name="duration_filter_all">Süre: tümü</string>
     <string name="duration_filter_max">≤%1$d dk</string>
     <string name="selection_move_evening">Bu akşam</string>
-    <string name="settings_away_mode">Away / tatil</string>
+    <string name="settings_away_mode">Tatil modu</string>
+    <string name="settings_away_choose_return">Dönüş tarihi seç</string>
+    <string name="settings_away_return_on">Dönüş tarihi: %1$s</string>
+    <string name="settings_away_clear_return">Dönüş tarihini kaldır</string>
+    <string name="context_bluetooth_permission">Yakındaki cihazlara izin ver</string>
+    <string name="context_bluetooth_open_settings">Uygulama izinlerini aç</string>
+    <string name="context_bluetooth_permission_reason">LifeOS, seçtiğin Bluetooth cihazı bağlandığında hatırlatmak için Yakındaki cihazlar iznini kullanır.</string>
+    <string name="context_policy_days">Hatırlatma günleri</string>
+    <string name="context_policy_start">Başlangıç saati</string>
+    <string name="context_policy_end">Bitiş saati</string>
+    <string name="context_policy_time">%1$s: %2$s</string>
+    <string name="context_policy_all_day">Saatler eşitse hatırlatma seçili günlerde tüm gün geçerli.</string>
+    <string name="context_policy_overnight">Gece yarısını aşan aralık başladığı güne ait.</string>
+    <string name="context_policy_cooldown">Tekrar bekleme süresi (dakika)</string>
+    <string name="context_policy_cooldown_hint">0–1440 dakika. Boşsa Wi‑Fi ve Bluetooth için 30 dakika, konum için 0 dakika.</string>
     <string name="settings_away_mode_hint">Konum, Wi‑Fi ve Bluetooth hatırlatmalarını susturur; saatli alarmlar devam eder.</string>
     <string name="context_why_arrive_home">Eve vardın</string>
     <string name="context_why_arrive">%1$s — vardın</string>
@@ -276,8 +290,6 @@
     <string name="today_done_body">Güzel — açık taahhüt kalmadı. İstersen güne bir cümle bırak.</string>
     <string name="today_done_journal">Günlüğe yaz</string>
     <string name="habit_streak_days" tools:ignore="PluralsCandidate">%1$d gün üst üste</string>
-    <string name="today_more_chips">Daha fazla</string>
-    <string name="today_load_details">Günlük ve içgörü</string>
     <string name="undo">Geri al</string>
     <string name="task_restored">Görev geri yüklendi</string>
     <string name="templates_label">Şablonlar</string>
@@ -462,6 +474,12 @@
     <string name="settings_daily_digest">Günlük özet</string>
     <string name="settings_daily_digest_hint">Her gün açık görevlerin özeti</string>
     <string name="settings_daily_digest_time">Özet saati</string>
+    <string name="settings_area_digest">Özete alınacak alanlar</string>
+    <string name="settings_area_digest_hint">Seçili alanların düşük öncelikli saatli uyarıları</string>
+    <string name="settings_area_digest_help">Alan seçince günlük özet, o alanların yıldızsız saatli uyarılarını toplar. Bir kaydın saatli uyarısını ayrı almak için kaydı yıldızla.</string>
+    <string name="area_digest_title">Alanların hatırlatma özeti</string>
+    <string name="area_digest_count" tools:ignore="PluralsCandidate">%1$d hatırlatma</string>
+    <string name="area_digest_category_count" tools:ignore="PluralsCandidate">%1$s · %2$d hatırlatma</string>
     <string name="archive_only">Yalnız arşiv</string>
     <string name="archive_task">Arşivle</string>
     <string name="selection_archive">Arşivle</string>
@@ -837,7 +855,7 @@
     <!-- Faz L — Finans & Health Connect -->
     <string name="finance_board_menu">Finans</string>
     <string name="finance_board_title">Finans panosu</string>
-    <string name="finance_board_subtitle">Faturalar ve abonelikler (aylık hatırlatma). Harcama ve fiş OCR isteğe bağlı gelişmiş araçlardır.</string>
+    <string name="finance_board_subtitle">Fatura ve abonelik hatırlatmaları, harcamalar ve fiş tarama.</string>
     <string name="finance_month_total_label">Bu ay harcamalar</string>
     <string name="finance_bills_title">Faturalar / abonelikler (%1$d)</string>
     <string name="finance_bills_empty">Tekrarlayan Finans görevleri burada listelenir</string>
@@ -870,9 +888,7 @@
     </plurals>
     <string name="today_health_permission">Health Connect izni gerekli</string>
 
-    <!-- UX sadeleştirme -->
-    <string name="settings_advanced_life_tools">Gelişmiş yaşam araçları</string>
-    <string name="settings_advanced_life_tools_hint">Fiş OCR, gider kaydı, Health Connect adımı ve ilaç doz şeridini gösterir. Kapalıyken Bugün ve Finans sade kalır.</string>
+    <!-- Bugün ve hızlı ekleme -->
     <string name="backup_guide_title">3 adımda güvende tut</string>
     <string name="backup_guide_step1">1 · Hızlı yedek ile dosyayı kaydet (veya şifreli yedek)</string>
     <string name="backup_guide_step2">2 · İsteğe bağlı: Ayarlar’dan SAF klasörü veya WebDAV senkronu</string>
@@ -882,17 +898,7 @@
     <string name="finance_bills_section_hint">Tekrarlayan görev olarak Finans alanında tutulur; ayrı tür yok.</string>
     <string name="quick_add_understood">Anlaşıldı: %1$s</string>
     <string name="quick_add_understood_title_only">Anlaşıldı: yalnızca başlık (tarih/saat yok)</string>
-    <string name="settings_calm_today_section">Sakin Bugün</string>
-    <string name="settings_calm_today_section_hint">Bu üç ayar birlikte çalışır. Basit mod açılınca Bugün otomatik önceliklere iner.</string>
-    <string name="settings_simple_mode">Basit mod</string>
-    <string name="settings_simple_mode_hint">Durum/proje filtrelerini gizler; formlar kısa başlar. Açılınca Bugün de sakinleşir.</string>
-    <string name="settings_today_urgent_only">Bugün: sakin görünüm</string>
-    <string name="settings_today_urgent_only_hint">Hub’daki “Sakin Bugün” ile aynı. Günlük, içgörü ve rutin şeritlerini gizler.</string>
     <string name="settings_replay_onboarding">Karşılama rehberini göster</string>
-    <string name="today_urgent_only_chip">Sakin Bugün</string>
-    <string name="today_show_all_chip">Daha fazla göster</string>
-    <string name="add_task_more_options">Daha fazla seçenek</string>
-    <string name="add_task_fewer_options">Daha az göster</string>
     <string name="search_cd">Ara</string>
     <string name="more_backup_status_never">Henüz yedek yok — şimdi al</string>
     <string name="more_backup_status_fresh">Son yedek: %1$s</string>
@@ -910,8 +916,6 @@
     <string name="more_section_other">Diğer</string>
     <string name="today_focus_title" tools:ignore="PluralsCandidate">Bugün odak · %1$d</string>
     <string name="today_later_title" tools:ignore="PluralsCandidate">Sonra · %1$d</string>
-    <string name="today_later_show">Sonrakileri göster</string>
-    <string name="today_later_hide">Sonrakileri gizle</string>
     <string name="evening_wind_down_card_title">Günü kapat</string>
     <string name="evening_wind_down_card_body">Açık işleri yarına bırak veya bırak; 30 saniye yeter.</string>
     <string name="evening_wind_down_card_action">Kapanışı aç</string>
@@ -1097,4 +1101,9 @@
     <string name="reminder_quiet">Sessiz saatler nedeniyle ertelendi.</string>
     <string name="reminder_inactive">Bu kayıt için bildirim planlanamıyor.</string>
     <string name="reminder_settings">Bildirim ayarlarını aç</string>
+    <string name="location_fallback_time">Yedek saat</string>
+    <string name="location_fallback_hint">Konum izni yoksa seçtiğiniz saatin bir sonraki gelişinde bir kez hatırlatır.</string>
+    <string name="location_fallback_selected">Yedek uyarı: %1$s</string>
+    <string name="location_fallback_remove">Yedek saati kaldır</string>
+    <string name="location_fallback_notification">Konum izni olmadığı için yedek saat kullanıldı.</string>
 </resources>

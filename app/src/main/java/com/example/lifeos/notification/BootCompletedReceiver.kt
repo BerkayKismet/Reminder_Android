@@ -47,8 +47,10 @@ class BootCompletedReceiver : BroadcastReceiver() {
             )
             alarmScheduler.restoreOneTimeReminders(repository)
             val preferences = userPreferencesRepository.preferencesFlow.first()
+            val contextReminders = repository.getSchedulableContextReminders()
+            alarmScheduler.rescheduleLocationFallbacks(contextReminders)
             geofenceReminderScheduler.sync(
-                reminders = repository.getSchedulableContextReminders(),
+                reminders = contextReminders,
                 locationRemindersEnabled = preferences.locationRemindersEnabled,
             )
             dailyDigestScheduler.sync(preferences)

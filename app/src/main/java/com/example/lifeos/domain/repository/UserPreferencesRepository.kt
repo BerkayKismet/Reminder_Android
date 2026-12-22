@@ -7,6 +7,7 @@ import com.example.lifeos.domain.model.SyncCarrier
 import com.example.lifeos.domain.model.ThemeMode
 import com.example.lifeos.domain.model.UserPreferences
 import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
 import java.time.LocalTime
 
 interface UserPreferencesRepository {
@@ -24,8 +25,10 @@ interface UserPreferencesRepository {
     suspend fun setQuietHoursEnd(time: LocalTime, weekend: Boolean = false)
     suspend fun setDailyDigestEnabled(enabled: Boolean)
     suspend fun setDailyDigestTime(time: LocalTime)
+    suspend fun setDailyDigestCategorySelected(categoryId: Long, selected: Boolean)
     suspend fun setLocationRemindersEnabled(enabled: Boolean)
     suspend fun setAwayModeEnabled(enabled: Boolean)
+    suspend fun setAwayReturnDate(date: LocalDate?)
     suspend fun setSyncOptInEnabled(enabled: Boolean)
     suspend fun setSyncCarrier(carrier: SyncCarrier)
     suspend fun setSyncFolderUri(uri: String?)
@@ -45,11 +48,8 @@ interface UserPreferencesRepository {
     suspend fun setCalendarLastSyncAt(epochMillis: Long?)
     suspend fun setHealthConnectEnabled(enabled: Boolean)
     suspend fun setOnboardingCompleted(completed: Boolean)
-    suspend fun setSimpleMode(enabled: Boolean)
     suspend fun setMoreFavorites(tools: List<MoreTool>)
-    suspend fun setTodayUrgentOnly(enabled: Boolean)
     suspend fun setLastBackupAtEpochMillis(epochMillis: Long?)
     suspend fun setBackupReminderMutedUntilEpochMillis(epochMillis: Long?)
     suspend fun setEveningWindDownDismissedEpochDay(epochDay: Long?)
-    suspend fun setAdvancedLifeToolsEnabled(enabled: Boolean)
 }

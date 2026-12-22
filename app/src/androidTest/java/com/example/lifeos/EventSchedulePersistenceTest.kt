@@ -8,6 +8,8 @@ import com.example.lifeos.data.backup.BackupTaskJson
 import com.example.lifeos.data.local.TaskDatabase
 import com.example.lifeos.data.local.entity.CategoryEntity
 import com.example.lifeos.data.repository.DefaultTaskRepository
+import com.example.lifeos.domain.model.ContextReminderPolicy
+import com.example.lifeos.domain.model.ContextTriggerType
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Task
 import kotlinx.coroutines.runBlocking
@@ -16,6 +18,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import java.util.UUID
@@ -57,6 +60,7 @@ class EventSchedulePersistenceTest {
                 TaskDatabase.MIGRATION_14_15,
                 TaskDatabase.MIGRATION_15_16,
                 TaskDatabase.MIGRATION_16_17,
+                TaskDatabase.MIGRATION_17_18,
             )
             .build()
 
@@ -76,6 +80,7 @@ class EventSchedulePersistenceTest {
                 old.execSQL("ALTER TABLE tasks DROP COLUMN repeatOptions")
                 old.execSQL("ALTER TABLE tasks DROP COLUMN scheduleZoneId")
                 old.execSQL("ALTER TABLE tasks DROP COLUMN icsEventKey")
+                old.execSQL("ALTER TABLE tasks DROP COLUMN contextReminderPolicy")
                 old.version = 13
             } finally {
                 old.close()
@@ -91,6 +96,7 @@ class EventSchedulePersistenceTest {
                 assertNull(restored.scheduleZoneId)
 
                 assertNull(restored.icsEventKey)
+                assertEquals(ContextReminderPolicy(), restored.contextReminderPolicy)
                 val zoned = restored.copy(scheduleZoneId = "America/New_York", icsEventKey = "10:conference")
                 repository.updateTask(zoned)
                 assertEquals(zoned.scheduleZoneId, repository.getTaskById(zoned.id)?.scheduleZoneId)
@@ -104,6 +110,27 @@ class EventSchedulePersistenceTest {
         } finally {
             context.deleteDatabase(name)
         }
+    }
+
+    @Test
+    fun contextPolicySurvivesBackupAndLegacyBackupUsesDefaults() {
+        val task = event.copy(
+            kind = LifeItemKind.REMINDER,
+            date = null,
+            allDayEventDays = null,
+            contextTrigger = ContextTriggerType.WIFI,
+            wifiSsid = "Home",
+            contextReminderPolicy = ContextReminderPolicy(
+                days = setOf(DayOfWeek.MONDAY),
+                start = LocalTime.of(18, 0),
+                end = LocalTime.of(23, 0),
+                cooldownMinutes = 45,
+            ),
+        )
+        val backup = BackupTaskJson.tasksToJson(listOf(task))
+        assertEquals(task.contextReminderPolicy, BackupTaskJson.tasksFrom(backup).single().contextReminderPolicy)
+        backup.getJSONObject(0).remove("contextReminderPolicy")
+        assertEquals(ContextReminderPolicy(), BackupTaskJson.tasksFrom(backup).single().contextReminderPolicy)
     }
 
     @Test

@@ -280,7 +280,12 @@ class BackupManager @Inject constructor(
             deleteFile = ::deleteRestoredAttachmentFile,
         ) { attachments ->
             database.withTransaction {
-                previousTaskIds = taskRepository.getSchedulableTasks(today.minusYears(1)).map(Task::id)
+                previousTaskIds = (
+                    taskRepository.getSchedulableTasks(today.minusYears(1)) +
+                        taskRepository.getSchedulableContextReminders().filter {
+                            it.contextReminderPolicy.locationFallbackAt != null
+                        }
+                    ).map(Task::id)
                 val previousPaths = attachmentRepository.getAllAttachments().map { it.relativePath }
                 categoryRepository.replaceAllCategories(snapshot.categories)
                 personRepository.replaceAllPeople(snapshot.people)
@@ -301,6 +306,7 @@ class BackupManager @Inject constructor(
         withContext(NonCancellable) {
             alarmScheduler.clearAfterRestore(previousTaskIds)
             alarmScheduler.rescheduleTasks(taskRepository.getSchedulableTasks(today.minusDays(2)))
+            alarmScheduler.rescheduleLocationFallbacks(taskRepository.getSchedulableContextReminders())
         }
 
         snapshot.tasks.size

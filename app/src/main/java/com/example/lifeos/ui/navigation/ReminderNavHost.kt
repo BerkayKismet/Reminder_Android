@@ -455,7 +455,6 @@ fun ReminderNavHost(
                 onUpdateReceiptDraft = { draft ->
                     onFinanceAction(FinanceUserAction.UpdateReceiptDraft(draft))
                 },
-                advancedLifeToolsEnabled = uiState.preferences.advancedLifeToolsEnabled,
             )
         }
         entry<AssetsRoute> { key ->

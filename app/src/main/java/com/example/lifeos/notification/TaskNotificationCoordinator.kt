@@ -49,7 +49,7 @@ class TaskNotificationCoordinator @Inject constructor(
         val resolved = task ?: return
         if (isCompleted) {
             cancel(resolved.id)
-        } else if (resolved.hasNotification) {
+        } else if (resolved.hasNotification || resolved.contextReminderPolicy.locationFallbackAt != null) {
             schedule(resolved)
         }
     }

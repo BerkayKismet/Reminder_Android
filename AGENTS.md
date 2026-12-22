@@ -16,6 +16,8 @@
 
 ## Yeni özellikler
 
+- LifeOS kapsamlı deneyimi doğrudan sunar. Uygulama içi araçları ilgili ekranlarda görünür tut. Sistem izinlerini ve dış entegrasyon onaylarını mevcut akışlardan yönet.
+
 - Zamanlı öğelerde mevcut `LifeItemKind` türlerini ve alanlarını kullan. Bağımsız veriler için ayrı tabloyu değerlendir.
 - Kullanıcıya dönük akış için bir veya iki gözlemlenebilir kabul ölçütü belirle ve doğrula. Akış hatadan sonra sürdürülebiliyorsa bunu da doğrula.
 - Kalıcı kullanıcı verisi için Room ve yedek sürümlerini ayrı değerlendir. Dışa aktarma, eski yedeği içe aktarma ve G1 eşitleme kapsamını kontrol et.

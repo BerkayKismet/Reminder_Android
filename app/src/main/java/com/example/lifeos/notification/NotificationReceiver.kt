@@ -1,5 +1,6 @@
 package com.example.lifeos.notification
 
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -8,11 +9,16 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.example.lifeos.MainActivity
 import com.example.lifeos.R
+import com.example.lifeos.data.preferences.AreaDigestQueue
+import com.example.lifeos.domain.AreaDigestRules
 import com.example.lifeos.domain.DailyDigestBriefing
 import com.example.lifeos.domain.PrivateContentRules
 import com.example.lifeos.domain.QuietHoursCalculator
 import com.example.lifeos.domain.model.Task
+import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.domain.model.canSetOneTimeReminder
+import com.example.lifeos.domain.LocationFallbackRules
+import com.example.lifeos.domain.repository.CategoryRepository
 import com.example.lifeos.domain.repository.TaskRepository
 import com.example.lifeos.domain.repository.UserPreferencesRepository
 import com.example.lifeos.domain.usecase.GetTodayHubUseCase
@@ -20,6 +26,8 @@ import com.example.lifeos.domain.usecase.ToggleTaskCompletionUseCase
 import com.example.lifeos.widget.TodayTasksWidget
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.withLock
+import java.io.IOException
 import java.time.LocalDate
 import javax.inject.Inject
 
@@ -34,6 +42,15 @@ class NotificationReceiver : BroadcastReceiver() {
 
     @Inject
     lateinit var dailyDigestScheduler: DailyDigestScheduler
+
+    @Inject
+    lateinit var areaDigestQueue: AreaDigestQueue
+
+    @Inject
+    lateinit var contextDelivery: ContextReminderDelivery
+
+    @Inject
+    lateinit var categoryRepository: CategoryRepository
 
     @Inject
     lateinit var repository: TaskRepository
@@ -122,9 +139,26 @@ class NotificationReceiver : BroadcastReceiver() {
             }
 
             ACTION_DAILY_DIGEST -> goAsyncWithCoroutine {
-                val preferences = userPreferencesRepository.preferencesFlow.first()
-                showDailyDigest(context)
-                dailyDigestScheduler.sync(preferences)
+                areaDigestQueue.deliveryLock.withLock {
+                    try {
+                        val preferences = userPreferencesRepository.preferencesFlow.first()
+                        if (!preferences.dailyDigestEnabled) return@withLock
+                        val categories = if (preferences.dailyDigestCategoryIds.isEmpty()) {
+                            emptyMap()
+                        } else {
+                            categoryRepository.getAllCategoriesSync()
+                                .filter { it.id in preferences.dailyDigestCategoryIds }
+                                .associate { it.id to it.name }
+                        }
+                        if (categories.isEmpty()) {
+                            showDailyDigest(context)
+                        } else {
+                            showAreaDigest(context, preferences, categories)
+                        }
+                    } finally {
+                        dailyDigestScheduler.sync(userPreferencesRepository.preferencesFlow.first())
+                    }
+                }
             }
 
             ACTION_SHOW -> goAsyncWithCoroutine {
@@ -134,6 +168,27 @@ class NotificationReceiver : BroadcastReceiver() {
                     return@goAsyncWithCoroutine
                 }
                 if (!task.canSetOneTimeReminder()) return@goAsyncWithCoroutine
+                if (reminderIndex == TaskAlarmScheduler.CONTEXT_DEFER_REMINDER_INDEX) {
+                    val eventMillis = intent.getLongExtra(EXTRA_CONTEXT_EVENT_MILLIS, 0L)
+                    val title = PrivateNotificationCopy.title(context, task)
+                    val body = PrivateNotificationCopy.contextBody(
+                        context, task, ContextReminderBodies.whyLine(context, task),
+                    )
+                    contextDelivery.deliver(task, eventMillis, title, body) {
+                        NotificationChannels.ensureTaskRemindersChannel(context)
+                        showNotification(context, task, title, body, reminderIndex)
+                    }
+                    return@goAsyncWithCoroutine
+                }
+                val isLocationFallback = reminderIndex == TaskAlarmScheduler.LOCATION_FALLBACK_REMINDER_INDEX
+                val originalFallbackMillis = intent.getLongExtra(EXTRA_CONTEXT_EVENT_MILLIS, 0L)
+                if (isLocationFallback && !LocationFallbackRules.shouldDeliver(
+                        task,
+                        java.time.ZoneId.systemDefault(),
+                        originalFallbackMillis,
+                        GeofenceReminderScheduler.hasLocationPermission(context),
+                    )
+                ) return@goAsyncWithCoroutine
                 val preferences = userPreferencesRepository.preferencesFlow.first()
                 val now = System.currentTimeMillis()
                 val deferredMillis = QuietHoursCalculator.deferIfNeeded(
@@ -142,18 +197,30 @@ class NotificationReceiver : BroadcastReceiver() {
                 )
                 val privatePlaceholder = context.getString(R.string.private_notification_title)
                 val safeTitle = PrivateContentRules.externalTitle(task, privatePlaceholder)
-                val safeDescription = PrivateContentRules.externalDescription(task)
+                val safeDescription = if (isLocationFallback && !task.isPrivate) {
+                    context.getString(R.string.location_fallback_notification)
+                } else {
+                    PrivateContentRules.externalDescription(task)
+                }
                 val deliver = {
                     NotificationChannels.ensureTaskRemindersChannel(context)
                     showNotification(context, task, safeTitle, safeDescription, reminderIndex)
                 }
                 if (reminderIndex == TaskAlarmScheduler.ONE_TIME_REMINDER_INDEX) {
-                    alarmScheduler.deliverOneTimeReminder(
-                        task,
-                        intent.getLongExtra(EXTRA_TRIGGER_MILLIS, 0L),
-                        deferredMillis.takeIf { it > now },
-                        deliver,
-                    )
+                    areaDigestQueue.deliveryLock.withLock {
+                        var deliveredSeparately = false
+                        alarmScheduler.deliverOneTimeReminder(
+                            task,
+                            intent.getLongExtra(EXTRA_TRIGGER_MILLIS, 0L),
+                            deferredMillis.takeIf { it > now },
+                        ) {
+                            deliver()
+                            deliveredSeparately = true
+                        }
+                        if (deliveredSeparately && preferences.dailyDigestCategoryIds.isNotEmpty()) {
+                            areaDigestQueue.discard(task.id)
+                        }
+                    }
                     return@goAsyncWithCoroutine
                 }
                 if (alarmScheduler.hasOneTimeReminder(task)) return@goAsyncWithCoroutine
@@ -164,13 +231,78 @@ class NotificationReceiver : BroadcastReceiver() {
                         description = safeDescription,
                         triggerMillis = deferredMillis,
                         reminderIndex = reminderIndex,
+                        contextEventMillis = originalFallbackMillis,
                     )
                     alarmScheduler.recordQuietHoursResult(task, deferredMillis, scheduled)
                     if (scheduled != AlarmScheduleResult.SkippedPastTime) return@goAsyncWithCoroutine
                 }
+                if (reminderIndex < TaskAlarmScheduler.CONTEXT_DEFER_REMINDER_INDEX &&
+                    AreaDigestRules.includes(task, preferences) &&
+                    canDeliverAreaDigest(context)
+                ) {
+                    val triggerMillis = intent.getLongExtra(EXTRA_TRIGGER_MILLIS, now)
+                    val queued = try {
+                        areaDigestQueue.enqueue(task, triggerMillis)
+                    } catch (_: IOException) {
+                        false
+                    }
+                    if (queued) return@goAsyncWithCoroutine
+                }
                 deliver()
             }
         }
+    }
+
+    private suspend fun showAreaDigest(
+        context: Context,
+        preferences: UserPreferences,
+        categories: Map<Long, String>,
+    ) {
+        if (!canDeliverAreaDigest(context)) return
+        val pending = areaDigestQueue.pending()
+        if (pending.isEmpty()) return
+        val tasks = pending.filter { it.categoryId in categories }
+            .groupBy { it.taskId }
+            .mapNotNull { (taskId, entries) ->
+                val task = repository.getTaskById(taskId) ?: return@mapNotNull null
+                task.takeIf {
+                    AreaDigestRules.includes(it, preferences) &&
+                        !alarmScheduler.hasOneTimeReminder(it) && entries.any { entry -> entry.matches(it) }
+                }
+            }
+        if (tasks.isEmpty()) {
+            areaDigestQueue.acknowledge(pending)
+            return
+        }
+
+        val placeholder = context.getString(R.string.private_digest_line)
+        val groups = tasks.groupBy { it.categoryId }
+        val body = categories.entries.mapNotNull { (id, name) ->
+            val items = groups[id] ?: return@mapNotNull null
+            val heading = context.getString(R.string.area_digest_category_count, name, items.size)
+            val preview = items.take(5).joinToString("\n") { "• ${PrivateContentRules.externalTitle(it, placeholder)}" }
+            val lines = if (items.size > 5) {
+                context.getString(R.string.digest_body_more, preview, items.size - 5)
+            } else {
+                preview
+            }
+            "$heading\n$lines"
+        }.joinToString("\n\n")
+        val delivered = postDailyDigest(
+            context = context,
+            title = context.getString(R.string.area_digest_title),
+            detail = context.getString(R.string.area_digest_count, tasks.size),
+            body = body,
+        )
+        if (delivered) areaDigestQueue.acknowledge(pending)
+    }
+
+    private fun canDeliverAreaDigest(context: Context): Boolean {
+        NotificationChannels.ensureDailyDigestChannel(context)
+        val channel = context.getSystemService(NotificationManager::class.java)
+            ?.getNotificationChannel(NotificationChannels.DAILY_DIGEST_ID)
+        return NotificationManagerCompat.from(context).areNotificationsEnabled() &&
+            channel?.importance != NotificationManager.IMPORTANCE_NONE
     }
 
     private suspend fun showDailyDigest(context: Context) {
@@ -181,16 +313,6 @@ class NotificationReceiver : BroadcastReceiver() {
             privatePlaceholder = context.getString(R.string.private_digest_line),
         )
         if (briefing.isEmpty) return
-
-        val contentIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val contentPendingIntent = PendingIntent.getActivity(
-            context,
-            DailyDigestScheduler.REQUEST_CODE,
-            contentIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
 
         val preview = briefing.lines.asSequence()
             .take(5)
@@ -214,11 +336,22 @@ class NotificationReceiver : BroadcastReceiver() {
             )
         }
 
+        postDailyDigest(context, context.getString(R.string.digest_title, briefing.totalFocusCount), detail, body)
+    }
+
+    private fun postDailyDigest(context: Context, title: String, detail: String, body: String): Boolean {
+        val contentIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val contentPendingIntent = PendingIntent.getActivity(
+            context,
+            DailyDigestScheduler.REQUEST_CODE,
+            contentIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         val notification = NotificationCompat.Builder(context, NotificationChannels.DAILY_DIGEST_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(
-                context.getString(R.string.digest_title, briefing.totalFocusCount),
-            )
+            .setContentTitle(title)
             .setContentText(detail)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -227,11 +360,12 @@ class NotificationReceiver : BroadcastReceiver() {
             .setAutoCancel(true)
             .build()
 
-        try {
+        return try {
             NotificationManagerCompat.from(context)
                 .notify(DailyDigestScheduler.NOTIFICATION_ID, notification)
+            true
         } catch (_: SecurityException) {
-            // Notification permission missing
+            false
         }
     }
 
@@ -241,7 +375,7 @@ class NotificationReceiver : BroadcastReceiver() {
         taskItem: String,
         description: String,
         reminderIndex: Int,
-    ) {
+    ): Boolean {
         val taskId = task.id
         val contentIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -333,14 +467,14 @@ class NotificationReceiver : BroadcastReceiver() {
             )
             .build()
 
-        alarmScheduler.requestDisplay(task) {
+        return alarmScheduler.requestDisplay(task) {
             NotificationManagerCompat.from(context).notify(notifyId, notification)
         }
     }
 
     private fun cancelTaskNotifications(context: Context, taskId: Long) {
         val manager = NotificationManagerCompat.from(context)
-        for (index in 0..TaskAlarmScheduler.ONE_TIME_REMINDER_INDEX) {
+        for (index in 0..TaskAlarmScheduler.LOCATION_FALLBACK_REMINDER_INDEX) {
             manager.cancel(TaskAlarmScheduler.requestCodeFor(taskId, index))
         }
         manager.cancel(TaskAlarmScheduler.geofenceNotificationId(taskId))
@@ -360,6 +494,7 @@ class NotificationReceiver : BroadcastReceiver() {
         const val EXTRA_TASK_ID = "TASK_ID"
         const val EXTRA_SNOOZE_MINUTES = "SNOOZE_MINUTES"
         const val EXTRA_REMINDER_INDEX = "REMINDER_INDEX"
+        const val EXTRA_CONTEXT_EVENT_MILLIS = "extra_context_event_millis"
         const val EXTRA_TRIGGER_MILLIS = "TRIGGER_MILLIS"
         const val ACTION_CUSTOM_SNOOZE = "com.example.lifeos.action.CUSTOM_SNOOZE"
 

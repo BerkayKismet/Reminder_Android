@@ -29,6 +29,7 @@ data class TaskEditorDraft(
     val placeKey: String? = null,
     val wifiSsid: String? = null,
     val bluetoothName: String? = null,
+    val contextReminderPolicy: ContextReminderPolicy = ContextReminderPolicy(),
     val personId: Long? = null,
     val assetId: Long? = null,
     val sharedListId: Long? = null,

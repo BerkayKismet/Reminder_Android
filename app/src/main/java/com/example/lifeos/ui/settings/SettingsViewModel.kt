@@ -114,8 +114,13 @@ class SettingsViewModel @Inject constructor(
                 launch { userPreferencesRepository.setQuietHoursEnd(action.time, action.weekend) }
             is SettingsUserAction.SetDailyDigestEnabled -> setDailyDigestEnabled(action.enabled)
             is SettingsUserAction.SetDailyDigestTime -> setDailyDigestTime(action.time)
+            is SettingsUserAction.SetDailyDigestCategorySelected -> launch {
+                userPreferencesRepository.setDailyDigestCategorySelected(action.categoryId, action.selected)
+            }
             is SettingsUserAction.SetLocationRemindersEnabled ->
                 setLocationRemindersEnabled(action.enabled)
+            is SettingsUserAction.SetAwayReturnDate ->
+                launch { userPreferencesRepository.setAwayReturnDate(action.date) }
             is SettingsUserAction.SetAwayModeEnabled ->
                 launch { userPreferencesRepository.setAwayModeEnabled(action.enabled) }
             is SettingsUserAction.SaveHomeLocation ->
@@ -143,12 +148,6 @@ class SettingsViewModel @Inject constructor(
                 launch { userPreferencesRepository.setOnboardingCompleted(action.completed) }
             is SettingsUserAction.SetMoreFavorites ->
                 launch { userPreferencesRepository.setMoreFavorites(action.tools) }
-            is SettingsUserAction.SetSimpleMode ->
-                launch { userPreferencesRepository.setSimpleMode(action.enabled) }
-            is SettingsUserAction.SetTodayUrgentOnly ->
-                launch { userPreferencesRepository.setTodayUrgentOnly(action.enabled) }
-            is SettingsUserAction.SetAdvancedLifeToolsEnabled ->
-                launch { userPreferencesRepository.setAdvancedLifeToolsEnabled(action.enabled) }
             is SettingsUserAction.MuteBackupReminder ->
                 launch {
                     userPreferencesRepository.setBackupReminderMutedUntilEpochMillis(

@@ -9,6 +9,7 @@ import com.example.lifeos.domain.MedicationDoseCalculator
 import com.example.lifeos.domain.ReminderOffsets
 import com.example.lifeos.domain.TaskTagRules
 import com.example.lifeos.domain.model.Category
+import com.example.lifeos.domain.model.ContextReminderPolicy
 import com.example.lifeos.domain.model.ContextTags
 import com.example.lifeos.domain.model.ContextTriggerType
 import com.example.lifeos.domain.model.GtdStatus
@@ -44,6 +45,7 @@ internal class AddTaskEditorState {
     var tags by mutableStateOf<List<String>>(emptyList())
     var tagDraft by mutableStateOf("")
     var wifiSsid by mutableStateOf("")
+    var contextReminderPolicy by mutableStateOf(ContextReminderPolicy())
     var bluetoothName by mutableStateOf("")
     var taskItem by mutableStateOf("")
     var description by mutableStateOf("")
@@ -159,6 +161,7 @@ internal class AddTaskEditorState {
         tags = TaskTagRules.normalizeList(draft.tags)
         tagDraft = ""
         wifiSsid = draft.wifiSsid.orEmpty()
+        contextReminderPolicy = draft.contextReminderPolicy
         bluetoothName = draft.bluetoothName.orEmpty()
         taskItem = draft.title
         description = draft.description
@@ -217,6 +220,7 @@ internal class AddTaskEditorState {
             tags = TaskTagRules.normalizeList(tags),
             placeKey = placeKey,
             wifiSsid = wifiSsid.trim().takeIf { it.isNotEmpty() },
+            contextReminderPolicy = contextReminderPolicy,
             bluetoothName = bluetoothName.trim().takeIf { it.isNotEmpty() },
             personId = selectedPersonId,
             assetId = selectedAssetId,
@@ -238,6 +242,8 @@ internal class AddTaskEditorState {
         itemKind != LifeItemKind.REMINDER -> true
         contextTrigger == ContextTriggerType.WIFI -> wifiSsid.trim().isNotEmpty()
         contextTrigger == ContextTriggerType.BLUETOOTH -> bluetoothName.trim().isNotEmpty()
+        contextTrigger == ContextTriggerType.ARRIVE || contextTrigger == ContextTriggerType.EXIT ->
+            contextReminderPolicy.locationFallbackAt != null || reminderPlaceReady(places, preferences)
         else -> reminderPlaceReady(places, preferences)
     }
 
@@ -328,6 +334,7 @@ internal class AddTaskEditorState {
             } else {
                 null
             },
+            contextReminderPolicy = contextReminderPolicy,
             bluetoothName = if (isBluetoothReminder) {
                 bluetoothName.trim().takeIf { it.isNotEmpty() }
             } else {
@@ -445,6 +452,7 @@ internal fun createAddTaskEditorState(
     state.tags = TaskTagRules.normalizeList(editingTask?.tags.orEmpty())
     state.tagDraft = ""
     state.wifiSsid = editingTask?.wifiSsid.orEmpty()
+    state.contextReminderPolicy = editingTask?.contextReminderPolicy ?: ContextReminderPolicy()
     state.bluetoothName = editingTask?.bluetoothName.orEmpty()
     state.taskItem = editingTask?.title.orEmpty()
     state.description = editingTask?.description.orEmpty()

@@ -42,6 +42,7 @@ class TaskScheduleSync @Inject constructor(
 
     suspend fun reschedulePending(from: LocalDate = LocalDate.now()) {
         notifications.reschedule(taskRepository.getSchedulableTasks(from.minusDays(2)))
+        contextReminderSync.sync()
         notifications.restoreOneTimeReminders(taskRepository)
     }
 

@@ -12,13 +12,11 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.example.lifeos.MainActivity
 import com.example.lifeos.R
-import com.example.lifeos.domain.QuietHoursCalculator
 import com.example.lifeos.domain.model.ContextTriggerType
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.repository.TaskRepository
 import com.example.lifeos.domain.repository.UserPreferencesRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -26,7 +24,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -40,6 +37,7 @@ class WifiContextMonitor @Inject constructor(
     private val taskRepository: TaskRepository,
     private val userPreferencesRepository: UserPreferencesRepository,
     private val alarmScheduler: TaskAlarmScheduler,
+    private val contextDelivery: ContextReminderDelivery,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val connectivityManager =
@@ -47,25 +45,22 @@ class WifiContextMonitor @Inject constructor(
 
     private var prefsJob: Job? = null
     private var registered = false
-    private var lastSeenSsid: String? = null
+    private val existingNetworks = mutableSetOf<Network>()
+    private val connectedSsids = mutableMapOf<Network, String>()
 
-    /** taskId|ssid → son tetik epoch ms (bellek içi debounce). */
-    private val lastFiredAt = ConcurrentHashMap<String, Long>()
-
-    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) {
-            maybeHandleNetwork(network)
-        }
+    private val networkCallback = object : ConnectivityManager.NetworkCallback(
+        ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO,
+    ) {
 
         override fun onCapabilitiesChanged(
             network: Network,
             networkCapabilities: NetworkCapabilities,
         ) {
-            maybeHandleCapabilities(networkCapabilities)
+            maybeHandleCapabilities(network, networkCapabilities)
         }
 
         override fun onLost(network: Network) {
-            lastSeenSsid = null
+            forgetNetwork(network)
         }
     }
 
@@ -85,50 +80,52 @@ class WifiContextMonitor @Inject constructor(
         }
     }
 
+    @Synchronized
+    @Suppress("DEPRECATION")
     private fun registerCallback() {
         if (registered || (connectivityManager == null)) return
         val request = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .build()
         runCatching {
+            // Connections already present at startup are not new connection events.
+            existingNetworks.clear()
+            existingNetworks.addAll(connectivityManager.allNetworks)
             connectivityManager.registerNetworkCallback(request, networkCallback)
             registered = true
         }
     }
 
+    @Synchronized
     private fun unregisterCallback() {
         if (!registered || (connectivityManager == null)) return
         runCatching { connectivityManager.unregisterNetworkCallback(networkCallback) }
         registered = false
-        lastSeenSsid = null
+        existingNetworks.clear()
+        connectedSsids.clear()
     }
 
-    private fun maybeHandleNetwork(network: Network) {
-        val caps = connectivityManager?.getNetworkCapabilities(network) ?: return
-        maybeHandleCapabilities(caps)
+    @Synchronized
+    private fun forgetNetwork(network: Network) {
+        existingNetworks.remove(network)
+        connectedSsids.remove(network)
     }
 
-    private fun maybeHandleCapabilities(capabilities: NetworkCapabilities) {
-        if (!capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return
+    @Synchronized
+    private fun maybeHandleCapabilities(network: Network, capabilities: NetworkCapabilities) {
+        if (!registered || network in existingNetworks ||
+            !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+        ) return
         val ssid = normalizeSsid(extractSsid(capabilities)) ?: return
         if (ssid.equals(UNKNOWN_SSID, ignoreCase = true)) return
-        if (ssid.equals(lastSeenSsid, ignoreCase = true)) return
-        lastSeenSsid = ssid
-        scope.launch { onSsidConnected(ssid) }
+        val alreadyConnected = connectedSsids.values.any { it.equals(ssid, ignoreCase = true) }
+        connectedSsids[network] = ssid
+        if (alreadyConnected) return
+        val eventMillis = System.currentTimeMillis()
+        scope.launch { onSsidConnected(ssid, eventMillis) }
     }
 
-    private suspend fun onSsidConnected(ssid: String) {
-        val preferences = userPreferencesRepository.preferencesFlow.first()
-        if (!preferences.locationRemindersEnabled) return
-        if (preferences.awayModeEnabled) return
-
-        val now = System.currentTimeMillis()
-        val deferredMillis = QuietHoursCalculator.deferIfNeeded(
-            nowEpochMilli = now,
-            preferences = preferences,
-        )
-        val deferToQuietHoursEnd = deferredMillis > (now + 1_000L)
-
+    private suspend fun onSsidConnected(ssid: String, eventMillis: Long) {
         val matches = taskRepository.getSchedulableContextReminders()
             .filter { task ->
                 task.hasContextTrigger &&
@@ -138,36 +135,19 @@ class WifiContextMonitor @Inject constructor(
             }
 
         for (task in matches) {
-            if (alarmScheduler.hasOneTimeReminder(task)) continue
-            val key = "${task.id}|${ssid.lowercase()}"
-            val last = lastFiredAt[key]
-            if ((last != null) && ((now - last) < DEBOUNCE_MS)) continue
-            lastFiredAt[key] = now
-            if (deferToQuietHoursEnd) {
-                // Do not sleep through quiet hours; fire via AlarmManager at window end.
-                val result = alarmScheduler.scheduleAtMillis(
-                    taskId = task.id,
-                    taskItem = PrivateNotificationCopy.title(context, task),
-                    description = PrivateNotificationCopy.contextBody(
-                        context = context,
-                        task = task,
-                        publicBody = ContextReminderBodies.whyLine(
-                            context = context,
-                            task = task,
-                            wifiSsid = ssid,
-                        ),
-                    ),
-                    triggerMillis = deferredMillis,
-                    reminderIndex = TaskAlarmScheduler.CONTEXT_DEFER_REMINDER_INDEX,
-                )
-                alarmScheduler.recordQuietHoursResult(task, deferredMillis, result)
-            } else {
-                showWifiNotification(task, ssid)
+            val title = PrivateNotificationCopy.title(context, task)
+            val body = PrivateNotificationCopy.contextBody(
+                context,
+                task,
+                ContextReminderBodies.whyLine(context, task, wifiSsid = ssid),
+            )
+            contextDelivery.deliver(task, eventMillis, title, body) {
+                showWifiNotification(task, body)
             }
         }
     }
 
-    private fun showWifiNotification(task: Task, ssid: String) {
+    private fun showWifiNotification(task: Task, body: String): Boolean {
         NotificationChannels.ensureTaskRemindersChannel(context)
         val taskId = task.id
         val contentIntent = Intent(context, MainActivity::class.java).apply {
@@ -181,15 +161,6 @@ class WifiContextMonitor @Inject constructor(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val title = PrivateNotificationCopy.title(context, task)
-        val body = PrivateNotificationCopy.contextBody(
-            context = context,
-            task = task,
-            publicBody = ContextReminderBodies.whyLine(
-                context = context,
-                task = task,
-                wifiSsid = ssid,
-            ),
-        )
         val notification = NotificationCompat.Builder(context, NotificationChannels.TASK_REMINDERS_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
@@ -206,7 +177,7 @@ class WifiContextMonitor @Inject constructor(
             )
             .build()
 
-        alarmScheduler.requestDisplay(task) {
+        return alarmScheduler.requestDisplay(task) {
             NotificationManagerCompat.from(context).notify(
                 TaskAlarmScheduler.wifiNotificationId(taskId),
                 notification,
@@ -215,7 +186,6 @@ class WifiContextMonitor @Inject constructor(
     }
 
     companion object {
-        private const val DEBOUNCE_MS = 30L * 60L * 1000L
         private const val UNKNOWN_SSID = "<unknown ssid>"
 
         fun normalizeSsid(raw: String?): String? {

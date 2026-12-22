@@ -41,6 +41,16 @@ class TaskReminderStore @Inject constructor(@ApplicationContext context: Context
             ?.substringAfter('|')?.toLongOrNull()
     }
 
+    fun lastContextDelivery(task: Task): Long? {
+        val stored = preferences.getString("context_delivery_${task.id}", null) ?: return null
+        return stored.takeIf { it.substringBefore('|').toLongOrNull() == task.createdAt }
+            ?.substringAfter('|')?.toLongOrNull()
+    }
+
+    fun recordContextDelivery(task: Task, millis: Long) {
+        preferences.edit().putString("context_delivery_${task.id}", "${task.createdAt}|$millis").apply()
+    }
+
     fun removePending(taskId: Long) {
         preferences.edit().remove("pending_$taskId").apply()
     }

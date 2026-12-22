@@ -1,6 +1,7 @@
 package com.example.lifeos.domain.model
 
 import java.time.LocalTime
+import java.time.LocalDate
 
 enum class ThemeMode {
     SYSTEM,
@@ -29,6 +30,8 @@ data class UserPreferences(
      * Away / tatil: geofence · Wi‑Fi · BT tetiklerini susturur; exact alarm devam eder.
      */
     val awayModeEnabled: Boolean = false,
+    val awayReturnDate: LocalDate? = null,
+    val awayStartedAt: Long = 0L,
     val homeLatitude: Double? = null,
     val homeLongitude: Double? = null,
     val workLatitude: Double? = null,
@@ -64,13 +67,6 @@ data class UserPreferences(
     val healthConnectEnabled: Boolean = false,
     /** İlk açılış rehberi tamamlandı mı. */
     val onboardingCompleted: Boolean = false,
-    /**
-     * Basit mod: GTD/proje filtreleri ve gelişmiş form alanları varsayılan gizli;
-     * Bugün hub daha sakin.
-     */
-    val simpleMode: Boolean = true,
-    /** Bugün hub’da yalnızca öncelikli şeritler (geciken + bugünkü taahhütler). */
-    val todayUrgentOnly: Boolean = true,
     /** Son başarılı JSON/şifreli yedek zamanı (epoch ms); null = hiç yok. */
     val lastBackupAtEpochMillis: Long? = null,
     /**
@@ -82,10 +78,9 @@ data class UserPreferences(
      * Akşam kapanışı kartı bu epoch-day için gizlendi (LocalDate.toEpochDay).
      */
     val eveningWindDownDismissedEpochDay: Long? = null,
-    /**
-     * Fiş OCR, gider, Health Connect adımı, ilaç doz şeridi.
-     * Kapalıyken Bugün/Finans sade kalır (opt-in).
-     */
-    val advancedLifeToolsEnabled: Boolean = false,
     val moreFavorites: List<MoreTool> = MoreTool.defaultFavorites,
+    val dailyDigestCategoryIds: Set<Long> = emptySet(),
 )
+
+fun UserPreferences.isAwayOn(date: LocalDate): Boolean =
+    awayModeEnabled && (awayReturnDate == null || date < awayReturnDate)

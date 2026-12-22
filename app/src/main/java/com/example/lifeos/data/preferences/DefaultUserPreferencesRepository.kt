@@ -23,11 +23,13 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.time.LocalDate
 import java.time.LocalTime
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "user_preferences")
+internal val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "user_preferences")
+internal val digestEnabledKey = booleanPreferencesKey("daily_digest_enabled")
 
 @Singleton
 class DefaultUserPreferencesRepository @Inject constructor(
@@ -57,7 +59,8 @@ class DefaultUserPreferencesRepository @Inject constructor(
                 ?: weekdayStart,
             quietHoursWeekendEnd = prefs[Keys.QUIET_HOURS_WEEKEND_END]?.let { LocalTime.ofSecondOfDay(it * 60L) }
                 ?: weekdayEnd,
-            dailyDigestEnabled = prefs[Keys.DAILY_DIGEST_ENABLED] ?: false,
+            dailyDigestEnabled = prefs[digestEnabledKey] ?: false,
+            dailyDigestCategoryIds = prefs[digestCategoryIdsKey].orEmpty().mapNotNull(String::toLongOrNull).toSet(),
             dailyDigestTime = prefs.readTime(
                 hourKey = Keys.DAILY_DIGEST_HOUR,
                 minuteKey = Keys.DAILY_DIGEST_MINUTE,
@@ -65,6 +68,8 @@ class DefaultUserPreferencesRepository @Inject constructor(
             ),
             locationRemindersEnabled = prefs[Keys.LOCATION_REMINDERS_ENABLED] ?: false,
             awayModeEnabled = prefs[Keys.AWAY_MODE_ENABLED] ?: false,
+            awayReturnDate = prefs[Keys.AWAY_RETURN_DATE]?.let(LocalDate::ofEpochDay),
+            awayStartedAt = prefs[Keys.AWAY_STARTED_AT] ?: 0L,
             homeLatitude = prefs[Keys.HOME_LATITUDE],
             homeLongitude = prefs[Keys.HOME_LONGITUDE],
             workLatitude = prefs[Keys.WORK_LATITUDE],
@@ -91,15 +96,12 @@ class DefaultUserPreferencesRepository @Inject constructor(
             calendarLastSyncAt = prefs[Keys.CALENDAR_LAST_SYNC_AT]?.takeIf { it > 0L },
             healthConnectEnabled = prefs[Keys.HEALTH_CONNECT_ENABLED] ?: false,
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
-            simpleMode = prefs[Keys.SIMPLE_MODE] ?: true,
             moreFavorites = MoreTool.decodeFavorites(prefs[Keys.MORE_FAVORITES]),
-            todayUrgentOnly = prefs[Keys.TODAY_URGENT_ONLY] ?: true,
             lastBackupAtEpochMillis = prefs[Keys.LAST_BACKUP_AT]?.takeIf { it > 0L },
             backupReminderMutedUntilEpochMillis =
                 prefs[Keys.BACKUP_REMINDER_MUTED_UNTIL]?.takeIf { it > 0L },
             eveningWindDownDismissedEpochDay =
                 prefs[Keys.EVENING_WIND_DOWN_DISMISSED_DAY],
-            advancedLifeToolsEnabled = prefs[Keys.ADVANCED_LIFE_TOOLS] ?: false,
         )
     }
 
@@ -167,7 +169,21 @@ class DefaultUserPreferencesRepository @Inject constructor(
     }
 
     override suspend fun setDailyDigestEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.DAILY_DIGEST_ENABLED] = enabled }
+        context.dataStore.edit { prefs ->
+            prefs[digestEnabledKey] = enabled
+            if (!enabled) prefs.remove(digestQueueKey)
+        }
+    }
+
+    override suspend fun setDailyDigestCategorySelected(categoryId: Long, selected: Boolean) {
+        val id = categoryId.toString()
+        context.dataStore.edit { prefs ->
+            val ids = prefs[digestCategoryIdsKey].orEmpty()
+            prefs[digestCategoryIdsKey] = if (selected) ids + id else ids - id
+            if (!selected) {
+                prefs[digestQueueKey] = prefs[digestQueueKey].orEmpty().filterNot { it.substringBefore('|') == id }.toSet()
+            }
+        }
     }
 
     override suspend fun setDailyDigestTime(time: LocalTime) {
@@ -182,7 +198,22 @@ class DefaultUserPreferencesRepository @Inject constructor(
     }
 
     override suspend fun setAwayModeEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.AWAY_MODE_ENABLED] = enabled }
+        context.dataStore.edit { prefs ->
+            prefs[Keys.AWAY_MODE_ENABLED] = enabled
+            prefs.remove(Keys.AWAY_RETURN_DATE)
+            if (enabled) prefs[Keys.AWAY_STARTED_AT] = System.currentTimeMillis()
+        }
+    }
+
+    override suspend fun setAwayReturnDate(date: LocalDate?) {
+        context.dataStore.edit { prefs ->
+            if (prefs[Keys.AWAY_MODE_ENABLED] != true) return@edit
+            if (date != null) {
+                prefs[Keys.AWAY_RETURN_DATE] = date.toEpochDay()
+            } else {
+                prefs.remove(Keys.AWAY_RETURN_DATE)
+            }
+        }
     }
 
     override suspend fun setSyncOptInEnabled(enabled: Boolean) {
@@ -340,20 +371,6 @@ class DefaultUserPreferencesRepository @Inject constructor(
         }
     }
 
-    override suspend fun setSimpleMode(enabled: Boolean) {
-        context.dataStore.edit { prefs ->
-            prefs[Keys.SIMPLE_MODE] = enabled
-            // Basit moda dönünce Bugün de sakin kalsın (çelişen varsayılan yok).
-            if (enabled) {
-                prefs[Keys.TODAY_URGENT_ONLY] = true
-            }
-        }
-    }
-
-    override suspend fun setTodayUrgentOnly(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.TODAY_URGENT_ONLY] = enabled }
-    }
-
     override suspend fun setLastBackupAtEpochMillis(epochMillis: Long?) {
         context.dataStore.edit { prefs ->
             if ((epochMillis == null) || (epochMillis <= 0L)) {
@@ -385,10 +402,6 @@ class DefaultUserPreferencesRepository @Inject constructor(
         }
     }
 
-    override suspend fun setAdvancedLifeToolsEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.ADVANCED_LIFE_TOOLS] = enabled }
-    }
-
     private fun Preferences.readTime(
         hourKey: Preferences.Key<Int>,
         minuteKey: Preferences.Key<Int>,
@@ -413,10 +426,11 @@ class DefaultUserPreferencesRepository @Inject constructor(
         val QUIET_HOURS_START_MINUTE = intPreferencesKey("quiet_hours_start_minute")
         val QUIET_HOURS_END_HOUR = intPreferencesKey("quiet_hours_end_hour")
         val QUIET_HOURS_END_MINUTE = intPreferencesKey("quiet_hours_end_minute")
-        val DAILY_DIGEST_ENABLED = booleanPreferencesKey("daily_digest_enabled")
         val DAILY_DIGEST_HOUR = intPreferencesKey("daily_digest_hour")
         val DAILY_DIGEST_MINUTE = intPreferencesKey("daily_digest_minute")
         val LOCATION_REMINDERS_ENABLED = booleanPreferencesKey("location_reminders_enabled")
+        val AWAY_RETURN_DATE = longPreferencesKey("away_return_date")
+        val AWAY_STARTED_AT = longPreferencesKey("away_started_at")
         val AWAY_MODE_ENABLED = booleanPreferencesKey("away_mode_enabled")
         val HOME_LATITUDE = doublePreferencesKey("home_latitude")
         val HOME_LONGITUDE = doublePreferencesKey("home_longitude")
@@ -441,13 +455,10 @@ class DefaultUserPreferencesRepository @Inject constructor(
         val HEALTH_CONNECT_ENABLED = booleanPreferencesKey("health_connect_enabled")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val MORE_FAVORITES = stringPreferencesKey("more_favorites")
-        val SIMPLE_MODE = booleanPreferencesKey("simple_mode")
-        val TODAY_URGENT_ONLY = booleanPreferencesKey("today_urgent_only")
         val LAST_BACKUP_AT = longPreferencesKey("last_backup_at")
         val BACKUP_REMINDER_MUTED_UNTIL =
             longPreferencesKey("backup_reminder_muted_until")
         val EVENING_WIND_DOWN_DISMISSED_DAY =
             longPreferencesKey("evening_wind_down_dismissed_day")
-        val ADVANCED_LIFE_TOOLS = booleanPreferencesKey("advanced_life_tools")
     }
 }

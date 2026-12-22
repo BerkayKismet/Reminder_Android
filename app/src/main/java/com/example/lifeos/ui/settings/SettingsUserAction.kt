@@ -5,6 +5,7 @@ import com.example.lifeos.domain.model.CalendarConflictPolicy
 import com.example.lifeos.domain.model.MoreTool
 import com.example.lifeos.domain.model.SyncCarrier
 import com.example.lifeos.domain.model.ThemeMode
+import java.time.LocalDate
 import java.time.LocalTime
 
 sealed interface SettingsUserAction {
@@ -36,7 +37,9 @@ sealed interface SettingsUserAction {
     data class SetQuietHoursEnd(val time: LocalTime, val weekend: Boolean = false) : SettingsUserAction
     data class SetDailyDigestEnabled(val enabled: Boolean) : SettingsUserAction
     data class SetDailyDigestTime(val time: LocalTime) : SettingsUserAction
+    data class SetDailyDigestCategorySelected(val categoryId: Long, val selected: Boolean) : SettingsUserAction
     data class SetLocationRemindersEnabled(val enabled: Boolean) : SettingsUserAction
+    data class SetAwayReturnDate(val date: LocalDate?) : SettingsUserAction
     data class SetAwayModeEnabled(val enabled: Boolean) : SettingsUserAction
     data class SaveHomeLocation(
         val latitude: Double? = null,
@@ -57,10 +60,7 @@ sealed interface SettingsUserAction {
     data object SyncDeviceCalendarNow : SettingsUserAction
     data class SetHealthConnectEnabled(val enabled: Boolean) : SettingsUserAction
     data class SetOnboardingCompleted(val completed: Boolean) : SettingsUserAction
-    data class SetSimpleMode(val enabled: Boolean) : SettingsUserAction
     data class SetMoreFavorites(val tools: List<MoreTool>) : SettingsUserAction
-    data class SetTodayUrgentOnly(val enabled: Boolean) : SettingsUserAction
-    data class SetAdvancedLifeToolsEnabled(val enabled: Boolean) : SettingsUserAction
     /** Bugün yedek nagsini [days] gün gizle (3 = ertele, 30 = sustur). */
     data class MuteBackupReminder(val days: Long) : SettingsUserAction
     data class DismissEveningWindDown(val epochDay: Long) : SettingsUserAction

@@ -391,6 +391,7 @@ internal fun AddTaskContextSection(
             )
         }
         ContextTriggerType.BLUETOOTH -> {
+            if (preferences.locationRemindersEnabled) BluetoothReminderPermission()
             OutlinedTextField(
                 value = state.bluetoothName,
                 onValueChange = { state.bluetoothName = it },
@@ -404,8 +405,12 @@ internal fun AddTaskContextSection(
         }
         else -> {
             AddTaskPlacePicker(state = state, places = places, preferences = preferences)
+            if (state.contextTrigger == ContextTriggerType.ARRIVE || state.contextTrigger == ContextTriggerType.EXIT) {
+                LocationFallbackFields(state)
+            }
         }
     }
+    ContextReminderPolicyFields(state)
 }
 
 @Composable
@@ -457,7 +462,11 @@ private fun AddTaskPlacePicker(
         Text(
             text = stringResource(R.string.context_place_missing),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
+            color = if (state.contextReminderPolicy.locationFallbackAt == null) {
+                MaterialTheme.colorScheme.error
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
             modifier = Modifier.padding(bottom = 16.dp),
         )
     } else {

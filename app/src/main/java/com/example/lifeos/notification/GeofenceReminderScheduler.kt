@@ -26,7 +26,7 @@ class GeofenceReminderScheduler @Inject constructor(
 
     fun sync(reminders: List<Task>, locationRemindersEnabled: Boolean) {
         val nextIds = reminders.asSequence().map(Task::id).toSet()
-        if (!locationRemindersEnabled || !hasLocationPermission()) {
+        if (!locationRemindersEnabled || !hasLocationPermission(context)) {
             cancelAll((registeredIds + nextIds).toList())
             registeredIds.clear()
             return
@@ -53,7 +53,7 @@ class GeofenceReminderScheduler @Inject constructor(
             return
         }
         // Runtime check lives in hasLocationPermission(); lint cannot follow the helper.
-        if (!hasLocationPermission()) return
+        if (!hasLocationPermission(context)) return
 
         val transition = when (task.contextTrigger) {
             ContextTriggerType.ARRIVE -> Geofence.GEOFENCE_TRANSITION_ENTER
@@ -104,19 +104,19 @@ class GeofenceReminderScheduler @Inject constructor(
         )
     }
 
-    private fun hasLocationPermission(): Boolean {
-        val fine = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.ACCESS_FINE_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED
-        val background = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.ACCESS_BACKGROUND_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED
-        return fine && background
-    }
-
     companion object {
+        fun hasLocationPermission(context: Context): Boolean {
+            val fine = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_FINE_LOCATION,
+            ) == PackageManager.PERMISSION_GRANTED
+            val background = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_BACKGROUND_LOCATION,
+            ) == PackageManager.PERMISSION_GRANTED
+            return fine && background
+        }
+
         fun geofenceRequestId(taskId: Long): String = "reminder_geofence_$taskId"
     }
 }

@@ -291,7 +291,8 @@ class TaskWrites @Inject constructor(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            if (form.seriesScope == null && existing.hasNotification &&
+            if (form.seriesScope == null &&
+                (existing.hasNotification || existing.contextReminderPolicy.locationFallbackAt != null) &&
                 !existing.isCompleted && !existing.isArchived
             ) {
                 try {

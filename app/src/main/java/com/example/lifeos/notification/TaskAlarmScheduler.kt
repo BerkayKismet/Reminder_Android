@@ -8,7 +8,9 @@ import android.net.Uri
 import androidx.core.app.NotificationManagerCompat
 import com.example.lifeos.R
 import com.example.lifeos.domain.NotificationTriggerCalculator
+import com.example.lifeos.domain.LocationFallbackRules
 import com.example.lifeos.domain.scheduleZone
+import java.time.ZoneId
 import com.example.lifeos.domain.PrivateContentRules
 import com.example.lifeos.domain.ReminderOffsets
 import com.example.lifeos.domain.UndatedInboxRules
@@ -41,6 +43,7 @@ class TaskAlarmScheduler @Inject constructor(
     @Synchronized
     fun scheduleNotification(task: Task): AlarmScheduleResult {
         if (reminderStore.pending(task) != null) return AlarmScheduleResult.Scheduled
+        if (task.hasLocationContextTrigger) return scheduleLocationFallback(task)
         if (!UndatedInboxRules.canScheduleTimedAlarm(task)) {
             return AlarmScheduleResult.Skipped
         }
@@ -87,6 +90,30 @@ class TaskAlarmScheduler @Inject constructor(
         }
     }
 
+    private fun scheduleLocationFallback(task: Task): AlarmScheduleResult {
+        val millis = LocationFallbackRules.triggerMillis(task, ZoneId.systemDefault())
+            ?: return AlarmScheduleResult.Skipped
+        if (millis <= System.currentTimeMillis()) return AlarmScheduleResult.SkippedPastTime
+        val result = scheduleAtMillis(
+            taskId = task.id,
+            taskItem = "",
+            description = "",
+            triggerMillis = millis,
+            reminderIndex = LOCATION_FALLBACK_REMINDER_INDEX,
+            contextEventMillis = millis,
+        )
+        if (result == AlarmScheduleResult.Scheduled) {
+            reminderStore.record(task, TaskReminderStatus(TaskReminderState.PLANNED, millis))
+        } else {
+            recordSkipped(task, result)
+        }
+        return result
+    }
+
+    fun rescheduleLocationFallbacks(tasks: Collection<Task>) {
+        tasks.filter { it.contextReminderPolicy.locationFallbackAt != null }.forEach(::scheduleNotification)
+    }
+
     fun hasOneTimeReminder(task: Task): Boolean = reminderStore.pending(task) != null
 
     fun rescheduleTasks(tasks: Collection<Task>) {
@@ -99,9 +126,10 @@ class TaskAlarmScheduler @Inject constructor(
         description: String,
         triggerMillis: Long,
         reminderIndex: Int,
+        contextEventMillis: Long = 0L,
     ): AlarmScheduleResult {
         if (!canDeliverTaskReminders(context)) return AlarmScheduleResult.SkippedNoPermission
-        return scheduleAt(taskId, taskItem, description, triggerMillis, reminderIndex)
+        return scheduleAt(taskId, taskItem, description, triggerMillis, reminderIndex, contextEventMillis)
     }
 
     @Synchronized
@@ -174,7 +202,7 @@ class TaskAlarmScheduler @Inject constructor(
     @Synchronized
     fun cancelNotification(taskId: Long) {
         reminderStore.removePending(taskId)
-        cancelSlots(taskId, ONE_TIME_REMINDER_INDEX)
+        cancelSlots(taskId, LOCATION_FALLBACK_REMINDER_INDEX)
     }
 
     private fun cancelSlots(taskId: Long, lastIndex: Int) {
@@ -195,16 +223,18 @@ class TaskAlarmScheduler @Inject constructor(
         notifications.cancel(bluetoothNotificationId(taskId))
     }
 
-    fun requestDisplay(task: Task, notify: () -> Unit) {
+    fun requestDisplay(task: Task, notify: () -> Unit): Boolean {
         if (!canDeliverTaskReminders(context)) {
             recordSkipped(task, AlarmScheduleResult.SkippedNoPermission)
-            return
+            return false
         }
-        try {
+        return try {
             notify()
             reminderStore.record(task, TaskReminderStatus(TaskReminderState.DISPLAY_REQUESTED, System.currentTimeMillis()))
+            true
         } catch (_: SecurityException) {
             recordSkipped(task, AlarmScheduleResult.SkippedNoPermission)
+            false
         }
     }
 
@@ -241,12 +271,13 @@ class TaskAlarmScheduler @Inject constructor(
         description: String,
         triggerMillis: Long,
         reminderIndex: Int,
+        contextEventMillis: Long = 0L,
     ): AlarmScheduleResult {
         if (!NotificationTriggerCalculator.isInFuture(triggerMillis, System.currentTimeMillis())) {
             return AlarmScheduleResult.SkippedPastTime
         }
 
-        val pendingIntent = pendingIntentFor(taskId, taskItem, description, reminderIndex, triggerMillis)
+        val pendingIntent = pendingIntentFor(taskId, taskItem, description, reminderIndex, triggerMillis, contextEventMillis)
 
         try {
             if (alarmManager.canScheduleExactAlarms()) {
@@ -278,17 +309,21 @@ class TaskAlarmScheduler @Inject constructor(
         description: String,
         reminderIndex: Int,
         triggerMillis: Long = 0L,
+        contextEventMillis: Long = 0L,
     ): PendingIntent {
         val intent = Intent(context, NotificationReceiver::class.java).apply {
             action = NotificationReceiver.ACTION_SHOW
-            if (reminderIndex == ONE_TIME_REMINDER_INDEX) {
-                data = Uri.fromParts("lifeos-reminder", taskId.toString(), null)
+            when (reminderIndex) {
+                ONE_TIME_REMINDER_INDEX -> data = Uri.fromParts("lifeos-reminder", taskId.toString(), null)
+                LOCATION_FALLBACK_REMINDER_INDEX ->
+                    data = Uri.fromParts("lifeos-location-fallback", taskId.toString(), null)
             }
             putExtra(NotificationReceiver.EXTRA_TASK_ITEM, taskItem)
             putExtra(NotificationReceiver.EXTRA_TASK_DESCRIPTION, description)
             putExtra(NotificationReceiver.EXTRA_TASK_ID, taskId)
             putExtra(NotificationReceiver.EXTRA_REMINDER_INDEX, reminderIndex)
             putExtra(NotificationReceiver.EXTRA_TRIGGER_MILLIS, triggerMillis)
+            putExtra(NotificationReceiver.EXTRA_CONTEXT_EVENT_MILLIS, contextEventMillis)
         }
         return PendingIntent.getBroadcast(
             context,
@@ -304,6 +339,7 @@ class TaskAlarmScheduler @Inject constructor(
         /** Slot for quiet-hours deferral of geofence/Wi‑Fi context alerts (avoids clobbering timed reminders). */
         val CONTEXT_DEFER_REMINDER_INDEX: Int = ReminderOffsets.MAX_COUNT
         val ONE_TIME_REMINDER_INDEX: Int = CONTEXT_DEFER_REMINDER_INDEX + 1
+        val LOCATION_FALLBACK_REMINDER_INDEX: Int = ONE_TIME_REMINDER_INDEX + 1
 
         private const val GEOFENCE_NOTIFICATION_BASE = 0x6E0F_0000L
         private const val WIFI_NOTIFICATION_BASE = 0x6E1F_0000L

@@ -375,6 +375,7 @@ fun AddTaskScreen(
                                 state.tagDraft = ""
                                 state.wifiSsid = reset.wifiSsid
                                 state.bluetoothName = reset.bluetoothName
+                                state.contextReminderPolicy = reset.contextReminderPolicy
                                 state.selectedPersonId = reset.selectedPersonId
                                 state.selectedAssetId = reset.selectedAssetId
                                 state.selectedSharedListId = reset.selectedSharedListId
@@ -600,10 +601,6 @@ private fun AddTaskEditorForm(
     onSaveTask: () -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
-    val simpleMode = preferences.simpleMode
-    var showAdvanced by rememberSaveable(editingTaskId, simpleMode) {
-        mutableStateOf(!simpleMode)
-    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -636,7 +633,7 @@ private fun AddTaskEditorForm(
             }
             Spacer(modifier = Modifier.height(12.dp))
         }
-        if (showAdvanced && !isEditing && templates.isNotEmpty()) {
+        if (!isEditing && templates.isNotEmpty()) {
             AddTaskTemplateRow(
                 templates = templates,
                 onApply = { template ->
@@ -645,9 +642,7 @@ private fun AddTaskEditorForm(
                 onManage = onManageTemplates,
             )
         }
-        if (!simpleMode || showAdvanced || isEditing || (state.itemKind != LifeItemKind.TASK)) {
-            AddTaskKindSection(state = state, isEditing = isEditing)
-        }
+        AddTaskKindSection(state = state, isEditing = isEditing)
         AddTaskTitleFields(state = state)
         AddTaskCategorySection(
             categories = categories,
@@ -683,76 +678,56 @@ private fun AddTaskEditorForm(
                 onPickDate = onPickOtherDate,
             )
             if (state.showsScheduleZone()) AddTaskScheduleZone(state)
-            if ((showAdvanced || state.isRepeating) &&
-                state.itemKind != LifeItemKind.HABIT && state.taskDate != null
-            ) {
+            if (state.itemKind != LifeItemKind.HABIT && state.taskDate != null) {
                 AddTaskRepeatSection(state = state, onPickEndDate = onPickRepeatEnd)
             }
         }
         AddTaskTagsSection(state = state)
-        TextButton(
-            onClick = { showAdvanced = !showAdvanced },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp),
+        if ((state.itemKind != LifeItemKind.NOTE) && (state.itemKind != LifeItemKind.REMINDER)) {
+            AddTaskEffortSection(state = state)
+        }
+        if (
+            (state.itemKind != LifeItemKind.HABIT) &&
+            (state.itemKind != LifeItemKind.NOTE) &&
+            (state.itemKind != LifeItemKind.REMINDER)
         ) {
-            Text(
-                stringResource(
-                    if (showAdvanced) {
-                        R.string.add_task_fewer_options
-                    } else {
-                        R.string.add_task_more_options
-                    },
-                ),
+            AddTaskSubtasksSection(state = state)
+        }
+        AddTaskLinkSection(
+            state = state,
+            people = people,
+            assets = assets,
+            sharedLists = sharedLists,
+        )
+        if ((state.itemKind == LifeItemKind.TASK) || (state.itemKind == LifeItemKind.EVENT)) {
+            AddTaskPlanningSection(
+                state = state,
+                projects = projects,
+                linkableTasks = linkableTasks,
+                editingTaskId = editingTaskId,
             )
         }
-        if (showAdvanced) {
-            if ((state.itemKind != LifeItemKind.NOTE) && (state.itemKind != LifeItemKind.REMINDER)) {
-                AddTaskEffortSection(state = state)
-            }
-            if (
-                (state.itemKind != LifeItemKind.HABIT) &&
-                (state.itemKind != LifeItemKind.NOTE) &&
-                (state.itemKind != LifeItemKind.REMINDER)
-            ) {
-                AddTaskSubtasksSection(state = state)
-            }
-            AddTaskLinkSection(
-                state = state,
-                people = people,
-                assets = assets,
-                sharedLists = sharedLists,
+        AddTaskStarRow(
+            isStarred = state.isStarred,
+        ) { state.isStarred = !state.isStarred }
+        AddTaskPrivateRow(
+            isPrivate = state.isPrivate,
+        ) { state.isPrivate = !state.isPrivate }
+        if (isEditing) {
+            AddTaskAttachmentsSection(
+                attachments = attachments,
+                onAddAttachment = onAddAttachment,
+                onDeleteAttachment = onDeleteAttachment,
             )
-            if ((state.itemKind == LifeItemKind.TASK) || (state.itemKind == LifeItemKind.EVENT)) {
-                AddTaskPlanningSection(
-                    state = state,
-                    projects = projects,
-                    linkableTasks = linkableTasks,
-                    editingTaskId = editingTaskId,
-                )
-            }
-            AddTaskStarRow(
-                isStarred = state.isStarred,
-            ) { state.isStarred = !state.isStarred }
-            AddTaskPrivateRow(
-                isPrivate = state.isPrivate,
-            ) { state.isPrivate = !state.isPrivate }
-            if (isEditing) {
-                AddTaskAttachmentsSection(
-                    attachments = attachments,
-                    onAddAttachment = onAddAttachment,
-                    onDeleteAttachment = onDeleteAttachment,
-                )
-            }
-            TextButton(
-                onClick = onSaveTemplateClick,
-                enabled = state.taskItem.isNotBlank(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp),
-            ) {
-                Text(stringResource(R.string.template_save))
-            }
+        }
+        TextButton(
+            onClick = onSaveTemplateClick,
+            enabled = state.taskItem.isNotBlank(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp),
+        ) {
+            Text(stringResource(R.string.template_save))
         }
         Spacer(modifier = Modifier.height(20.dp))
         Row(

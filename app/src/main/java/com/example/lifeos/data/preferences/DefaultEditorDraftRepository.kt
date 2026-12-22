@@ -1,5 +1,6 @@
 package com.example.lifeos.data.preferences
 
+import com.example.lifeos.data.mapper.ContextReminderPolicyEncoding
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -100,6 +101,7 @@ internal fun encodeTaskDraft(draft: TaskEditorDraft): String =
         .put("placeKey", draft.placeKey)
         .put("wifiSsid", draft.wifiSsid)
         .put("bluetoothName", draft.bluetoothName)
+        .put("contextReminderPolicy", ContextReminderPolicyEncoding.encode(draft.contextReminderPolicy))
         .put("personId", draft.personId)
         .put("assetId", draft.assetId)
         .put("sharedListId", draft.sharedListId)
@@ -176,6 +178,7 @@ internal fun decodeTaskDraft(raw: String): TaskEditorDraft? = runCatching {
         tags = obj.optJSONArray("tags").toStringList(),
         placeKey = obj.optString("placeKey").trim().takeIf { it.isNotEmpty() },
         wifiSsid = obj.optString("wifiSsid").trim().takeIf { it.isNotEmpty() },
+        contextReminderPolicy = ContextReminderPolicyEncoding.decode(obj.optString("contextReminderPolicy")),
         bluetoothName = obj.optString("bluetoothName").trim().takeIf { it.isNotEmpty() },
         personId = if (obj.isNull("personId")) null else obj.optLong("personId"),
         assetId = if (obj.isNull("assetId")) null else obj.optLong("assetId"),

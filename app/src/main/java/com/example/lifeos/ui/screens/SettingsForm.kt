@@ -80,72 +80,6 @@ internal fun SettingsForm(
     onPickTime: (SettingsTimeTarget) -> Unit,
     settingsUi: SettingsUiState,
 ) {
-            Text(
-                text = stringResource(R.string.settings_calm_today_section),
-                fontWeight = FontWeight.Medium,
-                fontSize = 14.sp,
-            )
-            Text(
-                text = stringResource(R.string.settings_calm_today_section_hint),
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.settings_simple_mode))
-                    Text(
-                        text = stringResource(R.string.settings_simple_mode_hint),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = preferences.simpleMode,
-                    onCheckedChange = { onAction(SettingsUserAction.SetSimpleMode(it)) },
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.settings_today_urgent_only))
-                    Text(
-                        text = stringResource(R.string.settings_today_urgent_only_hint),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = preferences.todayUrgentOnly,
-                    onCheckedChange = { onAction(SettingsUserAction.SetTodayUrgentOnly(it)) },
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.settings_advanced_life_tools))
-                    Text(
-                        text = stringResource(R.string.settings_advanced_life_tools_hint),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = preferences.advancedLifeToolsEnabled,
-                    onCheckedChange = {
-                        onAction(SettingsUserAction.SetAdvancedLifeToolsEnabled(it))
-                    },
-                )
-            }
             TextButton(onClick = { onAction(SettingsUserAction.SetOnboardingCompleted(completed = false)) }) {
                 Text(stringResource(R.string.settings_replay_onboarding))
             }
@@ -367,7 +301,10 @@ internal fun SettingsForm(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.settings_daily_digest))
                     Text(
-                        text = stringResource(R.string.settings_daily_digest_hint),
+                        text = stringResource(
+                            if (preferences.dailyDigestCategoryIds.isEmpty()) R.string.settings_daily_digest_hint
+                            else R.string.settings_area_digest_hint,
+                        ),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -383,6 +320,25 @@ internal fun SettingsForm(
                     time = preferences.dailyDigestTime,
                     onClick = { onPickTime(SettingsTimeTarget.Digest) },
                 )
+                if (categories.isNotEmpty()) {
+                    Text(stringResource(R.string.settings_area_digest), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        stringResource(R.string.settings_area_digest_help),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        categories.forEach { category ->
+                            val selected = category.id in preferences.dailyDigestCategoryIds
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    onAction(SettingsUserAction.SetDailyDigestCategorySelected(category.id, !selected))
+                                },
+                                label = { Text(category.name) },
+                            )
+                        }
+                    }
+                }
             }
 
             Row(
@@ -405,26 +361,7 @@ internal fun SettingsForm(
                     },
                 )
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.settings_away_mode))
-                    Text(
-                        text = stringResource(R.string.settings_away_mode_hint),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = preferences.awayModeEnabled,
-                    onCheckedChange = {
-                        onAction(SettingsUserAction.SetAwayModeEnabled(it))
-                    },
-                )
-            }
+            AwayModeSettings(preferences, onAction)
             Text(
                 text = stringResource(R.string.settings_location_permission_needed),
                 fontSize = 12.sp,

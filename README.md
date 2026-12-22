@@ -11,7 +11,7 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 | Bu README | Ürün özeti, tamamlanan özellikler, kurulum, izinler |
 | [AGENTS.md](AGENTS.md) | Proje mimarisi, kod sözleşmeleri ve IDE/ajan çalışma kuralları |
 
-Çekirdek + H–P + **Faz Q** (Q1–Q5) tamam. Room **17** (11 → 12 → 13 → 14 → 15 → 16 → 17 geçişleri yerel veriyi korur), yedek **v30**. S1–S3, S5–S10, **T1**–**T11**, **X2**–**X3** eklendi.
+Çekirdek + H–P + **Faz Q** (Q1–Q5) tamam. Room **18** (11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 geçişleri yerel veriyi korur), yedek **v32**. S1–S3, S5–S10, **T1**–**T11**, **X2**–**X3** eklendi.
 
 ## Özellikler
 
@@ -91,18 +91,20 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 - İlaç programı cilası: `doseWindowMinutes` + yaklaşıyor / doz zamanı / pencere geçti / alındı
 
 ### Bildirimler ve bağlam
+- Varış ve ayrılış hatırlatmalarına yedek saat ekleyebilirsin. Seçilen saatin bir sonraki gelişinde konum izni yoksa ve kayıt hâlâ açıksa bir kez bildirim gelir.
 - Exact alarm; bildirimden **1 saat / bu akşam / yarın / tamamla**
 - Liste swipe ve seçim çubuğunda **bu akşam** erteleme (19:00)
-- **Away / tatil** modu: konum·Wi‑Fi·BT susturulur; saatli alarm devam eder
 - Bağlam bildiriminde **neden** satırı (Eve vardın / Wi‑Fi / BT)
 - Hafta içi ve hafta sonu için ayrı sessiz saatler ayarlanabilir. Gece yarısını aşan aralık başladığı güne aittir. Görev ve etkinlik formu sıradaki bildirimleri sessiz saat bitişine göre önizler, geçmiş uyarılar için zaman seçicilerini ve izin eksikse sistem ayarlarını açar.
-- Konum (geofence), Wi‑Fi SSID ve **Bluetooth / araç** bağlamlı hatırlatmalar; sessiz saatler
+- Konum, Wi‑Fi ve Bluetooth hatırlatmalarında günleri, saat aralığını ve iki uyarı arasındaki bekleme süresini kayda özel ayarlayabilirsin. Örneğin, eve varış uyarısını hafta içi 18.00–22.00 arasında alabilirsin. Sessiz saatlerde ertelenen bağlam uyarısı yalnızca seçili aralıkta gösterilir.
+- **Ayarlar → Tatil modu** bölümünde dönüş tarihi seçebilirsin. Dönüş günü yeni bağlam olayları yeniden değerlendirilir. Tatilde susturulan uyarılar birikmez ve saatli alarmlar çalışmaya devam eder.
 - Plan listesindeki kayıt menüsünden veya görev düzenleyicisinden son bildirimin durumunu, zamanını ve varsa nedenini görebilirsin. Bildirimdeki **Tarih ve saat seç** işlemi de aynı pencereyi açar. Seçtiğin yeni uyarı teslim tarihini ve tekrar kuralını korur. Bildirim geçmişi ve bekleyen özel ertelemeler cihazda saklanır.
-- Günlük digest; widget ile aynı truth
+- **Ayarlar → Günlük özet** bölümünde özet saatini ve alanları seçebilirsin. Alan seçildiğinde, o alanlarda zamanı gelen yıldızsız saatli uyarılar tek bildirimde alanlarına göre gruplanır. Bir kaydı yıldızlayarak saatli uyarısını ayrı alabilirsin. İlaç, bağlam ve tek seferlik uyarılar kendi akışlarında kalır. Alan seçmeden günlük Bugün brifingini alabilirsin.
+- Özet alanı seçimi ve bekleyen uyarılar cihazda saklanır. JSON yedeği ve G1 eşitlemesi kayıtların yıldız durumunu taşır.
 
 ### Veri, yedek ve süreklilik
 - Room + DataStore, çevrimdışı çalışır. Geçiş tanımlanmayan şema değişikliklerinde veri sürekliliği yedek ve eşitlemeyle sağlanır.
-- JSON yedek **v30** ve G1 eşitleme kopyası, esnek tekrar kurallarını ve ICS etkinlik kimliğini taşır. Eski yedeklerde tekrarlar önceki kurallarıyla açılır. Plan saati, teslim tarihi ve tam gün bilgileri de yedeğe dahildir. .ics içe/dışa aktarma desteklenir.
+- JSON yedek **v32** ve G1 eşitleme kopyası, esnek tekrar kurallarını, ICS etkinlik kimliğini ve bağlam hatırlatmalarının gün, saat, tekrar ve yedek saat ayarlarını taşır. Tatil modu ve son bağlam uyarısı zamanı cihazda saklanır. Eski yedeklerde tekrarlar önceki kurallarıyla açılır. Plan saati, teslim tarihi ve tam gün bilgileri de yedeğe dahildir. .ics içe/dışa aktarma desteklenir.
 - Opt-in şifreli yedek (PBKDF2 + AES-GCM zarf). **Yedeği denetle** (S5): geri yüklemeden önce sürüm, tarih, kayıt/ek sayıları ve ek bütünlüğü (eksik/bozuk içerik) görünür; yanlış parola veya bozuk dosyada tekrar deneyebilir veya başka dosya seçebilirsin. Geri yükleme açık onayla başlar.
 - **Sürümlü yedekler** (S6): seçilen SAF klasöründe tarihli şifreli kopyalar listelenir; yeni kopya yazıldıktan sonra okunup doğrulanır. Doğrulama başarısızsa yalnızca yeni dosya silinir, son sağlam kopya korunur.
 - Opt-in sync: **SAF DocumentTree** veya **WebDAV** (varsayılan kapalı). WorkManager, uzak hedef boşsa veya kopya bu cihazın son gönderdiği ya da onaylayarak aldığı kopyaysa şifreli yedek gönderir. Diğer uzak kopyalar manuel inceleme bekler. Uzak kopyayı yerelde geri yüklemek için önizleme ve onay gerekir.
@@ -117,23 +119,19 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 - Glance **Bugün** widget’ı: özet, görev/alışkanlık tamamla, Bugün / Odak / Günlük deep link
 - Launcher kısayolları + **App Functions** (ekle, özetle, odak, journal)
 
-### UX sadeleştirme
+### Günlük kullanım
 - **Daha fazla** bölümünde en fazla üç favori seçilebilir, sıralanabilir ve kaldırılabilir. Tüm araçlar aynı ekrandaki tam listeden açılabilir.
-- Hızlı eklemede **Ayrıntılı düzenle**, girilen metin ve zaman bilgisiyle görev formunu açar. Basit mod düzenlenen kaydın gizli tekrar ve bağlantı değerlerini korur.
+- Hızlı eklemede **Ayrıntılı düzenle**, girilen metin ve zaman bilgisiyle görev formunu açar. Görev formu türe uygun alanları, tekrar kurallarını ve bağlantıları doğrudan gösterir.
 - Ayarlar’daki Ev ve İş bağlantıları ilgili Yerler kartını açar. Etkilenen hatırlatmalar konum değişikliği onayından önce görünür.
 - **Veri yönetimi** Bugün, Ayarlar ve Daha fazla’dan açılır. Yerel yedek ve son başarılı eşitleme tarihleri ayrı görünür. Bağlantı ayarları eşitleme açıldığında gösterilir.
 - Bugün’ün başlangıç kartından **Kendi görevimi ekle** ile görev formu açılır veya **Örneklerle başla** ile kartta bir görev ve alışkanlık denenir. **Örnekleri kaldır** kişisel kayıtları korur. Karşılama kartı Ayarlar’dan yeniden açılabilir.
-- **Sakin Bugün** ayar grubu: basit mod açılınca Bugün otomatik sakinleşir; hub chip + Ayarlar aynı dil
-- Bugün **Sakin Bugün** (varsayılan): günlük/içgörü/rutin şeritleri gizlenebilir; açık gecikende içgörü/life review yok
 - Bugün’de **Şimdi ne?** önerisi görev satırında vurgulanır. Geciken işin tarihi ve erteleme düğmeleri aynı satırda görünür. Sırada alışkanlık varsa öneri kartından işaretlenebilir.
-- Bugün **odak · 3**: skorlu dilim; kalanlar “Sonra”; **akşam kapanışı** (18:00+, yarına bırak / günlük)
+- Bugün ekranı günlük, haftalık içgörü, rutin kısayolları, ilaç doz durumu ve bağlı Health Connect adımlarını gösterir. Odaktaki işler ve “Sonra” grubu aynı ekranda görünür. **Akşam kapanışı** 18.00’den sonra yarına bırakma ve günlük işlemlerini sunar.
 - “Bugün bitti”: sıcak metin + günlük kısayolu
 - Yedek nagsi: **3 gün ertele** / **30 gün sorma**; yedek alınca susturma kalkar
 - Daha fazla: **Sık kullanılan** (yedek · paylaşılan · insanlar) + **Diğer**
+- Plan filtreleri durum ve proje seçimini içerir. Finans panosu faturaları, abonelikleri ve harcamaları gösterir. Fiş tarama ve gider ekleme doğrudan panodan açılır.
 - FAB birincil **Ekle** = görev; **Diğer…** ile alışkanlık/etkinlik/kişi/…
-- Formda tür seçici basit modda gizli; QuickAdd NL kind (`randevu` → etkinlik)
-- **Gelişmiş yaşam araçları** (varsayılan kapalı): fiş OCR, gider, Health adım, ilaç doz
-- Finans panosu **fatura** dilinde; OCR/gider gelişmiş flag ile
 - Yedek ekranı 3 adımlık rehber; aile panosu sync/push sınırını açık yazar
 - QuickAdd **örnek chip’leri** + parse **ne anlaşıldı** chip/snackbar (T4: gün/saat/süre; chip ile geri alma; sessiz yanlış tarih yok); üst barda **arama**
 - Daha fazla’da **yedek** öne alındı; Bugün’de 14 günden eski/yok hatırlatması

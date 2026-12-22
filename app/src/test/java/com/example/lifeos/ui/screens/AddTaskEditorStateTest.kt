@@ -1,5 +1,6 @@
 package com.example.lifeos.ui.screens
 
+import com.example.lifeos.domain.model.ContextReminderPolicy
 import com.example.lifeos.domain.model.ContextTriggerType
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Place
@@ -8,7 +9,9 @@ import com.example.lifeos.domain.model.RepeatType
 import com.example.lifeos.domain.model.SavedPlaceKeys
 import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.domain.model.Task
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -149,6 +152,44 @@ class AddTaskEditorStateTest {
         state.selectedCategoryId = 1L
         state.taskItem = "  "
         assertNull(state.buildFormOrNull(emptyList(), UserPreferences(), editingTask = null))
+    }
+
+    @Test
+    fun locationFallbackCanBeSavedWithoutConfiguredCoordinatesAndSurvivesDraft() {
+        val editor = reminderState(ContextTriggerType.ARRIVE)
+        val preferences = UserPreferences()
+        val fallback = LocalDateTime.of(2026, 12, 22, 18, 0)
+        assertNull(editor.buildFormOrNull(emptyList(), preferences, editingTask = null))
+        editor.contextReminderPolicy = ContextReminderPolicy(locationFallbackAt = fallback)
+        val restored = AddTaskEditorState().apply {
+            applyDraft(editor.toDraftSnapshot(editingTaskId = null))
+        }
+        val form = requireNotNull(restored.buildFormOrNull(emptyList(), preferences, editingTask = null))
+        assertEquals(fallback, form.contextReminderPolicy.locationFallbackAt)
+        assertFalse(form.hasNotification)
+        restored.contextReminderPolicy = ContextReminderPolicy()
+        assertNull(restored.buildFormOrNull(emptyList(), preferences, editingTask = null))
+    }
+
+    @Test
+    fun contextPolicySurvivesDraftAndReachesTheSaveForm() {
+        val policy = ContextReminderPolicy(
+            days = DayOfWeek.entries.take(5).toSet(),
+            start = LocalTime.of(18, 0),
+            end = LocalTime.of(22, 0),
+            cooldownMinutes = 45,
+        )
+        val editor = reminderState(ContextTriggerType.WIFI).apply {
+            wifiSsid = "Home"
+            contextReminderPolicy = policy
+        }
+        val restored = AddTaskEditorState().apply {
+            applyDraft(editor.toDraftSnapshot(editingTaskId = null))
+        }
+
+        val form = requireNotNull(restored.buildFormOrNull(emptyList(), UserPreferences(), editingTask = null))
+        assertEquals(ContextTriggerType.WIFI, form.contextTrigger)
+        assertEquals(policy, form.contextReminderPolicy)
     }
 
     @Test

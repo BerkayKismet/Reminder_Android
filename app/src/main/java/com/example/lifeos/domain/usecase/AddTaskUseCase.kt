@@ -1,5 +1,7 @@
 package com.example.lifeos.domain.usecase
 
+import com.example.lifeos.domain.model.ContextReminderPolicy
+
 import com.example.lifeos.domain.LifeLinkRules
 import com.example.lifeos.domain.ReminderOffsets
 import com.example.lifeos.domain.RepeatOccurrenceCalculator
@@ -48,6 +50,7 @@ data class AddTaskParams(
     val geofenceRadiusMeters: Int = 150,
     val wifiSsid: String? = null,
     val bluetoothName: String? = null,
+    val contextReminderPolicy: ContextReminderPolicy = ContextReminderPolicy(),
     val personId: Long? = null,
     val assetId: Long? = null,
     val sharedListId: Long? = null,
@@ -171,6 +174,11 @@ class AddTaskUseCase @Inject constructor(
                 params.wifiSsid?.trim()?.trim('"')?.takeIf { it.isNotEmpty() }
             } else {
                 null
+            },
+            contextReminderPolicy = when {
+                isLocationReminder -> params.contextReminderPolicy
+                isContextReminder -> params.contextReminderPolicy.copy(locationFallbackAt = null)
+                else -> ContextReminderPolicy()
             },
             bluetoothName = if (isBluetoothReminder) {
                 params.bluetoothName?.trim()?.takeIf { it.isNotEmpty() }

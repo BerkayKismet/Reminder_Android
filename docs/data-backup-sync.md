@@ -5,7 +5,7 @@
 - Domain: saf Kotlin; `domain/model`, `domain/repository`. UseCase `operator fun invoke`. Calculator’lar pure. Tarih: `java.time`.
 - Entity + Dao yalnızca `data/local`. Mapping: `data/mapper/EntityMappers`.
 - Günlük kayıtlarını `journal_entries` tablosunda tut. Fatura ve abonelik hatırlatmalarında Finans alanındaki mevcut tekrarlayan görev modelini ve `CreateBillReminderUseCase` akışını kullan.
-- Room şeması değiştiğinde `TaskDatabase` sürümünü artır. 11 → 12 → 13 → 14 → 15 → 16 → 17 geçişleri mevcut kayıtları korur. Migration yolu olmayan sürümler için `fallbackToDestructiveMigration` geçerlidir. Veri sürekliliği için JSON yedek ve G1 eşitleme de kullanılabilir.
+- Room şeması değiştiğinde `TaskDatabase` sürümünü artır. 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 geçişleri mevcut kayıtları korur. Migration yolu olmayan sürümler için `fallbackToDestructiveMigration` geçerlidir. Veri sürekliliği için JSON yedek ve G1 eşitleme de kullanılabilir.
 - Gözlemlenen sorgularda `Flow`, tek seferlik sorgu ve yazmalarda `suspend` kullan. Kullanıcı tercihlerini DataStore’da tut.
 
 ## Yedek ve URI güvenliği

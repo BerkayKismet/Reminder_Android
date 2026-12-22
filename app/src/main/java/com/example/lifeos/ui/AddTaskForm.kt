@@ -1,5 +1,7 @@
 package com.example.lifeos.ui
 
+import com.example.lifeos.domain.model.ContextReminderPolicy
+
 import com.example.lifeos.domain.model.ContextTriggerType
 import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.LifeItemKind
@@ -43,6 +45,7 @@ data class AddTaskForm(
     val geofenceRadiusMeters: Int = 150,
     val wifiSsid: String? = null,
     val bluetoothName: String? = null,
+    val contextReminderPolicy: ContextReminderPolicy = ContextReminderPolicy(),
     val personId: Long? = null,
     val assetId: Long? = null,
     val sharedListId: Long? = null,
@@ -93,6 +96,7 @@ fun AddTaskForm.toAddTaskParams(dateOverride: LocalDate? = this.date): AddTaskPa
     geofenceRadiusMeters = geofenceRadiusMeters,
     wifiSsid = wifiSsid,
     bluetoothName = bluetoothName,
+    contextReminderPolicy = contextReminderPolicy,
     personId = personId,
     assetId = assetId,
     sharedListId = sharedListId,
@@ -139,6 +143,7 @@ fun AddTaskForm.toUpdateTaskParams(existing: Task): UpdateTaskParams = UpdateTas
     geofenceRadiusMeters = geofenceRadiusMeters,
     wifiSsid = wifiSsid,
     bluetoothName = bluetoothName,
+    contextReminderPolicy = contextReminderPolicy,
     personId = personId,
     assetId = assetId,
     sharedListId = sharedListId,

@@ -12,8 +12,10 @@ object BackupFormats {
      * v28: completion-based repeat type and its generated successor link (U10).
      * v29: optional region time zone for timed items (U11).
      * v30: optional iCalendar event identity (U13).
+     * v31: optional context reminder schedule and cooldown (V-D).
+     * v32: optional one-time fallback for location reminders (V-E).
      */
-    const val VERSION = 30
+    const val VERSION = 32
 
     const val MIME_TYPE = "application/json"
     const val DEFAULT_FILE_NAME = "yasam-isletim-sistemi-backup.json"

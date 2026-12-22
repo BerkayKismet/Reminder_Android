@@ -30,8 +30,10 @@ internal class FakeUserPreferencesRepository(
     override suspend fun setQuietHoursEnd(time: LocalTime, weekend: Boolean) = Unit
     override suspend fun setDailyDigestEnabled(enabled: Boolean) = Unit
     override suspend fun setDailyDigestTime(time: LocalTime) = Unit
+    override suspend fun setDailyDigestCategorySelected(categoryId: Long, selected: Boolean) = Unit
     override suspend fun setLocationRemindersEnabled(enabled: Boolean) = Unit
     override suspend fun setAwayModeEnabled(enabled: Boolean) = Unit
+    override suspend fun setAwayReturnDate(date: java.time.LocalDate?) = Unit
     override suspend fun setSyncOptInEnabled(enabled: Boolean) = Unit
     override suspend fun setSyncCarrier(carrier: SyncCarrier) = Unit
     override suspend fun setSyncFolderUri(uri: String?) = Unit
@@ -64,10 +66,7 @@ internal class FakeUserPreferencesRepository(
     override suspend fun setHealthConnectEnabled(enabled: Boolean) = Unit
     override suspend fun setOnboardingCompleted(completed: Boolean) = Unit
     override suspend fun setMoreFavorites(tools: List<com.example.lifeos.domain.model.MoreTool>) = Unit
-    override suspend fun setSimpleMode(enabled: Boolean) = Unit
-    override suspend fun setTodayUrgentOnly(enabled: Boolean) = Unit
     override suspend fun setLastBackupAtEpochMillis(epochMillis: Long?) = Unit
     override suspend fun setBackupReminderMutedUntilEpochMillis(epochMillis: Long?) = Unit
     override suspend fun setEveningWindDownDismissedEpochDay(epochDay: Long?) = Unit
-    override suspend fun setAdvancedLifeToolsEnabled(enabled: Boolean) = Unit
 }

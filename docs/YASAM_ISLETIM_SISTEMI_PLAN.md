@@ -4,41 +4,25 @@ Tamamlanan özellikler [README.md](../README.md) dosyasında, çalışma kuralla
 
 ## Bir sohbet, bir paket
 
-> `docs/YASAM_ISLETIM_SISTEMI_PLAN.md` dosyasındaki V-C paketini uygula. Plandan yalnız ortak kuralları, öncelik tablosunu, ilgili bölüm girişini ve seçilen kutuyu oku.
+> `docs/YASAM_ISLETIM_SISTEMI_PLAN.md` dosyasındaki W-A paketini uygula. Plandan yalnız ortak kuralları, öncelik tablosunu, ilgili bölüm girişini ve seçilen kutuyu oku.
 
 Örnekteki kodu değiştirebilir veya her sohbette “sıradaki açık paket” diyebilirsin. Bu durumda dosya sırasına göre önkoşulları karşılanan ilk açık kutuyu seç. Her kutu bir sohbet için planlandı. Parantezdeki eski kimlikler o kutunun kapsamını gösterir. Paketi uygularken aşağıdaki kuralları izle.
 
 - Paket kodunu planda ara ve kutudaki tüm davranışları birlikte ele al. İlgili giriş noktası, çağıran kod ve testlerle başla. Başka bir paketi aynı sohbete ekleme.
 - Önkoşulları uygulamada kontrol et. İlgili paketler ortak kodu bulmaya yardımcı olur. Liste paylaşımı ve çakışma çözümü tamamlandıktan sonra sorumlu atama ve dönüşümlü işlere geç.
-- Öncelik tablosu eski kimliklerin bölümüne göre geçerlidir. P2 araçlarını ilgili alan veya şablondan aç. Toplantı notlarını etkinlikten başlatılan isteğe bağlı bir şablon olarak sun. Otomasyon önerileri açıklanabilir ve geri alınabilir olsun.
+- Öncelik tablosu geliştirme sırasını belirler. Her aracı ilgili ekran veya iş akışından doğrudan erişilebilir yap. Toplantı notu şablonunu etkinlikten aç. Otomasyon önerileri açıklanabilir ve geri alınabilir olsun.
 - Kutudaki kabul koşullarını ve hatadan dönüşü proje kurallarına göre doğrula. Tamamlanan sonucu README’ye taşı, kutuyu ve ilgili atıfları kaldır. Kalan paket kodlarını koru. İş kısmen bittiyse kalan kapsamı aynı kod altında açık bırak.
 - LifeOS yalnızca Türkiye’de kullanılacak. Arayüz, bildirim ve yardım metinlerini Türkçe yaz. Tarih, saat ve sayılarda Türkiye biçimlerini kullan. Dil veya bölge seçimi ekleme.
-- Push sunucusu, rozet marketi ve yedek parolasını atlama kapsam dışıdır. Haftalık değerlendirme isteğe bağlı kalır. Karşılama akışı örnek kayıtlarla ilerler.
+- Push sunucusu, rozet marketi ve yedek parolasını atlama kapsam dışıdır. Haftalık değerlendirme haftalık rapordan açılır. Karşılama akışı örnek kayıtlarla ilerler.
 
 ## Öncelikler
 
 | Öncelik | Kullanıcı ihtiyacı | İlgili işler |
 | --- | --- | --- |
-| P1 | Hatırlatmalarımı yöneteyim | [Hatırlatmalar](#v) |
 | P1 | Uzun işleri sürdüreyim, rutinlerimi ve notlarımı yöneteyim | [Projeler](#w), [odak ve rutinler](#x), [notlar ve günlük](#y) |
 | P2 | Evde işleri birlikte yönetelim | [İnsanlar ve aile](#z), [envanter](#aa), [mutfak](#ab) |
-| P2 | İhtiyacım olan alanları seçeyim | [Bütçe](#ac), [kişisel takip](#ad), [okul, iş ve seyahat](#ae) |
+| P2 | Bütçemi, kişisel takibimi, okul, iş ve seyahat kayıtlarımı yöneteyim | [Bütçe](#ac), [kişisel takip](#ad), [okul, iş ve seyahat](#ae) |
 | P1–P2 | Uygulamayı kendime uyarlayayım | [Erişilebilirlik ve kişiselleştirme](#af), [otomasyon ve taşınabilirlik](#ag) |
-
-<a id="v"></a>
-
-### V — Hatırlatmalar ve bağlam
-
-Hatırlatmayı kurarken ne zaman çalışacağını, kaçırdığımda ne olduğunu anlayabileyim.
-
-- [ ] **V-C · Düşük öncelikli uyarıları alan bazında tek özette topla** (V4) —
-  Seçili alanlardaki düşük öncelikli uyarıları belirlediğim özette alırım. Ayrı gelmesini istediğim saatli uyarı özette ikinci kez çalmaz.
-
-- [ ] **V-D · Bağlam uyarılarını zaman aralığı, tekrar süresi ve tatil dönüşüne göre yönet** (V6, V8) —
-  “Hafta içi akşam eve gelince” koşulunda sabah uyarı gelmez. Kısa süre içinde tekrar bağlanınca belirlediğim bekleme süresi boyunca aynı uyarı tekrarlanmaz. Tatil moduna dönüş tarihi verebilirim. Dönüşte susturulmuş bağlam uyarıları topluca çalmaz, normal saatli alarmlar korunur.
-
-- [ ] **V-E · Konum izni yokken yedek saat kullan** (V7) —
-  Konum izni yoksa seçtiğim yedek saati kullanabilirim. Konumla zaten tamamlanan iş için yedek uyarı gelmez.
 
 <a id="w"></a>
 
@@ -58,7 +42,7 @@ Hatırlatmayı kurarken ne zaman çalışacağını, kaçırdığımda ne olduğ
 - [ ] **W-D · Hedef geçmişinden haftalık tempoyu hesapla** (W6, W7) —
   Sayısal hedefe tarihli ilerleme ekleyebilirim. Yanlış girişi düzeltince grafik ve toplam birlikte değişir. Dönem sonunda hedefe ulaşmak için haftada kaç birim kaldığını görebilirim. Hedefi duraklatınca o dönem için uyarı gelmez.
 
-- [ ] **W-E · Haftalık rapordan isteğe bağlı değerlendirmeye geç** (W8, AG4) —
+- [ ] **W-E · Haftalık rapordan değerlendirmeye geç** (W8, AG4) —
   İstersem sıradaki adımı olmayan projeleri ve sürekli ertelenen işleri tek tek işleyebilirim. Yarıda bırakırsam kaldığım yerden devam ederim. Seçtiğim alanlarda planlanan ve gerçekleşen süreyi, tamamlananları ve bekleyenleri karşılaştırabilirim. Paylaşmadan önce dahil edilecek bölümleri seçerim.
 
 - [ ] **W-F · Proje ve toplantı kararlarını nota bağla, göreve dönüştür ve takip et** (W9, AE6) —
@@ -188,12 +172,12 @@ Mevcut Finans görevlerini ve gider kayıtlarını kullanalım. Banka bağlantı
 
 ### AD — Kişisel takip ve iyi oluş
 
-Bu araçları kullanıcı açar. Kullanıcının kendi kayıtlarını gösteririz, teşhis veya tedavi önerisi üretmeyiz.
+Kişisel takip araçları ilgili ekrandan doğrudan açılır. Uygulama kişisel kayıtları ve izin verilen Health Connect verilerini gösterir. Teşhis ve tedavi önerileri kapsam dışıdır.
 
 - [ ] **AD-A · Günlük durum, uyku ve hareketi kaydet, kişisel eğilimleri karşılaştır** (AD1, AD2, AD4) —
   İstersem ruh hali, enerji ve kısa not kaydedebilirim. Bu bilgiler paylaşım özetlerinde ve kilit ekranında görünmez. Uyku aralığı ve etkinlik süresini elle girebilirim. Geceyi aşan uyku iki kez sayılmaz. Seçtiğim dönemde alışkanlık, uyku ve ruh hali kayıtlarını yan yana görebilirim. Eksik günler sıfır olarak çizilmez.
 
-- [ ] **AD-B · İsteğe bağlı Health Connect verilerini kaynaklarıyla göster** (AD3) —
+- [ ] **AD-B · İzin verilen Health Connect verilerini kaynaklarıyla göster** (AD3) —
   Health Connect’ten seçtiğim veri türlerinin kaynağını ve son okuma zamanını görürüm. İzin iptalinde okuma durur ve manuel kayıt devam eder.
 
 - [ ] **AD-C · Randevuya hazırlan, notları seçerek aktar ve ilaç geçmişini incele** (AD5, AD6) —
@@ -209,7 +193,7 @@ Bu araçları kullanıcı açar. Kullanıcının kendi kayıtlarını gösteriri
 
 ### AE — Okul, öğrenme, iş ve seyahat
 
-Bu senaryolar mevcut proje, liste, not ve takvimden başlatılabilen isteğe bağlı şablonlar olsun.
+Bu senaryoların şablonlarını ilgili proje, liste, not ve takvim akışlarından doğrudan aç.
 
 - [ ] **AE-A · Ders ve vardiya takvimlerini döngülerden üret, istisnaları uygula** (AE1, AE5) —
   Dönem tarihleri ve dönüşümlü haftalarla dersleri üretebilirim. Tatil günlerini çıkarınca kalan haftaların düzeni korunur. Çalışma ve izin günü döngüsünü başlangıç tarihinden çoğaltabilirim. Bir vardiyayı değiştirmek diğer haftaları etkilemez.
@@ -230,10 +214,10 @@ Bu senaryolar mevcut proje, liste, not ve takvimden başlatılabilen isteğe ba�
 
 ### AF — Kişiselleştirme ve erişilebilirlik
 
-Herkes aynı yoğunlukta bilgi istemiyor. Tercihleri ilgili ekranda sunalım.
+Erişilebilirlik ve sıralama tercihlerini ilgili ekranda sunalım.
 
-- [ ] **AF-A · Bugün bölümlerinin sırasını ve görünürlüğünü kişiselleştir** (AF1) —
-  Bölümleri sıralayabilir, gizleyebilir ve varsayılana dönebilirim. Bölüm gizlemek içindeki kayıtları silmez.
+- [ ] **AF-A · Bugün bölümlerini yeniden sırala** (AF1) —
+  Bugün bölümlerini sıralayabilir ve varsayılan sıraya dönebilirim. Her bölüm seçilen sırada erişilebilir kalır.
 
 - [ ] **AF-B · Büyük yazı, yüksek kontrast, TalkBack ve işlem menüleriyle erişilebilirliği iyileştir** (AF2, AF3) —
   Büyük yazıda işlem düğmelerine kaydırarak ulaşabilirim. Yüksek kontrastta durumlar simge veya metinle de ayırt edilir. TalkBack ile görevin durumunu, tarihini ve alt görev ilerlemesini tek sırada duyabilirim. Kaydırma veya sürükleme gerektiren her işlem menüden de yapılabilir.

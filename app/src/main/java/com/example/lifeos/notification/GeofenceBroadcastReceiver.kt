@@ -8,16 +8,13 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.example.lifeos.MainActivity
 import com.example.lifeos.R
-import com.example.lifeos.domain.QuietHoursCalculator
 import com.example.lifeos.domain.model.ContextTriggerType
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.repository.TaskRepository
-import com.example.lifeos.domain.repository.UserPreferencesRepository
 import com.google.android.gms.location.Geofence
 import com.google.android.gms.location.GeofencingEvent
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
-import kotlinx.coroutines.flow.first
 
 @AndroidEntryPoint
 class GeofenceBroadcastReceiver : BroadcastReceiver() {
@@ -26,7 +23,7 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
     lateinit var repository: TaskRepository
 
     @Inject
-    lateinit var userPreferencesRepository: UserPreferencesRepository
+    lateinit var contextDelivery: ContextReminderDelivery
 
     @Inject
     lateinit var alarmScheduler: TaskAlarmScheduler
@@ -36,18 +33,8 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
         val event = GeofencingEvent.fromIntent(intent) ?: return
         if (event.hasError()) return
 
+        val eventMillis = System.currentTimeMillis()
         goAsyncWithCoroutine {
-            val preferences = userPreferencesRepository.preferencesFlow.first()
-            if (!preferences.locationRemindersEnabled) return@goAsyncWithCoroutine
-            if (preferences.awayModeEnabled) return@goAsyncWithCoroutine
-
-            val now = System.currentTimeMillis()
-            val deferredMillis = QuietHoursCalculator.deferIfNeeded(
-                nowEpochMilli = now,
-                preferences = preferences,
-            )
-            val deferToQuietHoursEnd = deferredMillis > (now + 1_000L)
-
             val transition = event.geofenceTransition
             val triggeringIds = event.triggeringGeofences.orEmpty().map { it.requestId }
             for (requestId in triggeringIds) {
@@ -62,26 +49,15 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
                     ContextTriggerType.EXIT -> Geofence.GEOFENCE_TRANSITION_EXIT
                     else -> continue
                 }
-                if (transition != expected || alarmScheduler.hasOneTimeReminder(task)) continue
+                if (transition != expected) continue
 
-                // BroadcastReceiver goAsync must not sleep for quiet-hours; reschedule instead.
-                if (deferToQuietHoursEnd) {
-                    val result = alarmScheduler.scheduleAtMillis(
-                        taskId = taskId,
-                        taskItem = PrivateNotificationCopy.title(context, task),
-                        description = PrivateNotificationCopy.contextBody(
-                            context = context,
-                            task = task,
-                            publicBody = ContextReminderBodies.whyLine(context, task),
-                        ),
-                        triggerMillis = deferredMillis,
-                        reminderIndex = TaskAlarmScheduler.CONTEXT_DEFER_REMINDER_INDEX,
-                    )
-                    alarmScheduler.recordQuietHoursResult(task, deferredMillis, result)
-                    continue
+                val title = PrivateNotificationCopy.title(context, task)
+                val body = PrivateNotificationCopy.contextBody(
+                    context, task, ContextReminderBodies.whyLine(context, task),
+                )
+                contextDelivery.deliver(task, eventMillis, title, body) {
+                    showContextNotification(context, task, body)
                 }
-
-                showContextNotification(context, task)
             }
         }
     }
@@ -89,7 +65,8 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
     private fun showContextNotification(
         context: Context,
         task: Task,
-    ) {
+        body: String,
+    ): Boolean {
         NotificationChannels.ensureTaskRemindersChannel(context)
         val taskId = task.id
         val contentIntent = Intent(context, MainActivity::class.java).apply {
@@ -103,12 +80,6 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val title = PrivateNotificationCopy.title(context, task)
-        val body = PrivateNotificationCopy.contextBody(
-            context = context,
-            task = task,
-            publicBody = ContextReminderBodies.whyLine(context, task),
-        )
-
         val notification = NotificationCompat.Builder(context, NotificationChannels.TASK_REMINDERS_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
@@ -125,7 +96,7 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
             )
             .build()
 
-        alarmScheduler.requestDisplay(task) {
+        return alarmScheduler.requestDisplay(task) {
             NotificationManagerCompat.from(context).notify(
                 TaskAlarmScheduler.geofenceNotificationId(taskId),
                 notification,

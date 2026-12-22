@@ -1,5 +1,6 @@
 package com.example.lifeos.data.backup
 
+import com.example.lifeos.data.mapper.ContextReminderPolicyEncoding
 import com.example.lifeos.data.mapper.RepeatOptionsStorage
 import com.example.lifeos.domain.ReminderOffsets
 import com.example.lifeos.domain.TaskTagRules
@@ -93,6 +94,7 @@ internal object BackupTaskJson {
                             .coerceIn(50, 2000),
                         wifiSsid = obj.optString("wifiSsid").trim().trim('"')
                             .takeIf { it.isNotEmpty() },
+                        contextReminderPolicy = ContextReminderPolicyEncoding.decode(obj.optString("contextReminderPolicy")),
                         bluetoothName = obj.optString("bluetoothName").trim()
                             .takeIf { it.isNotEmpty() },
                         personId = if (obj.isNull("personId")) null else obj.optLong("personId"),
@@ -183,6 +185,7 @@ internal object BackupTaskJson {
             .put("geofenceRadiusMeters", task.geofenceRadiusMeters)
             .put("wifiSsid", task.wifiSsid)
             .put("bluetoothName", task.bluetoothName)
+            .put("contextReminderPolicy", ContextReminderPolicyEncoding.encode(task.contextReminderPolicy))
             .put("personId", task.personId)
             .put("assetId", task.assetId)
             .put("sharedListId", task.sharedListId)

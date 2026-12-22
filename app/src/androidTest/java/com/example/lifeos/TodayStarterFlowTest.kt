@@ -86,6 +86,7 @@ class TodayStarterFlowTest {
             }
         }
 
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(showExamples))
         compose.onNodeWithText(showExamples).performClick()
         compose.onNodeWithText(exampleTask).performClick().assertIsOn()
         compose.onNodeWithText(addTask).performClick()
@@ -94,6 +95,9 @@ class TodayStarterFlowTest {
         compose.onNodeWithText(exampleTask).assertDoesNotExist()
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(personalTask.title))
         compose.onNodeWithText(personalTask.title).assertExists()
+        val weeklyInsight = context.getString(R.string.weekly_insight_title)
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(weeklyInsight))
+        compose.onNodeWithText(weeklyInsight).assertExists()
         compose.runOnIdle { assertEquals(listOf(LifeItemKind.TASK), addRequests) }
     }
 }

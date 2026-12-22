@@ -394,11 +394,7 @@ interface TaskDao {
           AND isSkipped = 0
           AND isCompleted = 0
           AND (
-            (
-              contextTrigger IN ('ARRIVE', 'EXIT')
-              AND latitude IS NOT NULL
-              AND longitude IS NOT NULL
-            )
+            contextTrigger IN ('ARRIVE', 'EXIT')
             OR (
               contextTrigger = 'WIFI'
               AND wifiSsid IS NOT NULL

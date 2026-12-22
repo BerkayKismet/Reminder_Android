@@ -3,6 +3,7 @@ package com.example.lifeos.data.mapper
 import com.example.lifeos.data.local.entity.CategoryEntity
 import com.example.lifeos.data.local.entity.TaskEntity
 import com.example.lifeos.domain.model.Category
+import com.example.lifeos.domain.model.ContextReminderPolicy
 import com.example.lifeos.domain.model.ContextTriggerType
 import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.LifeItemKind
@@ -13,10 +14,39 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 
 class EntityMappersTest {
+
+    @Test
+    fun locationFallbackRoundTripsAndOldEncodingsKeepTheirSchedule() {
+        val fallback = LocalDateTime.of(2026, 12, 22, 18, 0)
+        val old = ContextReminderPolicy(cooldownMinutes = 45)
+        val policy = old.copy(locationFallbackAt = fallback)
+        assertEquals(policy, ContextReminderPolicyEncoding.decode(ContextReminderPolicyEncoding.encode(policy)))
+        assertEquals(old, ContextReminderPolicyEncoding.decode(ContextReminderPolicyEncoding.encode(old)))
+        assertEquals(old, ContextReminderPolicyEncoding.decode("1,2,3,4,5,6,7|00:00|00:00|45|invalid"))
+    }
+
+    @Test
+    fun contextReminderPolicyRoundTripsAndLegacyRowsUseDefaults() {
+        val policy = ContextReminderPolicy(
+            days = setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY),
+            start = LocalTime.of(18, 30),
+            end = LocalTime.of(1, 0),
+            cooldownMinutes = 0,
+        )
+        val entity = Task(
+            title = "Home", categoryId = 1, contextTrigger = ContextTriggerType.WIFI,
+            contextReminderPolicy = policy,
+        ).toEntity()
+
+        assertEquals(policy, entity.toDomain().contextReminderPolicy)
+        assertEquals(ContextReminderPolicy(), entity.copy(contextReminderPolicy = null).toDomain().contextReminderPolicy)
+    }
 
     @Test
     fun taskRoundTrip_preservesCoreFieldsAndNormalizes() {
