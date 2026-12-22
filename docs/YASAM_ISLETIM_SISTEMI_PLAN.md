@@ -39,19 +39,19 @@ LifeOS’un amacı, aklıma geleni kaydetmekten günün planını değiştirmeye
 
 “Şimdi ne?”, Bugün odak, boşluk bulma ve Haftaya dağıt aynı planı kullansın. Sorular mevcut aramadan, değişiklikler ilgili kaydın önizlemesinden ilerlesin. Örnek sorular internet veya model indirme gerektirmesin.
 
-- [ ] **AH-A · Şimdi ne? önerisini odak seçimimle uyumlu hale getir** —
+- [x] **AH-A · Şimdi ne? önerisini odak seçimimle uyumlu hale getir** —
   Uygun bir işi sabitlediğimde daha yüksek puanlı bir görev onu geçmez. Diğer öneriler süre ve enerji seçimime uyar. Önkoşulu açık bir iş, gecikmiş olsa bile önerilmez. Engelini görebilirim. Uygun görev yoksa filtreleri gevşetebilir veya sıradaki alışkanlığı açabilirim.
 
-- [ ] **AH-B · Aramada Türkçe soruları kayıtlarıyla yanıtla** —
+- [x] **AH-B · Aramada Türkçe soruları kayıtlarıyla yanıtla** —
   “Bu hafta kimden yanıt bekliyorum?” ve “Yarın 45 dakikalık boşluğum ne zaman?” sorularında anlaşılan tarih aralığını, kişi veya süreyi düzeltebilirim. Sonuç ilgili bekleme kaydını veya Plan’daki boşluğu açar. Anlaşılmayan soruda metin normal aramada kalır, kayıt oluşmaz.
 
-- [ ] **AH-C · Bulduğum kayıt üzerinde Türkçe komutla işlem yap** · Önkoşul **AH-B** —
+- [x] **AH-C · Bulduğum kayıt üzerinde Türkçe komutla işlem yap** · Önkoşul **AH-B** —
   “Sunumu yarın 14.00’e taşı” dediğimde aynı başlıklı iki görev varsa birini seçerim. Eski ve yeni plan saatini, bildirim etkisini ve olası çakışmayı görürüm. Onayla yalnız seçilen kayıt taşınır, teslim tarihi korunur. İşlemi geri alabilirim.
 
-- [ ] **AH-D · Haftalık uygun saatlerimi ve istisnaları belirle** —
+- [x] **AH-D · Haftalık uygun saatlerimi ve istisnaları belirle** —
   Plan’da hafta içi iki çalışma aralığı, pazar için sıfır kapasite ve tek bir pazar için 60 dakikalık istisna tanımlayabilirim. Boşluk arama, saat önerisi ve Haftaya dağıt bu sınırları uygular. Tercih girmediysem mevcut varsayılanlar korunur.
 
-- [ ] **AH-E · Gün aksadığında kalan işleri yeniden yerleştir** · Önkoşul **AH-D** —
+- [x] **AH-E · Gün aksadığında kalan işleri yeniden yerleştir** · Önkoşul **AH-D** —
   Toplantıyı uzattığımda çakışan tek seferlik işleri ve kalan boşlukları Plan’da görürüm. Yalnız seçtiğim işler taşınır. Sabitlediğim işler ve etkinlikler yerinde kalır. Teslime kadar sığmayan veya önkoşulu açık işler gerekçesiyle ayrı görünür. Önizleme eskirse seçimlerimi kaybetmeden yenileyebilirim.
 
 - [ ] **AH-F · Gelen kutusunu sırayla işle** —

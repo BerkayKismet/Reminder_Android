@@ -31,12 +31,22 @@ data class TodayFocusFilter(
 object TodayFocusRules {
     const val DEFAULT_LIMIT: Int = 3
 
-    fun eligibleTasks(todayTasks: List<Task>, activeTasks: List<Task>): List<Task> {
-        val openIds = activeTasks.filter(Task::isOpenPrerequisite).mapTo(hashSetOf(), Task::id)
-        return todayTasks.filter { task ->
-            task.kind == LifeItemKind.TASK && task.isOpenPrerequisite &&
-                task.prerequisiteIds.none(openIds::contains)
+    fun openPrerequisites(tasks: List<Task>, activeTasks: List<Task>): Map<Long, List<Task>> {
+        val openById = activeTasks.filter(Task::isOpenPrerequisite).associateBy(Task::id)
+        return buildMap {
+            tasks.filter { it.kind == LifeItemKind.TASK && it.isOpenPrerequisite }.forEach { task ->
+                val blockers = task.prerequisiteIds.mapNotNull(openById::get)
+                if (blockers.isNotEmpty()) put(task.id, blockers)
+            }
         }
+    }
+
+    fun eligibleTasks(tasks: List<Task>, openPrerequisites: Map<Long, List<Task>>): List<Task> =
+        tasks.filter { it.kind == LifeItemKind.TASK && it.isOpenPrerequisite && it.id !in openPrerequisites }
+
+    internal fun pinnedTasks(eligibleTasks: List<Task>, pinnedIds: List<Long>): List<Task> {
+        val eligibleById = eligibleTasks.associateBy(Task::id)
+        return pinnedIds.distinct().mapNotNull(eligibleById::get)
     }
 
     fun split(
@@ -46,8 +56,7 @@ object TodayFocusRules {
         filter: TodayFocusFilter = TodayFocusFilter(),
         limit: Int = DEFAULT_LIMIT,
     ): TodayFocusSplit {
-        val eligibleById = eligibleTasks.associateBy(Task::id)
-        val pinned = pinnedIds.distinct().mapNotNull(eligibleById::get)
+        val pinned = pinnedTasks(eligibleTasks, pinnedIds)
         val ranked = eligibleTasks
             .filter { it.id !in pinnedIds && filter.matches(it) }
             .sortedByDescending { NowSuggestionRules.score(it, overdue = false) }

@@ -6,7 +6,7 @@ import com.example.lifeos.domain.model.TodayHub
 
 /**
  * Bugün hub üstündeki tek “Şimdi ne?” önerisi.
- * Öncelik katmanı: geciken → bugünkü açık görev → açık alışkanlık → ekle.
+ * Önce uygun sabitlemeler, ardından odak filtresine uyan geciken ve bugünkü görevler.
  * Aynı katmanda: yıldız · kısa tahmini süre · yüksek enerji.
  */
 sealed interface NowSuggestion {
@@ -23,15 +23,27 @@ sealed interface NowSuggestion {
 }
 
 object NowSuggestionRules {
-    fun suggest(hub: TodayHub): NowSuggestion {
+    fun suggest(
+        hub: TodayHub,
+        pinnedIds: List<Long> = emptyList(),
+        filter: TodayFocusFilter = TodayFocusFilter(),
+        openPrerequisites: Map<Long, List<Task>> = TodayFocusRules.openPrerequisites(
+            hub.todayTasks + hub.overdueTasks,
+            hub.todayTasks + hub.overdueTasks,
+        ),
+    ): NowSuggestion {
+        val today = TodayFocusRules.eligibleTasks(hub.todayTasks, openPrerequisites)
+        TodayFocusRules.pinnedTasks(today, pinnedIds).firstOrNull()?.let { task ->
+            return NowSuggestion.OpenTask(task = task, overdue = false)
+        }
         pickBest(
-            tasks = hub.overdueTasks.filter { !it.isCompleted },
+            tasks = TodayFocusRules.eligibleTasks(hub.overdueTasks, openPrerequisites).filter(filter::matches),
             overdue = true,
         )?.let { task ->
             return NowSuggestion.OpenTask(task = task, overdue = true)
         }
         pickBest(
-            tasks = hub.todayTasks.filter { !it.isCompleted },
+            tasks = today.filter(filter::matches),
             overdue = false,
         )?.let { task ->
             return NowSuggestion.OpenTask(task = task, overdue = false)

@@ -1,5 +1,6 @@
 package com.example.lifeos.domain.model
 
+import com.example.lifeos.domain.WorkAvailability
 import java.time.LocalTime
 import java.time.LocalDate
 
@@ -80,6 +81,7 @@ data class UserPreferences(
     val eveningWindDownDismissedEpochDay: Long? = null,
     val moreFavorites: List<MoreTool> = MoreTool.defaultFavorites,
     val dailyDigestCategoryIds: Set<Long> = emptySet(),
+    val workAvailability: WorkAvailability = WorkAvailability(),
 )
 
 fun UserPreferences.isAwayOn(date: LocalDate): Boolean =

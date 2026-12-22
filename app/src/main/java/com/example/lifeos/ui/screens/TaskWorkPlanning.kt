@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.example.lifeos.R
 import com.example.lifeos.domain.TaskPlanningRules
 import com.example.lifeos.domain.TaskPlanningRules.Suggestion
+import com.example.lifeos.domain.WorkAvailability
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.scheduleZone
 import com.example.lifeos.ui.TaskUserAction
@@ -44,6 +45,7 @@ internal fun TodayTaskPlanningSuggestion(
     tasks: List<Task>,
     onAction: (TaskUserAction) -> Unit,
     modifier: Modifier = Modifier,
+    workAvailability: WorkAvailability = WorkAvailability(),
 ) {
     var dismissed by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     val suggestions = remember(tasks) {
@@ -66,12 +68,16 @@ internal fun TodayTaskPlanningSuggestion(
             failed = !success
             if (success) dismiss()
         }
-        val slot = TaskPlanningRules.alternateSlot(task, LocalDateTime.now(task.scheduleZone()))
-        val slotLabel = stringResource(
-            R.string.task_planning_slot,
-            projectDateLabel(slot.toLocalDate()),
-            slot.toLocalTime().format(planningTimeFormat),
-        )
+        val slot = if (suggestion == Suggestion.CHANGE_TIME) {
+            TaskPlanningRules.alternateSlot(task, LocalDateTime.now(task.scheduleZone()), tasks, workAvailability)
+        } else null
+        val slotLabel = slot?.let {
+            stringResource(
+                R.string.task_planning_slot,
+                projectDateLabel(it.toLocalDate()),
+                it.toLocalTime().format(planningTimeFormat),
+            )
+        }
 
         OutlinedCard(modifier = modifier.fillMaxWidth()) {
             Column(
@@ -83,17 +89,19 @@ internal fun TodayTaskPlanningSuggestion(
                 Text(
                     if (suggestion == Suggestion.SPLIT) {
                         stringResource(R.string.task_planning_split_suggestion, task.rescheduleCount)
-                    } else {
+                    } else if (slotLabel != null) {
                         stringResource(R.string.task_planning_time_suggestion, task.rescheduleCount, slotLabel)
+                    } else {
+                        stringResource(R.string.work_availability_no_suggestion)
                     },
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledTonalButton(
-                        enabled = !busy,
+                        enabled = !busy && (suggestion == Suggestion.SPLIT || slot != null),
                         onClick = {
                             if (suggestion == Suggestion.SPLIT) {
                                 splitOpen = true
-                            } else {
+                            } else if (slot != null) {
                                 busy = true
                                 failed = false
                                 onAction(TaskUserAction.ApplyAlternateTaskTime(task, slot, finish))

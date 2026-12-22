@@ -782,6 +782,7 @@ fun HomeScreen(
                 item(key = "today_task_planning") {
                     TodayTaskPlanningSuggestion(
                         tasks = uiState.activeTasks,
+                        workAvailability = uiState.preferences.workAvailability,
                         onAction = onAction,
                         modifier = Modifier.padding(horizontal = 20.dp),
                     )

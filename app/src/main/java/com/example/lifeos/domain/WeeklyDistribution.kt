@@ -5,6 +5,7 @@ import com.example.lifeos.domain.model.Task
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 data class WeeklyPlacement(val task: Task, val interval: PlanInterval)
@@ -13,6 +14,7 @@ data class WeeklyDistribution(
     val placements: List<WeeklyPlacement>,
     val unplaced: List<Task>,
     val dailyCapacityMinutes: Int,
+    val workAvailability: WorkAvailability = WorkAvailability(),
 )
 
 object WeeklyDistributionPlanner {
@@ -26,10 +28,11 @@ object WeeklyDistributionPlanner {
         selectedIds: Set<Long>,
         now: LocalDateTime,
         dailyCapacityMinutes: Int = DailyCapacityCalculator.DEFAULT_AVAILABLE_MINUTES,
+        workAvailability: WorkAvailability = WorkAvailability(),
     ): WeeklyDistribution {
         val selected = tasks.filter { it.id in selectedIds }
-        val slots = freeSlots(tasks, now, earliestStart = now.plusMinutes(5))
-        val remaining = remainingCapacity(tasks, now.toLocalDate(), dailyCapacityMinutes)
+        val slots = freeSlots(tasks, now, workAvailability, earliestStart = now.plusMinutes(5))
+        val remaining = remainingCapacity(tasks, now.toLocalDate(), dailyCapacityMinutes, workAvailability)
         val placements = mutableListOf<WeeklyPlacement>()
         val unplaced = mutableListOf<Task>()
         for (task in selected) {
@@ -53,7 +56,7 @@ object WeeklyDistributionPlanner {
             val date = slot.start.toLocalDate()
             remaining[date] = remaining.getValue(date) - minutes
         }
-        return WeeklyDistribution(placements.sortedBy { it.interval.start }, unplaced, dailyCapacityMinutes)
+        return WeeklyDistribution(placements.sortedBy { it.interval.start }, unplaced, dailyCapacityMinutes, workAvailability)
     }
 
     /** Revalidate the exact slots shown to the user before committing any change. */
@@ -61,10 +64,12 @@ object WeeklyDistributionPlanner {
         tasks: List<Task>,
         preview: WeeklyDistribution,
         now: LocalDateTime,
+        workAvailability: WorkAvailability = preview.workAvailability,
     ): List<Task>? {
+        if (preview.workAvailability != workAvailability) return null
         val currentById = tasks.associateBy { it.id }
-        val slots = freeSlots(tasks, now)
-        val remaining = remainingCapacity(tasks, now.toLocalDate(), preview.dailyCapacityMinutes)
+        val slots = freeSlots(tasks, now, workAvailability)
+        val remaining = remainingCapacity(tasks, now.toLocalDate(), preview.dailyCapacityMinutes, workAvailability)
         val seen = mutableSetOf<Long>()
         return preview.placements.sortedBy { it.interval.start }.map { (task, interval) ->
             val current = currentById[task.id] ?: return null
@@ -78,7 +83,9 @@ object WeeklyDistributionPlanner {
             if (index < 0 || minutes > remaining.getValue(date)) return null
             slots[index] = PlanInterval(interval.end, slots[index].end)
             remaining[date] = remaining.getValue(date) - minutes
-            current.movedToPlanSlot(date, interval.start.toLocalTime())
+            val zone = ZoneId.systemDefault()
+            val local = interval.start.atZone(zone).withZoneSameInstant(current.scheduleZone(zone)).toLocalDateTime()
+            current.movedToPlanSlot(local.toLocalDate(), local.toLocalTime())
         }
     }
 
@@ -86,9 +93,10 @@ object WeeklyDistributionPlanner {
         tasks: List<Task>,
         today: LocalDate,
         availableMinutes: Int,
+        workAvailability: WorkAvailability,
     ): MutableMap<LocalDate, Long> = (0L..6L).associate { offset ->
         val date = today.plusDays(offset)
-        val capacity = DailyCapacityCalculator.forDay(tasks, date, availableMinutes)
+        val capacity = DailyCapacityCalculator.forDay(tasks, date, workAvailability.capacityOn(date, availableMinutes))
         val unknownMinutes = capacity.unknownDurationCount.toLong() * DEFAULT_TASK_DURATION_MINUTES
         date to (capacity.availableMinutes - capacity.plannedMinutes - unknownMinutes).coerceAtLeast(0)
     }.toMutableMap()
@@ -96,6 +104,7 @@ object WeeklyDistributionPlanner {
     private fun freeSlots(
         tasks: List<Task>,
         now: LocalDateTime,
+        workAvailability: WorkAvailability,
         earliestStart: LocalDateTime = now,
     ): MutableList<PlanInterval> {
         val nextMinute = earliestStart.truncatedTo(ChronoUnit.MINUTES).let {
@@ -104,9 +113,10 @@ object WeeklyDistributionPlanner {
         val today = now.toLocalDate()
         return (0L..6L).flatMap { offset ->
             val date = today.plusDays(offset)
-            val earliest = maxOf(date.atTime(9, 0), nextMinute)
-            val latest = date.atTime(21, 0)
-            PlanAvailabilityFinder.forDay(tasks, date, 1, 0, 0).availableIntervals.mapNotNull {
+            val defaultDay = workAvailability.windowsOn(date) == null
+            val earliest = if (defaultDay) maxOf(date.atTime(9, 0), nextMinute) else nextMinute
+            val latest = if (defaultDay) date.atTime(21, 0) else date.plusDays(1).atStartOfDay()
+            PlanAvailabilityFinder.forDay(tasks, date, 1, 0, 0, workAvailability).availableIntervals.mapNotNull {
                 val start = maxOf(it.start, earliest)
                 val end = minOf(it.end, latest)
                 if (start < end) PlanInterval(start, end) else null

@@ -10,9 +10,9 @@ Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 
 | Konu | Kapsam |
 | --- | --- |
-| [Kayıt, arama ve düzenleme](docs/features/tasks.md) | Görevler, hızlı ekleme, etiketler, taslaklar ve çöp kutusu |
-| [Plan ve takvim](docs/features/planning.md) | Tekrarlar, haftalık yük, çalışma parçaları ve kalan süre (X-B, X-F), ICS ve cihaz takvimi |
-| [Bugün, odak ve alışkanlıklar](docs/features/focus.md) | Karşılama, odak seçimi (X-A), alışkanlık takvimi, miktar takibi ve tarih aralığıyla ara verme (X-E), sayaç, kişisel rutinler (X-D) ve kısayollar |
+| [Kayıt, arama ve düzenleme](docs/features/tasks.md) | Görevler, hızlı ekleme, Türkçe arama soruları ve plan taşıma komutları, etiketler, taslaklar ve çöp kutusu |
+| [Plan ve takvim](docs/features/planning.md) | Tekrarlar, haftalık uygunluk ve tarih istisnaları (AH-D), çakışan işleri yeniden yerleştirme (AH-E), haftalık yük, çalışma parçaları ve kalan süre (X-B, X-F), ICS ve cihaz takvimi |
+| [Bugün, odak ve alışkanlıklar](docs/features/focus.md) | Karşılama, odak seçimi (X-A), odakla uyumlu Şimdi ne? önerisi (AH-A), alışkanlık takvimi, miktar takibi ve tarih aralığıyla ara verme (X-E), sayaç, kişisel rutinler (X-D) ve kısayollar |
 | [Projeler, hedefler ve notlar](docs/features/projects.md) | Önkoşullar, kararlar, haftalık değerlendirme, günlük ve ekler |
 | [İnsanlar, varlıklar, finans ve sağlık](docs/features/areas.md) | Aile panosu, ortak listeler, giderler, ilaçlar ve Health Connect |
 | [Bildirimler, yerler ve widget](docs/features/notifications.md) | Konum, sessiz saatler, günlük özet, Glance ve App Functions |

@@ -66,6 +66,10 @@ class GetHealthHabitContextUseCaseTest {
         private val state = MutableStateFlow(initial)
         override val preferencesFlow: Flow<UserPreferences> = state
 
+        override suspend fun setWorkWindows(
+            day: com.example.lifeos.domain.WorkDay,
+            windows: List<com.example.lifeos.domain.WorkWindow>?,
+        ) = Unit
         override suspend fun setThemeMode(mode: ThemeMode) = Unit
         override suspend fun setUseDynamicColor(enabled: Boolean) = Unit
         override suspend fun setDefaultNotificationTime(time: LocalTime) = Unit

@@ -1,6 +1,7 @@
 package com.example.lifeos.domain.usecase
 
 import com.example.lifeos.domain.TaskPlanningRules
+import com.example.lifeos.domain.WorkAvailability
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.repository.TaskRepository
 import java.time.LocalDate
@@ -60,10 +61,13 @@ class PlanTaskWorkUseCase @Inject constructor(private val tasks: TaskRepository)
         taskId: Long,
         slot: LocalDateTime,
         now: LocalDateTime,
+        availability: WorkAvailability = WorkAvailability(),
     ): PlanBlockMove? = tasks.withTaskTransaction {
         val task = tasks.getTaskById(taskId) ?: return@withTaskTransaction null
-        if (TaskPlanningRules.suggestion(task, hasParts(taskId)) != TaskPlanningRules.Suggestion.CHANGE_TIME ||
-            TaskPlanningRules.alternateSlot(task, now) != slot
+        val current = tasks.getAllTasks()
+        val hasParts = current.any { TaskPlanningRules.activeWorkPartSourceId(it) == taskId }
+        if (TaskPlanningRules.suggestion(task, hasParts) != TaskPlanningRules.Suggestion.CHANGE_TIME ||
+            !TaskPlanningRules.canApplyAlternateSlot(task, slot, now, current, availability)
         ) return@withTaskTransaction null
 
         val time = slot.toLocalTime()

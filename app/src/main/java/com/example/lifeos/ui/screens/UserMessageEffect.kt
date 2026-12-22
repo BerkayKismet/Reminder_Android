@@ -202,6 +202,8 @@ internal fun UserMessageEffect(
                         TaskUserMessage.RepeatReopenConflict -> repeatReopenConflictMessage
                         TaskUserMessage.TaskRestored -> taskRestoredMessage
                         TaskUserMessage.PlanBlockMoveReverted -> resources.getString(R.string.plan_block_move_reverted)
+                        is TaskUserMessage.DayRecoveryApplied ->
+                            resources.getString(R.string.day_recovery_applied, message.count)
                         is TaskUserMessage.WeeklyDistributionApplied ->
                             resources.getString(R.string.weekly_distribution_applied, message.count)
                         is TaskUserMessage.TaskRescheduled -> {

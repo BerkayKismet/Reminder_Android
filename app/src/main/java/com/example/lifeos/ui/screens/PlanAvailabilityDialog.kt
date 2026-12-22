@@ -1,5 +1,6 @@
 package com.example.lifeos.ui.screens
 
+import com.example.lifeos.domain.WorkAvailability
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,45 +45,35 @@ internal fun PlanAvailabilityDialog(
     initialDate: LocalDate,
     tasks: List<Task>,
     onClose: () -> Unit,
+    initialDurationMinutes: Int = 30,
+    selectedInterval: PlanInterval? = null,
+    workAvailability: WorkAvailability = WorkAvailability(),
 ) {
     var dateEpochDay by rememberSaveable { mutableStateOf(initialDate.toEpochDay()) }
     var pickingDate by rememberSaveable { mutableStateOf(false) }
-    var duration by rememberSaveable { mutableStateOf("30") }
+    var duration by rememberSaveable { mutableStateOf(initialDurationMinutes.toString()) }
     var preparation by rememberSaveable { mutableStateOf("0") }
     var travel by rememberSaveable { mutableStateOf("0") }
     val date = LocalDate.ofEpochDay(dateEpochDay)
 
     if (pickingDate) {
-        val picker = rememberDatePickerState(
-            initialSelectedDateMillis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        PlanAvailabilityDatePicker(
+            date = date,
+            onDateChange = {
+                dateEpochDay = it.toEpochDay()
+                pickingDate = false
+            },
+            onClose = { pickingDate = false },
         )
-        DatePickerDialog(
-            onDismissRequest = { pickingDate = false },
-            confirmButton = {
-                TextButton(
-                    enabled = picker.selectedDateMillis != null,
-                    onClick = {
-                        picker.selectedDateMillis?.let {
-                            dateEpochDay = Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC)
-                                .toLocalDate().toEpochDay()
-                        }
-                        pickingDate = false
-                    },
-                ) { Text(stringResource(R.string.ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pickingDate = false }) { Text(stringResource(R.string.cancel)) }
-            },
-        ) { DatePicker(state = picker) }
         return
     }
 
     val durationMinutes = duration.toIntOrNull()?.takeIf { it in 1..MinutesPerDay }
     val preparationMinutes = preparation.ifEmpty { "0" }.toIntOrNull()?.takeIf { it in 0..MinutesPerDay }
     val travelMinutes = travel.ifEmpty { "0" }.toIntOrNull()?.takeIf { it in 0..MinutesPerDay }
-    val availability = remember(tasks, date, durationMinutes, preparationMinutes, travelMinutes) {
+    val availability = remember(tasks, date, durationMinutes, preparationMinutes, travelMinutes, workAvailability) {
         if (durationMinutes != null && preparationMinutes != null && travelMinutes != null) {
-            PlanAvailabilityFinder.forDay(tasks, date, durationMinutes, preparationMinutes, travelMinutes)
+            PlanAvailabilityFinder.forDay(tasks, date, durationMinutes, preparationMinutes, travelMinutes, workAvailability)
         } else {
             null
         }
@@ -113,6 +104,12 @@ internal fun PlanAvailabilityDialog(
                 }
                 Text(stringResource(R.string.plan_availability_buffer_hint))
                 if (availability != null) {
+                    if (selectedInterval != null && selectedInterval in availability.availableIntervals) {
+                        Text(
+                            stringResource(R.string.plan_availability_selected, selectedInterval.display(timeFormat)),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                    }
                     Text(
                         stringResource(R.string.plan_availability_conflicts),
                         style = MaterialTheme.typography.titleSmall,
@@ -155,8 +152,36 @@ internal fun PlanAvailabilityDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AvailabilityMinutesField(
+internal fun PlanAvailabilityDatePicker(
+    date: LocalDate,
+    onDateChange: (LocalDate) -> Unit,
+    onClose: () -> Unit,
+) {
+    val picker = rememberDatePickerState(
+        initialSelectedDateMillis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+    )
+    DatePickerDialog(
+        onDismissRequest = onClose,
+        confirmButton = {
+            TextButton(
+                enabled = picker.selectedDateMillis != null,
+                onClick = {
+                    picker.selectedDateMillis?.let {
+                        onDateChange(Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate())
+                    }
+                },
+            ) { Text(stringResource(R.string.ok)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) }
+        },
+    ) { DatePicker(state = picker) }
+}
+
+@Composable
+internal fun AvailabilityMinutesField(
     label: Int,
     value: String,
     isError: Boolean,
@@ -173,7 +198,7 @@ private fun AvailabilityMinutesField(
     )
 }
 
-private fun PlanInterval.display(formatter: DateTimeFormatter): String {
+internal fun PlanInterval.display(formatter: DateTimeFormatter): String {
     val endTime = if (end.toLocalDate() != start.toLocalDate()) "24:00" else end.format(formatter)
     return "${start.format(formatter)} – $endTime"
 }

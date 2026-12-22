@@ -1,5 +1,7 @@
 package com.example.lifeos.ui
 
+import com.example.lifeos.domain.WorkDay
+import com.example.lifeos.domain.WorkWindow
 import com.example.lifeos.domain.MultilineAddMode
 import com.example.lifeos.domain.ShareCaptureInput
 import com.example.lifeos.domain.model.GtdStatus
@@ -198,15 +200,30 @@ sealed interface TaskUserAction {
         val taskId: Long,
         val targetDate: LocalDate,
     ) : TaskUserAction
-    data class MovePlanBlock(val taskId: Long, val date: LocalDate, val time: LocalTime) : TaskUserAction
+    data class MovePlanBlock(
+        val taskId: Long,
+        val date: LocalDate,
+        val time: LocalTime,
+        val expectedTask: Task? = null,
+    ) : TaskUserAction
     data class UndoPlanBlockMove(val move: com.example.lifeos.domain.usecase.PlanBlockMove) : TaskUserAction
     data class RescheduleTaskThisEvening(val taskId: Long) : TaskUserAction
+    data class SetWorkWindows(
+        val day: WorkDay,
+        val windows: List<WorkWindow>?,
+        val onResult: (Boolean) -> Unit,
+    ) : TaskUserAction
     data class SetPlanDailyCapacity(val minutes: Int) : TaskUserAction
     data object OpenWeeklyDistribution : TaskUserAction
     data object CloseWeeklyDistribution : TaskUserAction
     data object EditWeeklyDistribution : TaskUserAction
     data class PreviewWeeklyDistribution(val selectedIds: Set<Long>) : TaskUserAction
     data object ApplyWeeklyDistribution : TaskUserAction
+    data class OpenDayRecovery(val date: LocalDate) : TaskUserAction
+    data object CloseDayRecovery : TaskUserAction
+    data class ToggleDayRecoveryTask(val taskId: Long) : TaskUserAction
+    data object RefreshDayRecovery : TaskUserAction
+    data object ApplyDayRecovery : TaskUserAction
     data object RescheduleOverdueToToday : TaskUserAction
     data object RescheduleOverdueToTomorrow : TaskUserAction
     data object RescheduleSelectedToToday : TaskUserAction

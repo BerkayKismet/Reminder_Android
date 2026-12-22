@@ -36,6 +36,9 @@ import com.example.lifeos.domain.FocusSessionRules
 import com.example.lifeos.domain.CommandPaletteItem
 import com.example.lifeos.domain.GlobalSearchHitType
 import com.example.lifeos.ui.screens.SearchScreen
+import com.example.lifeos.ui.screens.PlanAvailabilityDialog
+import com.example.lifeos.domain.PlanInterval
+import java.time.LocalDateTime
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.ui.HomeTab
@@ -209,6 +212,22 @@ fun ReminderNavHost(
         }
     }
 
+    val planContent: @Composable () -> Unit = {
+        HomeScreen(
+            uiState = uiState,
+            catalog = catalog,
+            homeTab = HomeTab.CALENDAR,
+            onAction = onAction,
+            onSettingsAction = onSettingsAction,
+            onCatalogAction = onCatalogAction,
+            onJournalAction = onJournalAction,
+            showJournalEditor = showJournalEditor,
+            journalBody = journalBody,
+            journalDraftRestored = journalDraftRestored,
+            snackbarHostState = snackbarHostState,
+            navigation = homeNavigation,
+        )
+    }
     val entryProvider: (NavKey) -> NavEntry<NavKey> = entryProvider {
         entry<TodayRoute> {
             HomeScreen(
@@ -226,20 +245,19 @@ fun ReminderNavHost(
                 navigation = homeNavigation,
             )
         }
-        entry<CalendarRoute> {
-            HomeScreen(
-                uiState = uiState,
-                catalog = catalog,
-                homeTab = HomeTab.CALENDAR,
-                onAction = onAction,
-                onSettingsAction = onSettingsAction,
-                onCatalogAction = onCatalogAction,
-                onJournalAction = onJournalAction,
-                showJournalEditor = showJournalEditor,
-                journalBody = journalBody,
-                journalDraftRestored = journalDraftRestored,
-                snackbarHostState = snackbarHostState,
-                navigation = homeNavigation,
+        entry<CalendarRoute> { planContent() }
+        entry<PlanSlotRoute> { slot ->
+            planContent()
+            val interval = remember(slot) {
+                PlanInterval(LocalDateTime.parse(slot.start), LocalDateTime.parse(slot.end))
+            }
+            PlanAvailabilityDialog(
+                initialDate = interval.start.toLocalDate(),
+                initialDurationMinutes = slot.durationMinutes,
+                selectedInterval = interval,
+                workAvailability = uiState.preferences.workAvailability,
+                tasks = uiState.activeTasks,
+                onClose = dropUnlessResumed { navigator.goBack() },
             )
         }
         entry<AreasRoute> {
@@ -280,6 +298,32 @@ fun ReminderNavHost(
             }
             SearchScreen(
                 search = { catalog.searchHits(it, uiState.activeTasks, commandItems) },
+                tasks = uiState.activeTasks,
+                people = catalog.people,
+                workAvailability = uiState.preferences.workAvailability,
+                projectTitles = remember(catalog.projects) {
+                    catalog.projects.associate { it.id to it.title }
+                },
+                snackbarHostState = snackbarHostState,
+                onMove = { move ->
+                    onAction(
+                        TaskUserAction.MovePlanBlock(
+                            taskId = move.before.id,
+                            date = requireNotNull(move.after.date),
+                            time = requireNotNull(move.after.planTime),
+                            expectedTask = move.before,
+                        ),
+                    )
+                },
+                onOpenWaitingTask = homeNavigation.onOpenEditTask,
+                onOpenSlot = { slot, duration ->
+                    if (navigationState.topLevelRoute != CalendarRoute) {
+                        navigator.navigate(CalendarRoute)
+                    }
+                    onAction(TaskUserAction.SetHomeTab(HomeTab.CALENDAR))
+                    onAction(TaskUserAction.SelectDate(slot.start.toLocalDate()))
+                    navigator.navigate(PlanSlotRoute(slot.start.toString(), slot.end.toString(), duration))
+                },
                 onBack = dropUnlessResumed { navigator.goBack() },
                 onHit = { hit ->
                     when (hit.type) {
@@ -819,15 +863,17 @@ fun ReminderNavHost(
         val isProjectFlow = currentRoute is ProjectsRoute ||
             (currentRoute.isTaskEditor() && previousRoute is ProjectsRoute)
         val projectSnackbar = remember { SnackbarHostState() }
-        if (isProjectFlow) {
+        val isSearch = currentRoute == SearchRoute
+        if (isProjectFlow || isSearch) {
             UserMessageEffect(
                 userMessage = uiState.userMessage,
-                snackbarHostState = projectSnackbar,
+                snackbarHostState = if (isSearch) snackbarHostState else projectSnackbar,
                 onMessageShown = { onAction(TaskUserAction.UserMessageShown) },
+                onUndoPlanBlockMove = { onAction(TaskUserAction.UndoPlanBlockMove(it)) },
                 onUndoDelete = { onAction(TaskUserAction.UndoDelete) },
                 onDiscardUndoDelete = { onAction(TaskUserAction.DiscardUndoDelete) },
             )
-            BlockedCompletionDialog(uiState.pendingBlockedCompletion, onAction)
+            if (isProjectFlow) BlockedCompletionDialog(uiState.pendingBlockedCompletion, onAction)
         }
         val cycle = uiState.userMessage as? TaskUserMessage.PrerequisiteCycle
         if (cycle != null) {

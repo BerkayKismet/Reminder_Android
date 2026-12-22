@@ -155,13 +155,15 @@ class TaskWritesTest {
                 deadlineDate = date.plusDays(5),
             ),
         )
-        val message = writes.movePlanBlock(task.id, date.plusDays(2), newTime)
+        val other = tasks.insertTask(task.copy(id = 0))
+        val message = writes.movePlanBlock(task.id, date.plusDays(2), newTime, expectedTask = task)
             .message as TaskUserMessage.PlanBlockMoved
 
         val moved = tasks.getTaskById(task.id)
         assertEquals(date.plusDays(2), moved?.date)
         assertEquals(newTime, moved?.planTime)
         assertEquals(task.deadlineDate, moved?.deadlineDate)
+        assertEquals(other, tasks.getTaskById(other.id))
         assertEquals(newTime, schedule.scheduled.single().notificationTime)
         assertEquals(date.plusDays(2), schedule.scheduled.single().date)
 
@@ -170,6 +172,30 @@ class TaskWritesTest {
         assertEquals(listOf(task.id, task.id), schedule.cancelled)
         assertEquals(originalTime, schedule.scheduled.last().notificationTime)
         assertEquals(date, schedule.scheduled.last().date)
+    }
+
+    @Test
+    fun movePlanBlock_rejectsStalePreviewAndCanRetryWithUpdatedTask() = runBlocking {
+        val (tasks, writes, schedule) = harness()
+        val task = tasks.insertTask(
+            Task(title = "Sunum", date = date, planTime = LocalTime.NOON, categoryId = 1L),
+        )
+        val updated = task.copy(notificationTime = LocalTime.of(8, 0))
+        tasks.updateTask(updated)
+        val target = date.plusDays(1)
+        val time = LocalTime.of(14, 0)
+
+        val stale = writes.movePlanBlock(task.id, target, time, expectedTask = task)
+
+        assertEquals(TaskUserMessage.TaskUpdateFailed, stale.message)
+        assertEquals(updated, tasks.getTaskById(task.id))
+        assertTrue(schedule.cancelled.isEmpty())
+
+        val retried = writes.movePlanBlock(task.id, target, time, expectedTask = updated)
+
+        assertTrue(retried.message is TaskUserMessage.PlanBlockMoved)
+        assertEquals(target, tasks.getTaskById(task.id)?.date)
+        assertEquals(updated.notificationTime, schedule.scheduled.single().notificationTime)
     }
 
     @Test

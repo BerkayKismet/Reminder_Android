@@ -36,6 +36,7 @@ data class TodayFocusState(
     val date: LocalDate,
     val eligibleTasks: List<Task>,
     val pinnedIds: List<Long>,
+    val openPrerequisites: Map<Long, List<Task>>,
 )
 
 data class TaskUiState(
@@ -95,6 +96,7 @@ data class TaskUiState(
     val pendingTaskDraft: TaskEditorDraft? = null,
     val userMessage: TaskUserMessage? = null,
     val weeklyDistribution: WeeklyDistributionState? = null,
+    val dayRecovery: DayRecoveryState? = null,
     val planDailyCapacityMinutes: Int = DailyCapacityCalculator.DEFAULT_AVAILABLE_MINUTES,
 ) {
     val filteredTasks: List<Task>

@@ -18,6 +18,13 @@ internal class FakeUserPreferencesRepository(
 
     override val preferencesFlow: Flow<UserPreferences> = state
 
+    override suspend fun setWorkWindows(day: WorkDay, windows: List<WorkWindow>?) {
+        val rules = current.workAvailability.rules
+        state.value = current.copy(workAvailability = WorkAvailability(
+            if (windows == null) rules - day else rules + (day to windows),
+        ))
+    }
+
     override suspend fun setThemeMode(mode: ThemeMode) = Unit
     override suspend fun setUseDynamicColor(enabled: Boolean) = Unit
     override suspend fun setDefaultNotificationTime(time: LocalTime) = Unit

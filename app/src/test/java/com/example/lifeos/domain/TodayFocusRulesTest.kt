@@ -39,7 +39,8 @@ class TodayFocusRulesTest {
         val unknown = fit.copy(id = 5, contextTag = null)
         val noEstimate = fit.copy(id = 6, estimatedMinutes = null)
         val open = listOf(blocked, long, high, unknown, noEstimate, fit)
-        val eligible = TodayFocusRules.eligibleTasks(open, open + task(8).copy(date = null))
+        val prerequisites = TodayFocusRules.openPrerequisites(open, open + task(8).copy(date = null))
+        val eligible = TodayFocusRules.eligibleTasks(open, prerequisites)
         val split = TodayFocusRules.split(open, eligible, filter = TodayFocusFilter(10, ContextTags.ENERGY_LOW))
 
         assertEquals(listOf(1L), split.focus.map(Task::id))
@@ -82,8 +83,11 @@ class TodayFocusRulesTest {
         val prerequisite = task(8).copy(date = null)
         val pinned = task(1).copy(blockedByTaskId = prerequisite.id)
         val open = listOf(pinned, task(2))
-        val blocked = TodayFocusRules.eligibleTasks(open, open + prerequisite)
-        val unblocked = TodayFocusRules.eligibleTasks(open, open + prerequisite.copy(isCompleted = true))
+        val blocked = TodayFocusRules.eligibleTasks(open, TodayFocusRules.openPrerequisites(open, open + prerequisite))
+        val unblocked = TodayFocusRules.eligibleTasks(
+            open,
+            TodayFocusRules.openPrerequisites(open, open + prerequisite.copy(isCompleted = true)),
+        )
 
         assertEquals(listOf(2L), TodayFocusRules.split(open, blocked, pinnedIds = listOf(1L)).focus.map(Task::id))
         assertEquals(listOf(1L, 2L), TodayFocusRules.split(open, unblocked, pinnedIds = listOf(1L)).focus.map(Task::id))

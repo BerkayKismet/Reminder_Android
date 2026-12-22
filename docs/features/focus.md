@@ -6,7 +6,7 @@
 
 - Bugün’ün başlangıç kartından **Kendi görevimi ekle** ile görev formu açılır veya **Örneklerle başla** ile kartta bir görev ve alışkanlık denenir. **Örnekleri kaldır** kişisel kayıtları korur. Karşılama kartı Ayarlar’dan yeniden açılabilir.
 - **Bugün** hub: gecikenler (toplu bugüne/yarına), görevler, etkinlikler, alışkanlıklar (üst üste gün), not inbox, bağlamlı hatırlatmalar, iletişim / bakım şeritleri, yük özeti, **bugün bitti** boş hali; tür/rutin chip’ler “Daha fazla” altında
-- Bugün’de **Şimdi ne?** önerisi görev satırında vurgulanır. Geciken işin tarihi ve erteleme düğmeleri aynı satırda görünür. Sırada alışkanlık varsa öneri kartından işaretlenebilir.
+- **Şimdi ne? (AH-A)** önce Bugün odak için sabitlediğin, başlayabileceğin ilk görevi vurgular. Diğer öneriler seçtiğin azami süre ve enerjiye uyar. Eşleşen gecikmiş görevler bugünkü görevlerden önce gelir. Açık önkoşullar görev satırında adlarıyla görünür. Uygun görev kalmadığında **Filtreleri gevşet** ile iki sınırı da kaldırabilir veya sıradaki alışkanlığın takvimini açabilirsin. Alışkanlığı öneri kartından da tamamlayabilirsin.
 
 ## Bugün odak (X-A, eski X5 ve X4)
 

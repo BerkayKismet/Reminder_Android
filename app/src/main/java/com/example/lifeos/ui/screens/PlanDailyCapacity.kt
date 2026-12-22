@@ -33,11 +33,12 @@ internal fun PlanDailyCapacity(
     availableMinutes: Int,
     onAvailableMinutesChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    workMinutes: Int? = null,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var input by rememberSaveable { mutableStateOf("") }
-    val capacity = remember(tasks, date, availableMinutes) {
-        DailyCapacityCalculator.forDay(tasks, date, availableMinutes)
+    val capacity = remember(tasks, date, availableMinutes, workMinutes) {
+        DailyCapacityCalculator.forDay(tasks, date, workMinutes ?: availableMinutes)
     }
     val locale = LocalConfiguration.current.locales[0]
     val dateLabel = remember(date, locale) {
@@ -91,7 +92,7 @@ internal fun PlanDailyCapacity(
                         Text(
                             stringResource(
                                 if (validMinutes == null) R.string.plan_capacity_invalid
-                                else R.string.plan_capacity_hint,
+                                else R.string.work_availability_default_capacity_hint,
                             ),
                         )
                     },

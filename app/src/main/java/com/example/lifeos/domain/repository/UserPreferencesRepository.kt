@@ -1,5 +1,7 @@
 package com.example.lifeos.domain.repository
 
+import com.example.lifeos.domain.WorkDay
+import com.example.lifeos.domain.WorkWindow
 import com.example.lifeos.domain.model.AutoSyncInterval
 import com.example.lifeos.domain.model.CalendarConflictPolicy
 import com.example.lifeos.domain.model.MoreTool
@@ -13,6 +15,7 @@ import java.time.LocalTime
 interface UserPreferencesRepository {
     val preferencesFlow: Flow<UserPreferences>
 
+    suspend fun setWorkWindows(day: WorkDay, windows: List<WorkWindow>?)
     suspend fun setThemeMode(mode: ThemeMode)
     suspend fun setUseDynamicColor(enabled: Boolean)
     suspend fun setDefaultNotificationTime(time: LocalTime)

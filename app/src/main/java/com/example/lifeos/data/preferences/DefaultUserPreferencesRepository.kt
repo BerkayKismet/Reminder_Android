@@ -11,6 +11,9 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.lifeos.domain.WorkAvailability
+import com.example.lifeos.domain.WorkDay
+import com.example.lifeos.domain.WorkWindow
 import com.example.lifeos.domain.model.AutoSyncInterval
 import com.example.lifeos.domain.model.CalendarConflictPolicy
 import com.example.lifeos.domain.model.MoreTool
@@ -35,10 +38,22 @@ internal val digestEnabledKey = booleanPreferencesKey("daily_digest_enabled")
 class DefaultUserPreferencesRepository @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : UserPreferencesRepository, SyncCheckpointStore {
+    private val workAvailabilityKey = stringSetPreferencesKey("work_availability")
+
+    override suspend fun setWorkWindows(day: WorkDay, windows: List<WorkWindow>?) {
+        require(windows == null || WorkAvailability.validWindows(windows))
+        context.dataStore.edit { prefs ->
+            val current = WorkAvailabilityCodec.decode(prefs[workAvailabilityKey].orEmpty()).rules
+            val updated = if (windows == null) current - day else current + (day to windows)
+            prefs[workAvailabilityKey] = WorkAvailabilityCodec.encode(updated)
+        }
+    }
+
     override val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
         val weekdayStart = prefs.readTime(Keys.QUIET_HOURS_START_HOUR, Keys.QUIET_HOURS_START_MINUTE, LocalTime.of(22, 0))
         val weekdayEnd = prefs.readTime(Keys.QUIET_HOURS_END_HOUR, Keys.QUIET_HOURS_END_MINUTE, LocalTime.of(7, 0))
         UserPreferences(
+            workAvailability = WorkAvailabilityCodec.decode(prefs[workAvailabilityKey].orEmpty()),
             themeMode = ThemeMode.entries.find {
                 it.name == prefs[Keys.THEME_MODE]
             } ?: ThemeMode.SYSTEM,

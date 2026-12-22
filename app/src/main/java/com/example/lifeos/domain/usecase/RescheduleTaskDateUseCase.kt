@@ -30,24 +30,30 @@ class RescheduleTaskDateUseCase @Inject constructor(
         return updated
     }
 
-    suspend fun movePlanBlock(taskId: Long, date: LocalDate, time: LocalTime): PlanBlockMove? {
-        val task = taskRepository.getTaskById(taskId) ?: return null
-        if (!canMovePlanBlock(task)) return null
-        if (task.date == date && task.planTime == time) return null
+    suspend fun movePlanBlock(
+        taskId: Long,
+        date: LocalDate,
+        time: LocalTime,
+        expectedTask: Task? = null,
+    ): PlanBlockMove? = taskRepository.withTaskTransaction {
+        val task = taskRepository.getTaskById(taskId) ?: return@withTaskTransaction null
+        if (expectedTask != null && task != expectedTask) return@withTaskTransaction null
+        if (!canMovePlanBlock(task)) return@withTaskTransaction null
+        if (task.date == date && task.planTime == time) return@withTaskTransaction null
 
         val moved = task.movedToPlanSlot(date, time)
         taskRepository.updateTask(moved)
-        return PlanBlockMove(before = task, after = moved)
+        PlanBlockMove(before = task, after = moved)
     }
 
-    suspend fun undoPlanBlockMove(move: PlanBlockMove): Task? {
-        val current = taskRepository.getTaskById(move.after.id) ?: return null
+    suspend fun undoPlanBlockMove(move: PlanBlockMove): Task? = taskRepository.withTaskTransaction {
+        val current = taskRepository.getTaskById(move.after.id) ?: return@withTaskTransaction null
         if (!canMovePlanBlock(current) ||
             current.date != move.after.date ||
             current.planTime != move.after.planTime ||
             current.notificationTime != move.after.notificationTime ||
             current.rescheduleCount != move.after.rescheduleCount
-        ) return null
+        ) return@withTaskTransaction null
 
         val restored = current.copy(
             date = move.before.date,
@@ -56,7 +62,7 @@ class RescheduleTaskDateUseCase @Inject constructor(
             rescheduleCount = move.before.rescheduleCount,
         )
         taskRepository.updateTask(restored)
-        return restored
+        restored
     }
 
     suspend fun toToday(taskId: Long, today: LocalDate = LocalDate.now()): Task? =

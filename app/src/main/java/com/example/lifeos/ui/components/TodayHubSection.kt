@@ -110,7 +110,19 @@ fun TodayHubSection(
     todayFocus: TodayFocusState? = null,
     onSaveTodayFocus: (LocalDate, List<Long>) -> Unit = { _, _ -> },
 ) {
-    val suggestion = NowSuggestionRules.suggest(hub)
+    val date = todayFocus?.date?.toEpochDay()
+    var maxMinutes by rememberSaveable(date) { mutableStateOf<Int?>(null) }
+    var maxEnergy by rememberSaveable(date) { mutableStateOf<String?>(null) }
+    val filter = TodayFocusFilter(maxMinutes, maxEnergy)
+    val relaxFilters = {
+        maxMinutes = null
+        maxEnergy = null
+    }
+    val openPrerequisites = todayFocus?.openPrerequisites ?: TodayFocusRules.openPrerequisites(
+        hub.todayTasks + hub.overdueTasks,
+        hub.todayTasks + hub.overdueTasks,
+    )
+    val suggestion = NowSuggestionRules.suggest(hub, todayFocus?.pinnedIds.orEmpty(), filter, openPrerequisites)
     val suggestedTask = suggestion as? NowSuggestion.OpenTask
     val hasOpenWork = hub.overdueTasks.isNotEmpty() ||
         hub.undatedInbox.isNotEmpty() ||
@@ -126,6 +138,9 @@ fun TodayHubSection(
         if (suggestedTask == null) {
             TodayNowSuggestionCard(
                 suggestion = suggestion,
+                hasBlockedTasks = openPrerequisites.isNotEmpty(),
+                onRelaxFilters = relaxFilters.takeIf { filter.isActive },
+                onOpenHabitCalendar = onOpenHabitCalendar,
                 onToggleHabit = onToggleHabit,
             ) { onAddKind(LifeItemKind.TASK) }
         }
@@ -179,6 +194,8 @@ fun TodayHubSection(
         TodayOverdueSection(
             overdueTasks = hub.overdueTasks,
             suggestedTaskId = suggestedTask?.takeIf { it.overdue }?.task?.id,
+            filter = filter,
+            openPrerequisites = openPrerequisites,
             categories = categories,
             onRescheduleOverdueToToday = onRescheduleOverdueToToday,
             onRescheduleOverdueToTomorrow = onRescheduleOverdueToTomorrow,
@@ -219,6 +236,11 @@ fun TodayHubSection(
             tasks = hub.todayTasks,
             events = hub.todayEvents,
             todayFocus = todayFocus,
+            openPrerequisites = openPrerequisites,
+            filter = filter,
+            onMinutesChange = { maxMinutes = it },
+            onEnergyChange = { maxEnergy = it },
+            onRelaxFilters = relaxFilters,
             onSaveTodayFocus = onSaveTodayFocus,
             suggestedTaskId = suggestedTask?.takeUnless { it.overdue }?.task?.id,
             categories = categories,
@@ -405,6 +427,8 @@ private fun TodayLoadCard(
 private fun TodayOverdueSection(
     overdueTasks: List<Task>,
     suggestedTaskId: Long?,
+    filter: TodayFocusFilter,
+    openPrerequisites: Map<Long, List<Task>>,
     categories: List<Category>,
     onRescheduleOverdueToToday: () -> Unit,
     onRescheduleOverdueToTomorrow: () -> Unit,
@@ -443,6 +467,11 @@ private fun TodayOverdueSection(
                     task = task,
                     category = categories.find { (id) -> id == task.categoryId },
                     isSuggested = task.id == suggestedTaskId,
+                    focusReason = if (task.id == suggestedTaskId) {
+                        todayFocusReason(task, filter, pinned = false)
+                    } else {
+                        todayBlockedReason(openPrerequisites[task.id])
+                    },
                     showDate = true,
                     onCompleted = { onTaskCompleted(task.id, !task.isCompleted) },
                     onClick = { onTaskClick(task) },
@@ -537,6 +566,11 @@ private fun TodayTasksAndEventsSection(
     tasks: List<Task>,
     events: List<Task>,
     todayFocus: TodayFocusState?,
+    openPrerequisites: Map<Long, List<Task>>,
+    filter: TodayFocusFilter,
+    onMinutesChange: (Int?) -> Unit,
+    onEnergyChange: (String?) -> Unit,
+    onRelaxFilters: () -> Unit,
     onSaveTodayFocus: (LocalDate, List<Long>) -> Unit,
     suggestedTaskId: Long?,
     categories: List<Category>,
@@ -549,11 +583,8 @@ private fun TodayTasksAndEventsSection(
     val openToday = tasks.filter { !it.isCompleted }
     val doneToday = tasks.filter { it.isCompleted }
     val date = todayFocus?.date?.toEpochDay()
-    var maxMinutes by rememberSaveable(date) { mutableStateOf<Int?>(null) }
-    var maxEnergy by rememberSaveable(date) { mutableStateOf<String?>(null) }
     var showSelection by rememberSaveable(date) { mutableStateOf(false) }
-    val filter = TodayFocusFilter(maxMinutes, maxEnergy)
-    val eligible = todayFocus?.eligibleTasks ?: openToday
+    val eligible = todayFocus?.eligibleTasks ?: TodayFocusRules.eligibleTasks(tasks, openPrerequisites)
     val pinnedIds = todayFocus?.pinnedIds.orEmpty()
     val focusSplit = TodayFocusRules.split(openToday, eligible, pinnedIds, filter)
 
@@ -574,18 +605,15 @@ private fun TodayTasksAndEventsSection(
             focusSplit.focus.size,
         ),
     ) {
-        if (todayFocus != null && (openToday.isNotEmpty() || filter.isActive || pinnedIds.isNotEmpty())) {
+        if (todayFocus != null) {
             TodayFocusFilters(
                 filter = filter,
-                onMinutesChange = { maxMinutes = it },
-                onEnergyChange = { maxEnergy = it },
+                onMinutesChange = onMinutesChange,
+                onEnergyChange = onEnergyChange,
             )
-            if (filter.isActive && eligible.none(filter::matches)) {
+            if (filter.isActive && focusSplit.focus.isEmpty()) {
                 TodayBodyText(stringResource(R.string.today_focus_no_match))
-                TextButton(onClick = {
-                    maxMinutes = null
-                    maxEnergy = null
-                }) {
+                TextButton(onClick = onRelaxFilters) {
                     Text(stringResource(R.string.today_focus_relax))
                 }
             }
@@ -602,7 +630,7 @@ private fun TodayTasksAndEventsSection(
                 TodayTaskRow(
                     task = task,
                     category = categories.find { (id) -> id == task.categoryId },
-                    isSuggested = task.id == suggestedTaskId && !filter.isActive && pinnedIds.isEmpty(),
+                    isSuggested = task.id == suggestedTaskId,
                     focusReason = todayFocusReason(task, filter, task.id in pinnedIds),
                     onCompleted = { onTaskCompleted(task.id, !task.isCompleted) },
                     onClick = { onTaskClick(task) },
@@ -620,6 +648,7 @@ private fun TodayTasksAndEventsSection(
                     TodayTaskRow(
                         task = task,
                         category = categories.find { (id) -> id == task.categoryId },
+                        focusReason = todayBlockedReason(openPrerequisites[task.id]),
                         onCompleted = {
                             onTaskCompleted(task.id, !task.isCompleted)
                         },
@@ -768,28 +797,48 @@ private fun TodayNotesAndRemindersSections(
 @Composable
 private fun TodayNowSuggestionCard(
     suggestion: NowSuggestion,
+    hasBlockedTasks: Boolean,
+    onRelaxFilters: (() -> Unit)?,
+    onOpenHabitCalendar: (Task) -> Unit,
     onToggleHabit: (Long) -> Unit,
     onAdd: () -> Unit,
 ) {
-    val [body, actionLabel, action] = when (suggestion) {
-        is NowSuggestion.OpenTask -> return
-        is NowSuggestion.ToggleHabit -> Triple(
-            stringResource(R.string.today_now_habit, suggestion.habit.title),
-            stringResource(R.string.today_now_complete),
-        ) { onToggleHabit(suggestion.habit.id) }
-        NowSuggestion.AddSomething -> Triple(
-            stringResource(R.string.today_now_empty),
-            stringResource(R.string.today_now_add),
-            onAdd,
-        )
-    }
+    val habit = (suggestion as? NowSuggestion.ToggleHabit)?.habit
     TodayHubCard(title = stringResource(R.string.today_now_title)) {
-        TodayBodyText(body)
-        TextButton(onClick = action) {
-            Text(actionLabel)
+        if (onRelaxFilters != null) {
+            TodayBodyText(stringResource(R.string.today_focus_no_match))
+            TextButton(onClick = onRelaxFilters) {
+                Text(stringResource(R.string.today_focus_relax))
+            }
+        }
+        if (habit != null) {
+            TodayBodyText(stringResource(R.string.today_now_habit, habit.title))
+            Row {
+                TextButton(onClick = { onOpenHabitCalendar(habit) }) {
+                    Text(stringResource(R.string.today_now_open))
+                }
+                TextButton(onClick = { onToggleHabit(habit.id) }) {
+                    Text(stringResource(R.string.today_now_complete))
+                }
+            }
+        } else if (onRelaxFilters == null) {
+            if (hasBlockedTasks) {
+                TodayBodyText(stringResource(R.string.today_now_blocked))
+            } else {
+                TodayBodyText(stringResource(R.string.today_now_empty))
+                TextButton(onClick = onAdd) {
+                    Text(stringResource(R.string.today_now_add))
+                }
+            }
         }
     }
 }
+
+@Composable
+private fun todayBlockedReason(prerequisites: List<Task>?): String? =
+    prerequisites?.let { tasks ->
+        stringResource(R.string.today_focus_blocked_by, tasks.joinToString { it.title })
+    }
 
 @Composable
 internal fun TodayStarterCard(

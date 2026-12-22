@@ -22,14 +22,12 @@ object PlanAvailabilityFinder {
         durationMinutes: Int,
         preparationMinutes: Int,
         travelMinutes: Int,
+        workAvailability: WorkAvailability = WorkAvailability(),
     ): PlanAvailability {
         require(durationMinutes > 0 && preparationMinutes >= 0 && travelMinutes >= 0)
         val dayStart = date.atStartOfDay()
         val dayEnd = dayStart.plusDays(1)
-        val splitSourceIds = TaskPlanningRules.workPartSourceIds(tasks)
-        val active = tasks.filterNot {
-            it.isCompleted || it.isArchived || it.isSkipped || it.isInTrash || it.id in splitSourceIds
-        }
+        val active = activeBlocks(tasks)
         val allDay = TimeBlockPlanner.allDayEventsForDay(active, date)
             .map { Occupied(it, PlanInterval(dayStart, dayEnd)) }
         val timed = active.mapNotNull { task ->
@@ -70,13 +68,47 @@ object PlanAvailabilityFinder {
                 }
             }
 
-            var cursor = dayStart
-            for ((_, interval) in occupied) {
-                if (cursor < interval.start) addGap(cursor, interval.start)
-                cursor = maxOf(cursor, interval.end)
+            val windows = workAvailability.windowsOn(date)?.map { it.on(date) }
+                ?: listOf(PlanInterval(dayStart, dayEnd))
+            for (window in windows) {
+                var cursor = window.start
+                for ((_, interval) in occupied) {
+                    if (interval.start >= window.end) break
+                    if (interval.end <= cursor) continue
+                    if (cursor < interval.start) addGap(cursor, interval.start)
+                    cursor = maxOf(cursor, interval.end)
+                }
+                if (cursor < window.end) addGap(cursor, window.end)
             }
-            addGap(cursor, dayEnd)
         }
         return PlanAvailability(conflicts, available)
+    }
+
+    fun conflictsFor(proposed: Task, tasks: List<Task>): List<Task> {
+        val start = TimeBlockPlanner.timedBlockStart(proposed) ?: return emptyList()
+        val end = start.plusMinutes(proposed.plannedDurationMinutes().toLong())
+        val active = activeBlocks(tasks.filterNot { it.id == proposed.id } + proposed)
+        if (active.none { it.id == proposed.id }) return emptyList()
+        return active.filter { other ->
+            other.id != proposed.id && overlaps(other, start, end)
+        }
+    }
+
+    private fun overlaps(task: Task, start: LocalDateTime, end: LocalDateTime): Boolean {
+        if (task.allDayEventDays != null) {
+            val first = task.eventFirstDate() ?: return false
+            val last = task.eventLastDate() ?: return false
+            return first.atStartOfDay() < end && start < last.plusDays(1).atStartOfDay()
+        }
+        val otherStart = TimeBlockPlanner.timedBlockStart(task) ?: return false
+        val otherEnd = otherStart.plusMinutes(task.plannedDurationMinutes().toLong())
+        return otherStart < end && start < otherEnd
+    }
+
+    private fun activeBlocks(tasks: List<Task>): List<Task> {
+        val splitSourceIds = TaskPlanningRules.workPartSourceIds(tasks)
+        return tasks.filterNot {
+            it.isCompleted || it.isArchived || it.isSkipped || it.isInTrash || it.id in splitSourceIds
+        }
     }
 }

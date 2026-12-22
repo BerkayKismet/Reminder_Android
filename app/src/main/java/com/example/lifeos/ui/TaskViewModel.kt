@@ -10,6 +10,7 @@ import com.example.lifeos.domain.ShareCaptureInput
 import com.example.lifeos.domain.TaskTagRules
 import com.example.lifeos.domain.TodayFocusRules
 import com.example.lifeos.domain.DailyCapacityCalculator
+import com.example.lifeos.domain.DayRecoveryPlanner
 import com.example.lifeos.domain.WeeklyDistributionPlanner
 import com.example.lifeos.domain.WeeklyInsight
 import com.example.lifeos.domain.EditorDraftRules
@@ -53,6 +54,8 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -167,6 +170,7 @@ class TaskViewModel @Inject constructor(
         val pendingOpenFocusTaskId: Long? = null,
         val userMessage: TaskUserMessage? = null,
         val weeklyDistribution: WeeklyDistributionState? = null,
+        val dayRecovery: DayRecoveryState? = null,
         val planDailyCapacityMinutes: Int = DailyCapacityCalculator.DEFAULT_AVAILABLE_MINUTES,
     )
 
@@ -224,13 +228,18 @@ class TaskViewModel @Inject constructor(
         taskRepository.observeActiveTasks(),
         userPreferencesRepository.preferencesFlow,
     ) { lists, today, templatesAndViews, activeTasks, preferences ->
+        val openPrerequisites = TodayFocusRules.openPrerequisites(
+            today.hub.todayTasks + today.hub.overdueTasks,
+            activeTasks,
+        )
         TaskFeed(
             lists = lists,
             hub = today.hub,
             focus = TodayFocusState(
                 date = today.date,
-                eligibleTasks = TodayFocusRules.eligibleTasks(today.hub.todayTasks, activeTasks),
+                eligibleTasks = TodayFocusRules.eligibleTasks(today.hub.todayTasks, openPrerequisites),
                 pinnedIds = today.pinnedIds,
+                openPrerequisites = openPrerequisites,
             ),
             templates = templatesAndViews.first,
             activeTasks = activeTasks,
@@ -345,6 +354,7 @@ class TaskViewModel @Inject constructor(
         pendingTaskDraft = pendingTaskDraft,
         userMessage = userMessage,
         weeklyDistribution = weeklyDistribution,
+        dayRecovery = dayRecovery,
         planDailyCapacityMinutes = planDailyCapacityMinutes,
     )
 
@@ -367,7 +377,8 @@ class TaskViewModel @Inject constructor(
             }
             is TaskUserAction.ApplyAlternateTaskTime -> launchTaskPlanning(action.onResult) {
                 val now = LocalDateTime.now(action.task.scheduleZone())
-                val move = planTaskWork.applyAlternateSlot(action.task.id, action.slot, now)
+                val availability = userPreferencesRepository.preferencesFlow.first().workAvailability
+                val move = planTaskWork.applyAlternateSlot(action.task.id, action.slot, now, availability)
                     ?: return@launchTaskPlanning null
                 try {
                     taskWrites.planBlockMoved(move)
@@ -590,13 +601,24 @@ class TaskViewModel @Inject constructor(
                 taskWrites.reschedule(action.taskId, action.targetDate)
             }
             is TaskUserAction.MovePlanBlock -> launchWrite {
-                taskWrites.movePlanBlock(action.taskId, action.date, action.time)
+                taskWrites.movePlanBlock(action.taskId, action.date, action.time, action.expectedTask)
             }
             is TaskUserAction.UndoPlanBlockMove -> launchWrite {
                 taskWrites.undoPlanBlockMove(action.move)
             }
             is TaskUserAction.RescheduleTaskThisEvening -> launchWrite {
                 taskWrites.rescheduleThisEvening(action.taskId)
+            }
+            is TaskUserAction.SetWorkWindows -> viewModelScope.launch {
+                val saved = try {
+                    userPreferencesRepository.setWorkWindows(action.day, action.windows)
+                    true
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    false
+                }
+                action.onResult(saved)
             }
             is TaskUserAction.SetPlanDailyCapacity -> {
                 if (action.minutes in 0..DailyCapacityCalculator.MAX_AVAILABLE_MINUTES) {
@@ -617,6 +639,18 @@ class TaskViewModel @Inject constructor(
             }
             is TaskUserAction.PreviewWeeklyDistribution -> previewWeeklyDistribution(action.selectedIds)
             TaskUserAction.ApplyWeeklyDistribution -> applyWeeklyDistribution()
+            is TaskUserAction.OpenDayRecovery -> {
+                if (controls.value.dayRecovery == null && action.date >= LocalDate.now()) {
+                    setDayRecovery(DayRecoveryState(action.date))
+                    refreshDayRecovery()
+                }
+            }
+            TaskUserAction.CloseDayRecovery -> controls.update {
+                if (it.dayRecovery?.busy == true) it else it.copy(dayRecovery = null)
+            }
+            is TaskUserAction.ToggleDayRecoveryTask -> toggleDayRecoveryTask(action.taskId)
+            TaskUserAction.RefreshDayRecovery -> refreshDayRecovery()
+            TaskUserAction.ApplyDayRecovery -> applyDayRecovery()
             TaskUserAction.RescheduleOverdueToToday -> launchWrite {
                 val today = agendaAnchorDate.value
                 taskWrites.rescheduleMany(
@@ -696,6 +730,68 @@ class TaskViewModel @Inject constructor(
         }
     }
 
+    private fun setDayRecovery(state: DayRecoveryState?) {
+        controls.update { it.copy(dayRecovery = state) }
+    }
+
+    private fun toggleDayRecoveryTask(id: Long) {
+        val state = controls.value.dayRecovery ?: return
+        val candidate = state.preview?.candidates?.firstOrNull { it.task.id == id } ?: return
+        if (state.busy || candidate.pinned || candidate.prerequisites.isNotEmpty()) return
+        val selected = if (id in state.selectedIds) state.selectedIds - id else state.selectedIds + id
+        setDayRecovery(state.copy(selectedIds = selected))
+    }
+
+    private fun refreshDayRecovery() {
+        val state = controls.value.dayRecovery ?: return
+        if (state.busy) return
+        setDayRecovery(state.copy(busy = true, failed = false))
+        viewModelScope.launch {
+            try {
+                val tasks = taskRepository.getAllTasks()
+                val pins = todayFocusRepository.observePinnedIds(state.date).first().toSet()
+                val availability = userPreferencesRepository.preferencesFlow.first().workAvailability
+                val capacity = controls.value.planDailyCapacityMinutes
+                val preview = withContext(Dispatchers.Default) {
+                    DayRecoveryPlanner.preview(tasks, state.date, state.selectedIds, pins, LocalDateTime.now(), capacity, availability)
+                }
+                setDayRecovery(state.copy(preview = preview, stale = false, failed = false))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                setDayRecovery(state.copy(failed = true))
+            }
+        }
+    }
+
+    private fun applyDayRecovery() {
+        val currentControls = controls.value
+        val state = currentControls.dayRecovery ?: return
+        val preview = state.preview ?: return
+        if (state.busy || state.stale || preview.placements.isEmpty() || preview.selectedIds != state.selectedIds) return
+        if (preview.dailyCapacityMinutes != currentControls.planDailyCapacityMinutes) {
+            setDayRecovery(state.copy(stale = true))
+            return
+        }
+        setDayRecovery(state.copy(busy = true, failed = false))
+        viewModelScope.launch {
+            val updated = try {
+                weeklyDistributionRepository.applyDayRecovery(preview)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                setDayRecovery(state.copy(failed = true))
+                return@launch
+            }
+            if (updated == null) {
+                setDayRecovery(state.copy(stale = true, failed = false))
+            } else {
+                setDayRecovery(null)
+                applyWriteOutcome(taskWrites.dayRecoveryApplied(updated))
+            }
+        }
+    }
+
     private fun previewWeeklyDistribution(ids: Set<Long>) {
         val state = controls.value.weeklyDistribution ?: return
         if (state.busy || ids.isEmpty()) return
@@ -712,6 +808,7 @@ class TaskViewModel @Inject constructor(
                 } else {
                     val preview = WeeklyDistributionPlanner.preview(
                         tasks, ids, now, controls.value.planDailyCapacityMinutes,
+                        userPreferencesRepository.preferencesFlow.first().workAvailability,
                     )
                     setWeeklyDistribution(WeeklyDistributionState(preview = preview))
                 }

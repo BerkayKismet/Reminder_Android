@@ -484,10 +484,16 @@ class TaskWrites @Inject constructor(
         )
     }
 
-    fun weeklyDistributionApplied(tasks: List<Task>): TaskWriteOutcome {
+    fun weeklyDistributionApplied(tasks: List<Task>): TaskWriteOutcome =
+        planPlacementsApplied(tasks, TaskUserMessage.WeeklyDistributionApplied(tasks.size))
+
+    fun dayRecoveryApplied(tasks: List<Task>): TaskWriteOutcome =
+        planPlacementsApplied(tasks, TaskUserMessage.DayRecoveryApplied(tasks.size))
+
+    private fun planPlacementsApplied(tasks: List<Task>, message: TaskUserMessage): TaskWriteOutcome {
         syncAlarmsAfterReschedule(tasks)
         return TaskWriteOutcome(
-            message = TaskUserMessage.WeeklyDistributionApplied(tasks.size),
+            message = message,
             reloadDates = true,
             refreshStats = true,
             refreshWidget = true,
@@ -495,10 +501,18 @@ class TaskWrites @Inject constructor(
         )
     }
 
-    suspend fun movePlanBlock(taskId: Long, date: LocalDate, time: LocalTime): TaskWriteOutcome {
-        val move = rescheduleTaskDateUseCase.movePlanBlock(taskId, date, time)
-            ?: return TaskWriteOutcome()
-        return planBlockMoved(move)
+    suspend fun movePlanBlock(
+        taskId: Long,
+        date: LocalDate,
+        time: LocalTime,
+        expectedTask: Task? = null,
+    ): TaskWriteOutcome {
+        val move = rescheduleTaskDateUseCase.movePlanBlock(taskId, date, time, expectedTask)
+        return when {
+            move != null -> planBlockMoved(move)
+            expectedTask != null -> TaskWriteOutcome(message = TaskUserMessage.TaskUpdateFailed)
+            else -> TaskWriteOutcome()
+        }
     }
 
     fun planBlockMoved(move: PlanBlockMove): TaskWriteOutcome =

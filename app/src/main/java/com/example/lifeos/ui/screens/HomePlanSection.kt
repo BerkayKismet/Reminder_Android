@@ -51,6 +51,7 @@ import com.example.lifeos.ui.components.CalendarView
 import com.example.lifeos.ui.components.TaskList
 import com.example.lifeos.ui.components.TimeBlocksSection
 import com.example.lifeos.ui.components.WeeklyDensityRow
+import java.time.LocalDate
 
 @Composable
 internal fun CreateKindMenuItem(
@@ -111,9 +112,26 @@ internal fun PlanTabContent(
             date = uiState.selectedDate,
             tasks = uiState.activeTasks,
             availableMinutes = uiState.planDailyCapacityMinutes,
+            workMinutes = uiState.preferences.workAvailability.windowsOn(uiState.selectedDate)?.sumOf { it.minutes },
             onAvailableMinutesChange = { onAction(TaskUserAction.SetPlanDailyCapacity(it)) },
             modifier = Modifier.padding(horizontal = 20.dp),
         )
+
+        var showWorkHours by rememberSaveable { mutableStateOf(false) }
+        TextButton(
+            onClick = { showWorkHours = true },
+            modifier = Modifier.padding(horizontal = 20.dp),
+        ) {
+            Text(stringResource(R.string.work_availability_title))
+        }
+        if (showWorkHours) {
+            WorkAvailabilityDialog(
+                initialDate = uiState.selectedDate,
+                availability = uiState.preferences.workAvailability,
+                onAction = onAction,
+                onClose = { showWorkHours = false },
+            )
+        }
 
         var showAvailability by rememberSaveable { mutableStateOf(false) }
         TextButton(
@@ -125,10 +143,20 @@ internal fun PlanTabContent(
         if (showAvailability) {
             PlanAvailabilityDialog(
                 initialDate = uiState.selectedDate,
+                workAvailability = uiState.preferences.workAvailability,
                 tasks = uiState.activeTasks,
                 onClose = { showAvailability = false },
             )
         }
+
+        TextButton(
+            enabled = uiState.selectedDate >= LocalDate.now(),
+            onClick = { onAction(TaskUserAction.OpenDayRecovery(uiState.selectedDate)) },
+            modifier = Modifier.padding(horizontal = 20.dp),
+        ) {
+            Text(stringResource(R.string.day_recovery_title))
+        }
+        uiState.dayRecovery?.let { DayRecoveryDialog(it, onAction) }
 
         when (uiState.planPane) {
             PlanPane.CALENDAR -> {
