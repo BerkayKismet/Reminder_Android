@@ -52,8 +52,8 @@ data class UpdateTaskParams(
     val contextTrigger: ContextTriggerType = ContextTriggerType.NONE,
     val contextTag: String? = null,
     val tags: List<String> = emptyList(),
-    val placeKey: String? = null,
-    val placeLabel: String? = null,
+    val placeKey: String? = existing.placeKey,
+    val placeLabel: String? = existing.placeLabel,
     val latitude: Double? = null,
     val longitude: Double? = null,
     val geofenceRadiusMeters: Int = 150,
@@ -131,6 +131,8 @@ class UpdateTaskUseCase @Inject constructor(
             ((contextTrigger == ContextTriggerType.ARRIVE) || (contextTrigger == ContextTriggerType.EXIT))
         val isWifiReminder = isReminder && (contextTrigger == ContextTriggerType.WIFI)
         val isBluetoothReminder = isReminder && (contextTrigger == ContextTriggerType.BLUETOOTH)
+        val supportsSavedPlace = isLocationReminder ||
+            params.kind == LifeItemKind.TASK || params.kind == LifeItemKind.EVENT
         val isContextReminder = isLocationReminder || isWifiReminder || isBluetoothReminder
         val allDayEventDays = params.allDayEventDays?.takeIf { params.kind == LifeItemKind.EVENT && it > 0 }
         val resolvedDate = UndatedInboxRules.resolvePersistedDate(
@@ -183,6 +185,8 @@ class UpdateTaskUseCase @Inject constructor(
             isStarred = params.isStarred,
             isPrivate = params.isPrivate,
             kind = params.kind,
+            notebookId = params.existing.notebookId.takeIf { isNote },
+            isNotePinned = isNote && params.existing.isNotePinned,
             estimatedMinutes = params.estimatedMinutes.takeIf { !isNote && allDayEventDays == null },
             habitTargetPerDay = params.habitTargetPerDay.coerceAtLeast(1),
             habitUnit = HabitUnit.from(params.habitUnit).name,
@@ -205,8 +209,8 @@ class UpdateTaskUseCase @Inject constructor(
             contextTrigger = contextTrigger,
             contextTag = ContextTags.normalize(params.contextTag),
             tags = TaskTagRules.normalizeList(params.tags),
-            placeKey = if (isLocationReminder) params.placeKey else null,
-            placeLabel = if (isLocationReminder) params.placeLabel else null,
+            placeKey = params.placeKey.takeIf { supportsSavedPlace },
+            placeLabel = params.placeLabel.takeIf { supportsSavedPlace },
             latitude = if (isLocationReminder) params.latitude else null,
             longitude = if (isLocationReminder) params.longitude else null,
             geofenceRadiusMeters = if (isLocationReminder) {

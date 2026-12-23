@@ -19,6 +19,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import com.example.lifeos.domain.usecase.HabitAmountEdit
+import com.example.lifeos.domain.usecase.InboxTaskPlacement
 import java.time.YearMonth
 
 enum class DecisionNoteSaveStatus { SAVED, FAILED, CONFLICT }
@@ -78,6 +79,9 @@ sealed interface TaskUserAction {
     data object ClearNarrowingFilters : TaskUserAction
     data object OpenLifeReview : TaskUserAction
     data object CloseLifeReview : TaskUserAction
+    data class OpenGoalSession(val goalId: Long) : TaskUserAction
+    data object CloseGoalSession : TaskUserAction
+    data class ScheduleGoalSession(val start: LocalDateTime) : TaskUserAction
     data object StartLifeReviewQueue : TaskUserAction
     data object ShowLifeReviewReport : TaskUserAction
     data object EditLifeReviewItem : TaskUserAction
@@ -196,6 +200,15 @@ sealed interface TaskUserAction {
     ) : TaskUserAction
 
     /** Tek jest: görevi yarına / bugüne / +N güne kaydır (form açılmaz). */
+    data class ProcessInboxTask(
+        val task: Task,
+        val title: String,
+        val description: String,
+        val placement: InboxTaskPlacement,
+    ) : TaskUserAction
+
+    data object ResetInboxWrite : TaskUserAction
+
     data class RescheduleTask(
         val taskId: Long,
         val targetDate: LocalDate,
@@ -207,6 +220,7 @@ sealed interface TaskUserAction {
         val expectedTask: Task? = null,
     ) : TaskUserAction
     data class UndoPlanBlockMove(val move: com.example.lifeos.domain.usecase.PlanBlockMove) : TaskUserAction
+    data class MovePreparationToEvening(val task: Task) : TaskUserAction
     data class RescheduleTaskThisEvening(val taskId: Long) : TaskUserAction
     data class SetWorkWindows(
         val day: WorkDay,
@@ -243,6 +257,7 @@ sealed interface TaskUserAction {
     data object ClearTaskSelection : TaskUserAction
     data object CompleteSelectedTasks : TaskUserAction
     data object ArchiveSelectedTasks : TaskUserAction
+    data class SetNoteArchived(val id: Long, val archived: Boolean) : TaskUserAction
     data object UnarchiveSelectedTasks : TaskUserAction
     data object DeleteSelectedTasks : TaskUserAction
 

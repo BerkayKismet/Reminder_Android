@@ -53,6 +53,9 @@ import com.example.lifeos.domain.model.Asset
 import com.example.lifeos.domain.model.Attachment
 import com.example.lifeos.domain.model.Category
 import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.domain.model.RecordText
+import com.example.lifeos.ui.components.TextHistoryButton
+import com.example.lifeos.ui.notes.VoiceNoteSection
 import com.example.lifeos.domain.model.Person
 import com.example.lifeos.domain.model.Place
 import com.example.lifeos.domain.model.Project
@@ -105,6 +108,7 @@ fun AddTaskScreen(
     attachments: List<Attachment> = emptyList(),
     onAddAttachment: (Uri, String?, String?) -> Unit = { _, _, _ -> },
     onDeleteAttachment: (Long) -> Unit = {},
+    onSaveVoiceNote: suspend (String, ByteArray) -> Boolean = { _, _ -> false },
     onSaveDraft: (TaskEditorDraft) -> Unit = {},
     onDiscardDraft: () -> Unit = {},
     onOpenReminder: (() -> Unit)? = null,
@@ -405,7 +409,21 @@ fun AddTaskScreen(
             state = state,
             isEditing = isEditing,
             editingTaskId = editingTask?.id,
-            recordTools = recordTools,
+            recordTools = {
+                if (editingTask?.kind == LifeItemKind.NOTE && state.itemKind == LifeItemKind.NOTE) {
+                    val saved = RecordText(editingTask.description, editingTask.title)
+                    TextHistoryButton(
+                        saved = saved,
+                        revisions = editingTask.textRevisions,
+                        canApply = RecordText(state.description, state.taskItem) == saved,
+                        onApply = { text ->
+                            state.taskItem = text.title.orEmpty()
+                            state.description = text.body
+                        },
+                    )
+                }
+                recordTools()
+            },
             shareCaptureHint = shareCaptureDraft != null,
             pendingShareAttachmentCount = shareCaptureDraft?.stagedAttachments?.size ?: 0,
             categories = categories,
@@ -419,6 +437,8 @@ fun AddTaskScreen(
             preferences = preferences,
             defaultCategoryId = defaultCategoryId,
             attachments = attachments,
+            canRecordVoiceNote = editingTask?.kind == LifeItemKind.NOTE,
+            onSaveVoiceNote = onSaveVoiceNote,
             onBack = onBack,
             onManageTemplates = onManageTemplates,
             onManageCategories = onManageCategories,
@@ -600,6 +620,8 @@ private fun AddTaskEditorForm(
     onManageCategories: () -> Unit,
     onAddAttachment: (Uri, String?, String?) -> Unit,
     onDeleteAttachment: (Long) -> Unit,
+    canRecordVoiceNote: Boolean,
+    onSaveVoiceNote: suspend (String, ByteArray) -> Boolean,
     onPickTime: () -> Unit,
     onPickPlanTime: () -> Unit,
     onPickOtherDate: () -> Unit,
@@ -666,6 +688,9 @@ private fun AddTaskEditorForm(
                 preferences = preferences,
             )
         }
+        if (state.itemKind == LifeItemKind.TASK || state.itemKind == LifeItemKind.EVENT) {
+            AddTaskSavedPlaceSection(state, places)
+        }
         if ((state.itemKind != LifeItemKind.NOTE) && (state.itemKind != LifeItemKind.REMINDER)) {
             AddTaskDateSection(state = state, onPickOtherDate = onPickOtherDate)
             if (state.itemKind == LifeItemKind.TASK) {
@@ -722,9 +747,20 @@ private fun AddTaskEditorForm(
         AddTaskPrivateRow(
             isPrivate = state.isPrivate,
         ) { state.isPrivate = !state.isPrivate }
+        val showVoiceNotes = canRecordVoiceNote && state.itemKind == LifeItemKind.NOTE
+        val voiceAttachments = if (showVoiceNotes) {
+            attachments.filter { it.mimeType.startsWith("audio/", ignoreCase = true) }
+        } else {
+            emptyList()
+        }
+        if (showVoiceNotes) {
+            VoiceNoteSection(voiceAttachments, onSaveVoiceNote, onDeleteAttachment)
+        } else if (state.itemKind == LifeItemKind.NOTE) {
+            Text(stringResource(R.string.voice_note_save_text_first))
+        }
         if (isEditing) {
             AddTaskAttachmentsSection(
-                attachments = attachments,
+                attachments = attachments - voiceAttachments.toSet(),
                 onAddAttachment = onAddAttachment,
                 onDeleteAttachment = onDeleteAttachment,
             )

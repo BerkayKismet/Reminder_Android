@@ -62,6 +62,8 @@ fun AssetsScreen(
     onOpenTask: (Task) -> Unit,
     modifier: Modifier = Modifier,
     initialRecordId: Long? = null,
+    linkedNotes: (Long) -> List<Task> = { emptyList() },
+    onOpenNote: (Task) -> Unit = onOpenTask,
 ) {
     var editing by remember { mutableStateOf<Asset?>(null) }
     var isAdding by remember { mutableStateOf(value = false) }
@@ -168,6 +170,11 @@ fun AssetsScreen(
                 title = asset.displayName,
                 emptyLabel = stringResource(R.string.asset_linked_tasks_empty),
                 tasks = linked,
+                notes = linkedNotes(asset.id),
+                onOpenNote = {
+                    detailAssetId = null
+                    onOpenNote(it)
+                },
                 onDismiss = {
                     if (initialRecordId != null) onBack() else detailAssetId = null
                 },

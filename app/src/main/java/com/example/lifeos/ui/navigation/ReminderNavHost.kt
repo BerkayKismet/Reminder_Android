@@ -89,6 +89,11 @@ import com.example.lifeos.ui.journal.JournalUserAction
 import com.example.lifeos.ui.settings.SettingsUiState
 import com.example.lifeos.domain.model.FinanceBoard
 import com.example.lifeos.domain.model.ReceiptOcrDraft
+import com.example.lifeos.domain.model.NoteLinkKind
+import com.example.lifeos.ui.notes.NoteLinksViewModel
+import com.example.lifeos.ui.notes.NoteLinkTools
+import com.example.lifeos.ui.notes.NoteTarget
+import com.example.lifeos.ui.notes.backlinks
 
 @Composable
 fun ReminderNavHost(
@@ -96,6 +101,7 @@ fun ReminderNavHost(
     editorState: TaskEditorState,
     catalog: CatalogUiState,
     onAction: (TaskUserAction) -> Unit,
+    onSaveVoiceNote: suspend (Long, String, ByteArray) -> Boolean,
     onSettingsAction: (SettingsUserAction) -> Unit,
     onBackupAction: (BackupUserAction) -> Unit,
     backupImport: BackupImportUiState,
@@ -112,20 +118,27 @@ fun ReminderNavHost(
     financeBoard: FinanceBoard,
     pendingReceiptDraft: ReceiptOcrDraft?,
     onJournalAction: (JournalUserAction) -> Unit,
-    showJournalEditor: Boolean,
-    journalBody: String = "",
-    journalDraftRestored: Boolean = false,
     settingsMessage: TaskUserMessage?,
     settingsUi: SettingsUiState,
     onSettingsMessageShown: () -> Unit,
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
+    onOpenNotebooks: (() -> Unit)? = null,
 ) {
     val navigationState = rememberNavigationState(
         startRoute = TodayRoute,
         topLevelRoutes = TopLevelRoutes,
     )
     val navigator = remember(navigationState) { Navigator(navigationState) }
+    val noteLinkModel: NoteLinksViewModel = hiltViewModel()
+    val noteLinks by noteLinkModel.links.collectAsStateWithLifecycle()
+    val notes by noteLinkModel.notes.collectAsStateWithLifecycle()
+    val notesById = remember(notes) { notes.associateBy(Task::id) }
+    val openLinkedRecord: (Task) -> Unit = { task ->
+        navigator.popEditorIfPresent()
+        navigator.navigate(EditTaskRoute(task.id))
+        onAction(TaskUserAction.ShowEditTaskDialog(task))
+    }
 
     LaunchedEffect(uiState.pendingOpenToday) {
         if (uiState.pendingOpenToday) {
@@ -221,9 +234,6 @@ fun ReminderNavHost(
             onSettingsAction = onSettingsAction,
             onCatalogAction = onCatalogAction,
             onJournalAction = onJournalAction,
-            showJournalEditor = showJournalEditor,
-            journalBody = journalBody,
-            journalDraftRestored = journalDraftRestored,
             snackbarHostState = snackbarHostState,
             navigation = homeNavigation,
         )
@@ -234,13 +244,11 @@ fun ReminderNavHost(
                 uiState = uiState,
                 catalog = catalog,
                 homeTab = HomeTab.TODAY,
+                onOpenNotebooks = onOpenNotebooks,
                 onAction = onAction,
                 onSettingsAction = onSettingsAction,
                 onCatalogAction = onCatalogAction,
                 onJournalAction = onJournalAction,
-                showJournalEditor = showJournalEditor,
-                journalBody = journalBody,
-                journalDraftRestored = journalDraftRestored,
                 snackbarHostState = snackbarHostState,
                 navigation = homeNavigation,
             )
@@ -269,9 +277,6 @@ fun ReminderNavHost(
                 onSettingsAction = onSettingsAction,
                 onCatalogAction = onCatalogAction,
                 onJournalAction = onJournalAction,
-                showJournalEditor = showJournalEditor,
-                journalBody = journalBody,
-                journalDraftRestored = journalDraftRestored,
                 snackbarHostState = snackbarHostState,
                 navigation = homeNavigation,
             )
@@ -459,6 +464,8 @@ fun ReminderNavHost(
                 people = key.recordId?.let { id -> catalog.people.filter { it.id == id } }
                     ?: catalog.people,
                 linkedTasksByPersonId = taskLinks.byPersonId,
+                linkedNotes = { noteLinks.backlinks(NoteLinkKind.PERSON, it, notesById) },
+                onOpenNote = openLinkedRecord,
                 lastImportBatchId = catalog.lastImportBatchId,
                 mergeCandidates = catalog.mergeCandidates,
                 initialRecordId = key.recordId,
@@ -518,6 +525,8 @@ fun ReminderNavHost(
                 assets = key.recordId?.let { id -> catalog.assets.filter { it.id == id } }
                     ?: catalog.assets,
                 linkedTasksByAssetId = taskLinks.byAssetId,
+                linkedNotes = { noteLinks.backlinks(NoteLinkKind.ASSET, it, notesById) },
+                onOpenNote = openLinkedRecord,
                 initialRecordId = key.recordId,
                 onBack = dropUnlessResumed { navigator.goBack() },
                 onUpsertAsset = { onCatalogAction(CatalogUserAction.UpsertAsset(it)) },
@@ -568,6 +577,8 @@ fun ReminderNavHost(
                 val planning: ProjectPlanningViewModel = hiltViewModel()
                 ProjectTasksScreen(
                     project = project,
+                    linkedNotes = noteLinks.backlinks(NoteLinkKind.PROJECT, project.id, notesById),
+                    onOpenNote = openLinkedRecord,
                     planning = planning,
                     onOpenProject = { navigator.navigate(ProjectsRoute(it)) },
                     tasks = taskLinks.byProjectId[project.id].orEmpty(),
@@ -668,15 +679,20 @@ fun ReminderNavHost(
                     ?: uiState.todayHub.contextReminders.find { it.id == key.taskId }
                     ?: uiState.activeTasks.find { it.id == key.taskId }
             }
-            val currentRecord = uiState.activeTasks.find { it.id == key.taskId } ?: editingTask
+            val currentRecord = uiState.activeTasks.find { it.id == key.taskId }
+                ?: notesById[key.taskId] ?: editingTask
+            val targets = remember(notes, uiState.activeTasks, catalog.people, catalog.assets, catalog.projects) {
+                notes.map { NoteTarget(NoteLinkKind.NOTE, it.id, it.title) } +
+                    uiState.activeTasks.filter { it.kind == LifeItemKind.TASK }
+                        .map { NoteTarget(NoteLinkKind.TASK, it.id, it.title) } +
+                    catalog.people.map { NoteTarget(NoteLinkKind.PERSON, it.id, it.displayName) } +
+                    catalog.assets.map { NoteTarget(NoteLinkKind.ASSET, it.id, it.displayName) } +
+                    catalog.projects.map { NoteTarget(NoteLinkKind.PROJECT, it.id, it.title) }
+            }
             var showDecisionNote by rememberSaveable(key.taskId) { mutableStateOf(false) }
             var showSplitWork by rememberSaveable(key.taskId) { mutableStateOf(false) }
             val workParts = uiState.activeTasks.filter { it.workPartSourceId == key.taskId }
-            val openRelated = { task: Task ->
-                navigator.popEditorIfPresent()
-                navigator.navigate(EditTaskRoute(task.id))
-                onAction(TaskUserAction.ShowEditTaskDialog(task))
-            }
+            val openRelated = openLinkedRecord
             AddTaskScreen(
                 onBack = dropUnlessResumed {
                     navigator.goBack()
@@ -684,6 +700,25 @@ fun ReminderNavHost(
                 },
                 onSaveTask = { onAction(TaskUserAction.UpdateTask(it)) },
                 recordTools = {
+                    if (currentRecord != null) {
+                        NoteLinkTools(
+                            currentRecord, noteLinks, targets, uiState.activeTasks, noteLinkModel,
+                        ) { target ->
+                            when (target.kind) {
+                                NoteLinkKind.NOTE -> notesById[target.id]?.let(openRelated)
+                                NoteLinkKind.TASK -> uiState.activeTasks.find { it.id == target.id }?.let(openRelated)
+                                NoteLinkKind.PERSON, NoteLinkKind.ASSET, NoteLinkKind.PROJECT -> {
+                                    navigator.popEditorIfPresent()
+                                    onAction(TaskUserAction.HideTaskEditor)
+                                    navigator.navigate(when (target.kind) {
+                                        NoteLinkKind.PERSON -> PeopleRoute(target.id)
+                                        NoteLinkKind.ASSET -> AssetsRoute(target.id)
+                                        else -> ProjectsRoute(target.id)
+                                    })
+                                }
+                            }
+                        }
+                    }
                     if (currentRecord != null && workParts.isEmpty() && TaskPlanningRules.canSplit(currentRecord)) {
                         TextButton(onClick = { showSplitWork = true }) {
                             Text(stringResource(R.string.task_planning_split))
@@ -761,6 +796,7 @@ fun ReminderNavHost(
                         ),
                     )
                 },
+                onSaveVoiceNote = { name, bytes -> onSaveVoiceNote(key.taskId, name, bytes) },
                 onDeleteAttachment = { id ->
                     onAction(TaskUserAction.DeleteAttachment(id))
                 },

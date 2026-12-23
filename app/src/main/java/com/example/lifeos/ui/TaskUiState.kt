@@ -97,6 +97,7 @@ data class TaskUiState(
     val userMessage: TaskUserMessage? = null,
     val weeklyDistribution: WeeklyDistributionState? = null,
     val dayRecovery: DayRecoveryState? = null,
+    val inboxWrite: InboxWriteState = InboxWriteState(),
     val planDailyCapacityMinutes: Int = DailyCapacityCalculator.DEFAULT_AVAILABLE_MINUTES,
 ) {
     val filteredTasks: List<Task>

@@ -455,15 +455,15 @@ private fun AddTaskPlacePicker(
     ) {
         placeChoices.forEach { place ->
             FilterChip(
-                selected = state.placeKey == place.key,
+                selected = state.locationPlaceKey == place.key,
                 onClick = { state.placeKey = place.key },
                 enabled = placeChipEnabled(place, preferences),
                 label = { Text(place.label) },
             )
         }
     }
-    val selectedPlace = places.firstOrNull { it.key == state.placeKey }
-    if (selectedPlaceMissing(selectedPlace, state.placeKey, preferences)) {
+    val selectedPlace = places.firstOrNull { it.key == state.locationPlaceKey }
+    if (selectedPlaceMissing(selectedPlace, state.locationPlaceKey, preferences)) {
         Text(
             text = stringResource(R.string.context_place_missing),
             style = MaterialTheme.typography.bodySmall,
@@ -476,6 +476,29 @@ private fun AddTaskPlacePicker(
         )
     } else {
         Spacer(modifier = Modifier.height(8.dp))
+    }
+}
+
+@Composable
+internal fun AddTaskSavedPlaceSection(state: AddTaskEditorState, places: List<Place>) {
+    if (places.isEmpty() && state.placeKey == null) return
+    Text(
+        text = stringResource(R.string.context_place_label),
+        style = MaterialTheme.typography.titleSmall,
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(
+            selected = state.placeKey == null,
+            onClick = { state.placeKey = null },
+            label = { Text(stringResource(R.string.saved_place_none)) },
+        )
+        places.forEach { place ->
+            FilterChip(
+                selected = state.placeKey == place.key,
+                onClick = { state.placeKey = place.key },
+                label = { Text(place.label) },
+            )
+        }
     }
 }
 

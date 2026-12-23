@@ -21,6 +21,8 @@ class UpdateTaskUseCaseTest {
         val existing = repository.insertTask(
             Task(
                 title = "One-off",
+                placeKey = "work",
+                placeLabel = "Ofis",
                 date = LocalDate.of(2026, 1, 1),
                 categoryId = 1L,
                 isRepeating = false,
@@ -47,6 +49,8 @@ class UpdateTaskUseCaseTest {
             )
         )
 
+        assertEquals(existing.placeKey, result.task.placeKey)
+        assertEquals(existing.placeLabel, result.task.placeLabel)
         assertEquals(existing.id, result.task.seriesId)
         assertTrue(result.task.isRepeating)
         assertTrue(result.newOccurrences.isNotEmpty())

@@ -25,7 +25,12 @@ class AttachmentFileStore @Inject constructor(
             val relativePath = newRelativePath(displayName)
             val target = File(context.filesDir, relativePath)
             target.parentFile?.mkdirs()
-            target.writeBytes(bytes)
+            try {
+                target.writeBytes(bytes)
+            } catch (failure: Exception) {
+                target.delete()
+                throw failure
+            }
             StoredFile(relativePath = relativePath, sizeBytes = bytes.size.toLong())
         }
 

@@ -38,6 +38,9 @@ class AddTaskUseCaseTest {
                 remindBeforeOffsets = listOf(0),
                 categoryId = 1L,
                 isStarred = true,
+                placeKey = "work",
+                placeLabel = "Ofis",
+                latitude = 41.1,
                 subtasks = listOf(
                     SubTask(id = "1", title = "  store  "),
                     SubTask(id = "2", title = "   ")
@@ -47,6 +50,9 @@ class AddTaskUseCaseTest {
 
         assertEquals(1, repository.inserted.size)
         assertEquals("Buy milk", result.primary.title)
+        assertEquals("work", result.primary.placeKey)
+        assertEquals("Ofis", result.primary.placeLabel)
+        assertNull(result.primary.latitude)
         assertEquals(RepeatType.NONE, result.primary.repeatType)
         assertEquals(listOf(SubTask(id = "1", title = "store")), result.primary.subtasks)
         assertEquals(0, result.primary.manualOrder)

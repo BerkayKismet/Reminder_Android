@@ -30,6 +30,8 @@ fun LifeReviewDialog(
     if (!state.isReviewing) {
         LifeReviewReportDialog(
             review = review,
+            state = state,
+            onAction = onAction,
             categories = categories,
             onStart = { onAction(TaskUserAction.StartLifeReviewQueue) },
             onDismiss = dismiss,

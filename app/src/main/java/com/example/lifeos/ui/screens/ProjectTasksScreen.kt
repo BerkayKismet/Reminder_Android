@@ -66,6 +66,8 @@ internal fun ProjectTasksScreen(
     project: Project,
     tasks: List<Task>,
     linkableTasks: List<Task>,
+    linkedNotes: List<Task>,
+    onOpenNote: (Task) -> Unit,
     people: List<Person>,
     planning: ProjectPlanningViewModel,
     onOpenProject: (Long) -> Unit,
@@ -75,6 +77,7 @@ internal fun ProjectTasksScreen(
     onOpenTask: (Task) -> Unit,
     onMoveTask: (Long, ProjectTaskColumn, Boolean) -> Unit,
 ) {
+    var showLinkedNotes by rememberSaveable { mutableStateOf(false) }
     var showProjectNotes by rememberSaveable { mutableStateOf(false) }
     var addingDecisionNote by rememberSaveable { mutableStateOf(false) }
     var showBoard by rememberSaveable { mutableStateOf(true) }
@@ -136,6 +139,11 @@ internal fun ProjectTasksScreen(
             }
 
             ProjectPlanningActions(project, tasks, planning, onOpenTask, onOpenProject)
+            if (linkedNotes.isNotEmpty()) {
+                TextButton(onClick = { showLinkedNotes = true }) {
+                    Text(stringResource(R.string.note_link_backlinks))
+                }
+            }
 
             if (showBoard) {
                 LazyRow(
@@ -178,6 +186,25 @@ internal fun ProjectTasksScreen(
         }
     }
 
+    if (showLinkedNotes) {
+        AlertDialog(
+            onDismissRequest = { showLinkedNotes = false },
+            title = { Text(stringResource(R.string.note_link_backlinks)) },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 280.dp)) {
+                    items(linkedNotes, key = Task::id) { note ->
+                        TextButton(onClick = {
+                            showLinkedNotes = false
+                            onOpenNote(note)
+                        }) { Text(note.title) }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLinkedNotes = false }) { Text(stringResource(R.string.ok)) }
+            },
+        )
+    }
     if (showProjectNotes) {
         val notes = tasks.filter { it.kind == LifeItemKind.NOTE }
         AlertDialog(

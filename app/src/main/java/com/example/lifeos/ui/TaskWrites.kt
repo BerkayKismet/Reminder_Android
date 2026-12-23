@@ -535,6 +535,27 @@ class TaskWrites @Inject constructor(
         )
     }
 
+    suspend fun movePreparationToEvening(task: Task): TaskWriteOutcome {
+        val move = try {
+            rescheduleTaskDateUseCase.movePreparationToEvening(task)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        } ?: return TaskWriteOutcome(message = TaskUserMessage.TaskUpdateFailed)
+
+        if (move.before.date != move.after.date && move.after.hasNotification) {
+            syncAlarmsAfterReschedule(listOf(move.after))
+        }
+        return TaskWriteOutcome(
+            message = TaskUserMessage.TaskRescheduled(),
+            reloadDates = true,
+            refreshStats = true,
+            refreshWidget = true,
+            syncGeofences = true,
+        )
+    }
+
     suspend fun rescheduleThisEvening(taskId: Long): TaskWriteOutcome {
         val updated = rescheduleTaskDateUseCase.toThisEvening(taskId) ?: return TaskWriteOutcome()
         syncAlarmsAfterReschedule(listOf(updated))
@@ -1126,6 +1147,19 @@ class TaskWrites @Inject constructor(
                 }
             },
         ) { TaskWriteOutcome(message = TaskUserMessage.AttachmentAddFailed) }
+    }
+
+    suspend fun saveVoiceNote(taskId: Long, displayName: String, bytes: ByteArray): Boolean {
+        val task = taskRepository.getTaskById(taskId)
+        if (task?.kind != LifeItemKind.NOTE || task.deletedAt != null) return false
+        return addAttachmentUseCase(
+            AddAttachmentParams(
+                displayName = displayName,
+                mimeType = "audio/mp4",
+                bytes = bytes,
+                taskId = taskId,
+            ),
+        ) != null
     }
 
     suspend fun deleteAttachment(attachmentId: Long): TaskWriteOutcome {

@@ -41,7 +41,9 @@ internal class AddTaskEditorState {
         MedicationDoseCalculator.DEFAULT_WINDOW_MINUTES.toString(),
     )
     var contextTrigger by mutableStateOf(ContextTriggerType.ARRIVE)
-    var placeKey by mutableStateOf(SavedPlaceKeys.HOME)
+    var placeKey by mutableStateOf<String?>(null)
+    val locationPlaceKey: String
+        get() = placeKey ?: SavedPlaceKeys.HOME
     var contextTag by mutableStateOf<String?>(null)
     var tags by mutableStateOf<List<String>>(emptyList())
     var tagDraft by mutableStateOf("")
@@ -159,7 +161,7 @@ internal class AddTaskEditorState {
             ).toString()
         contextTrigger = draft.contextTrigger.takeIf { it != ContextTriggerType.NONE }
             ?: ContextTriggerType.ARRIVE
-        placeKey = draft.placeKey ?: SavedPlaceKeys.HOME
+        placeKey = draft.placeKey
         contextTag = draft.contextTag
         tags = TaskTagRules.normalizeList(draft.tags)
         tagDraft = ""
@@ -273,11 +275,10 @@ internal class AddTaskEditorState {
         val timedKind = (itemKind != LifeItemKind.HABIT) &&
             (itemKind != LifeItemKind.NOTE) &&
             !isContextReminder
-        val resolvedPlace = resolveReminderPlace(
-            isLocationReminder = isLocationReminder,
-            places = places,
-            preferences = preferences,
-        )
+        val reminderPlace = if (isLocationReminder) resolveReminderPlace(places, preferences) else null
+        val savedPlaceKey = placeKey.takeIf { itemKind == LifeItemKind.TASK || itemKind == LifeItemKind.EVENT }
+        val savedPlaceLabel = places.firstOrNull { it.key == savedPlaceKey }?.label
+            ?: editingTask?.takeIf { it.placeKey == savedPlaceKey }?.placeLabel
         return AddTaskForm(
             title = taskItem.trim(),
             description = description.trim(),
@@ -332,10 +333,10 @@ internal class AddTaskEditorState {
                 ContextTags.normalize(contextTag)
             },
             tags = TaskTagRules.normalizeList(tags),
-            placeKey = resolvedPlace?.key,
-            placeLabel = resolvedPlace?.label,
-            latitude = resolvedPlace?.latitude,
-            longitude = resolvedPlace?.longitude,
+            placeKey = reminderPlace?.key ?: savedPlaceKey,
+            placeLabel = reminderPlace?.label ?: savedPlaceLabel,
+            latitude = reminderPlace?.latitude,
+            longitude = reminderPlace?.longitude,
             geofenceRadiusMeters = editingTask?.geofenceRadiusMeters ?: 150,
             wifiSsid = if (isWifiReminder) {
                 wifiSsid.trim().trim('"').takeIf { it.isNotEmpty() }
@@ -367,6 +368,7 @@ internal class AddTaskEditorState {
     }
 
     private fun reminderPlaceReady(places: List<Place>, preferences: UserPreferences): Boolean {
+        val placeKey = locationPlaceKey
         val selected = places.firstOrNull { it.key == placeKey }
         return selected?.hasCoordinates == true ||
             (placeKey == SavedPlaceKeys.HOME &&
@@ -378,11 +380,10 @@ internal class AddTaskEditorState {
     }
 
     private fun resolveReminderPlace(
-        isLocationReminder: Boolean,
         places: List<Place>,
         preferences: UserPreferences,
-    ): PlaceSnapshot? {
-        if (!isLocationReminder) return null
+    ): PlaceSnapshot {
+        val placeKey = locationPlaceKey
         val matchedPlace = places.firstOrNull { it.key == placeKey }
         return when {
             matchedPlace != null -> PlaceSnapshot(
@@ -457,7 +458,7 @@ internal fun createAddTaskEditorState(
         editingTask?.doseWindowMinutes ?: MedicationDoseCalculator.DEFAULT_WINDOW_MINUTES
         ).toString()
     state.contextTrigger = editingTask?.contextTrigger ?: ContextTriggerType.ARRIVE
-    state.placeKey = editingTask?.placeKey ?: SavedPlaceKeys.HOME
+    state.placeKey = editingTask?.placeKey
     state.contextTag = editingTask?.contextTag
     state.tags = TaskTagRules.normalizeList(editingTask?.tags.orEmpty())
     state.tagDraft = ""

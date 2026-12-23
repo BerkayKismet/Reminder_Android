@@ -42,6 +42,24 @@ class UpsertJournalEntryUseCaseTest {
     }
 
     @Test
+    fun editingPastDateUpdatesOnlyItsEntry() = runBlocking {
+        val repo = FakeJournalRepository()
+        val upsert = UpsertJournalEntryUseCase(repo)
+        val recentDate = LocalDate.of(2026, 12, 10)
+        val pastDate = LocalDate.of(2024, 6, 15)
+        val recent = upsert(UpsertJournalEntryParams(entryDate = recentDate, body = "Yeni kayıt"))
+        val past = upsert(UpsertJournalEntryParams(entryDate = pastDate, body = "Eski kayıt"))
+
+        val edited = upsert(UpsertJournalEntryParams(entryDate = pastDate, body = "Düzenlendi"))
+
+        assertEquals(past?.id, edited?.id)
+        assertEquals(pastDate, edited?.entryDate)
+        assertEquals("Düzenlendi", repo.getEntryForDate(pastDate)?.body)
+        assertEquals(recent, repo.getEntryForDate(recentDate))
+        assertEquals(2, repo.entries.size)
+    }
+
+    @Test
     fun blankBody_returnsNull() = runBlocking {
         val useCase = UpsertJournalEntryUseCase(FakeJournalRepository())
         val saved = useCase(UpsertJournalEntryParams(body = "   "))

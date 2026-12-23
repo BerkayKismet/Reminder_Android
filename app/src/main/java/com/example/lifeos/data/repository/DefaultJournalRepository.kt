@@ -1,9 +1,12 @@
 package com.example.lifeos.data.repository
 
-import com.example.lifeos.data.local.dao.JournalEntryDao
+import androidx.room.withTransaction
+import com.example.lifeos.data.local.TaskDatabase
 import com.example.lifeos.data.mapper.toDomain
 import com.example.lifeos.data.mapper.toEntity
 import com.example.lifeos.domain.model.JournalEntry
+import com.example.lifeos.domain.model.RecordText
+import com.example.lifeos.domain.model.recordTextChange
 import com.example.lifeos.domain.repository.JournalRepository
 import java.time.LocalDate
 import javax.inject.Inject
@@ -13,8 +16,9 @@ import kotlinx.coroutines.flow.map
 
 @Singleton
 class DefaultJournalRepository @Inject constructor(
-    private val journalEntryDao: JournalEntryDao,
+    private val database: TaskDatabase,
 ) : JournalRepository {
+    private val journalEntryDao = database.journalEntryDao()
 
     override fun observeEntryForDate(date: LocalDate): Flow<JournalEntry?> =
         journalEntryDao.observeEntryForDate(date).map { it?.toDomain() }
@@ -31,21 +35,25 @@ class DefaultJournalRepository @Inject constructor(
     override suspend fun getEntryForDate(date: LocalDate): JournalEntry? =
         journalEntryDao.getEntryForDate(date)?.toDomain()
 
-    override suspend fun upsertEntry(entry: JournalEntry): Long {
-        return if (entry.id > 0) {
-            journalEntryDao.updateEntry(entry.toEntity())
-            entry.id
-        } else {
-            val existing = journalEntryDao.getEntryForDate(entry.entryDate)
-            if (existing != null) {
-                journalEntryDao.updateEntry(
-                    entry.copy(id = existing.id, createdAt = existing.createdAt).toEntity(),
-                )
-                existing.id
-            } else {
-                journalEntryDao.insertEntry(entry.toEntity())
-            }
+    override suspend fun upsertEntry(entry: JournalEntry): Long = database.withTransaction {
+        val incoming = entry.toEntity()
+        val stored = if (entry.id > 0) journalEntryDao.getEntryById(entry.id)
+        else journalEntryDao.getEntryForDate(entry.entryDate)
+
+        if (stored == null) {
+            if (entry.id > 0) return@withTransaction entry.id
+            return@withTransaction journalEntryDao.insertEntry(incoming)
         }
+
+        val revisions = stored.toDomain().textRevisions.recordTextChange(
+            previous = RecordText(stored.body),
+            next = RecordText(incoming.body),
+            replacedAt = System.currentTimeMillis(),
+        )
+        journalEntryDao.updateEntry(
+            entry.copy(id = stored.id, createdAt = stored.createdAt, textRevisions = revisions).toEntity(),
+        )
+        stored.id
     }
 
     override suspend fun deleteEntry(entry: JournalEntry) {

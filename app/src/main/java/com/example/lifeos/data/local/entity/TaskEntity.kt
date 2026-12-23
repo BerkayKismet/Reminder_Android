@@ -131,4 +131,7 @@ data class TaskEntity(
     val workPartSourceId: Long? = null,
     val mutedPlanningSuggestion: String? = null,
     val repeatOptions: String? = null,
+    val notebookId: Long? = null,
+    @ColumnInfo(defaultValue = "0") val isNotePinned: Boolean = false,
+    @ColumnInfo(defaultValue = "'[]'") val textRevisionsJson: String = "[]",
 )

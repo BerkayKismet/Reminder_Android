@@ -86,6 +86,7 @@ fun TodayHubSection(
     onPostponeThisEvening: (Task) -> Unit = {},
     onPlanUndatedToday: (Task) -> Unit = {},
     onPlanUndatedTomorrow: (Task) -> Unit = {},
+    onProcessUndatedInbox: (() -> Unit)? = null,
     onRescheduleOverdueToToday: () -> Unit = {},
     onRescheduleOverdueToTomorrow: () -> Unit = {},
     onOpenWeeklyDistribution: (() -> Unit)? = null,
@@ -94,6 +95,7 @@ fun TodayHubSection(
     onOpenAssets: () -> Unit = {},
     onCreateMaintenanceReminder: (Long) -> Unit = {},
     onOpenJournal: () -> Unit = {},
+    onOpenNotebooks: (() -> Unit)? = null,
     onOpenLifeReview: (() -> Unit)? = null,
     weeklyInsightTitle: String? = null,
     weeklyInsightBody: String? = null,
@@ -105,6 +107,7 @@ fun TodayHubSection(
     lastBackupAtEpochMillis: Long? = null,
     onPostponeBackupReminder: () -> Unit = {},
     onMuteBackupReminder: () -> Unit = {},
+    onOpenPlaceOuting: (() -> Unit)? = null,
     showEveningWindDownCard: Boolean = false,
     onOpenEveningWindDown: () -> Unit = {},
     todayFocus: TodayFocusState? = null,
@@ -161,6 +164,12 @@ fun TodayHubSection(
 
         PersonalRoutineEntry()
 
+        if (onOpenPlaceOuting != null) {
+            TextButton(onClick = onOpenPlaceOuting) {
+                Text(stringResource(R.string.place_outing_title))
+            }
+        }
+
         if (showTodayDone) {
             TodayHubCard(title = stringResource(R.string.today_done_title)) {
                 TodayBodyText(stringResource(R.string.today_done_body))
@@ -213,6 +222,7 @@ fun TodayHubSection(
             onTaskClick = onTaskClick,
             onPlanToday = onPlanUndatedToday,
             onPlanTomorrow = onPlanUndatedTomorrow,
+            onProcessInbox = onProcessUndatedInbox,
         )
 
         TodayContactAndMaintenanceSections(
@@ -249,6 +259,10 @@ fun TodayHubSection(
             onPostponeTomorrow = onPostponeTomorrow,
             onPostponeThisEvening = onPostponeThisEvening,
         )
+
+        if (onOpenNotebooks != null) {
+            TextButton(onClick = onOpenNotebooks) { Text(stringResource(R.string.notebooks_title)) }
+        }
 
         TodayNotesAndRemindersSections(
             notes = hub.inboxNotes,
@@ -692,11 +706,15 @@ private fun TodayUndatedInboxSection(
     onTaskClick: (Task) -> Unit,
     onPlanToday: (Task) -> Unit,
     onPlanTomorrow: (Task) -> Unit,
+    onProcessInbox: (() -> Unit)?,
 ) {
     if (tasks.isEmpty()) return
     TodayHubBlock(
         title = stringResource(R.string.undated_inbox_section) + " · ${tasks.size}",
     ) {
+        onProcessInbox?.let {
+            TextButton(onClick = it) { Text(stringResource(R.string.inbox_process_open)) }
+        }
         tasks.forEach { task ->
             val category = categories.find { it.id == task.categoryId }
             Row(

@@ -16,12 +16,16 @@ import com.example.lifeos.domain.contacts.ContactsGateway
 import com.example.lifeos.data.health.HealthConnectClientGateway
 import com.example.lifeos.data.ocr.MlKitReceiptTextRecognizer
 import com.example.lifeos.data.repository.DefaultAssetRepository
+import com.example.lifeos.data.preferences.DefaultJournalTemplateRepository
 import com.example.lifeos.data.repository.DefaultAttachmentRepository
 import com.example.lifeos.data.repository.DefaultCategoryRepository
 import com.example.lifeos.data.repository.DefaultExpenseRepository
 import com.example.lifeos.data.repository.DefaultGoalRepository
 import com.example.lifeos.data.repository.DefaultHabitRepository
 import com.example.lifeos.data.repository.DefaultJournalRepository
+import com.example.lifeos.data.repository.DefaultNotebookRepository
+import com.example.lifeos.data.backup.SafMarkdownDocumentWriter
+import com.example.lifeos.domain.repository.MarkdownDocumentWriter
 import com.example.lifeos.data.repository.DefaultPersonalRoutineRepository
 import com.example.lifeos.data.repository.DefaultPersonRepository
 import com.example.lifeos.data.repository.DefaultPlaceRepository
@@ -44,6 +48,10 @@ import com.example.lifeos.domain.repository.FocusSessionRepository
 import com.example.lifeos.domain.repository.GoalRepository
 import com.example.lifeos.domain.repository.HabitRepository
 import com.example.lifeos.domain.repository.JournalRepository
+import com.example.lifeos.data.repository.DefaultNoteLinkRepository
+import com.example.lifeos.domain.repository.NoteLinkRepository
+import com.example.lifeos.domain.repository.NotebookRepository
+import com.example.lifeos.domain.repository.JournalTemplateRepository
 import com.example.lifeos.domain.repository.PersonalRoutineRepository
 import com.example.lifeos.domain.repository.PersonRepository
 import com.example.lifeos.domain.repository.PlaceRepository
@@ -154,9 +162,25 @@ abstract class RepositoryModule {
 
     @Binds
     @Singleton
+    abstract fun bindNotebookRepository(impl: DefaultNotebookRepository): NotebookRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindNoteLinkRepository(impl: DefaultNoteLinkRepository): NoteLinkRepository
+
+    @Binds
+    abstract fun bindMarkdownDocumentWriter(impl: SafMarkdownDocumentWriter): MarkdownDocumentWriter
+
+    @Binds
+    @Singleton
     abstract fun bindJournalRepository(
         impl: DefaultJournalRepository,
     ): JournalRepository
+
+    @Binds
+    abstract fun bindJournalTemplateRepository(
+        impl: DefaultJournalTemplateRepository,
+    ): JournalTemplateRepository
 
     @Binds
     @Singleton

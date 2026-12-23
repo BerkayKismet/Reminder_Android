@@ -329,7 +329,7 @@ interface TaskDao {
         """
         SELECT * FROM tasks
         WHERE kind = 'NOTE' AND isArchived = 0 AND deletedAt IS NULL
-        ORDER BY createdAt DESC
+        ORDER BY isNotePinned DESC, createdAt DESC, id DESC
         """,
     )
     fun observeInboxNotes(): Flow<List<TaskEntity>>
@@ -338,7 +338,7 @@ interface TaskDao {
         """
         SELECT * FROM tasks
         WHERE kind = 'NOTE' AND isArchived = 0 AND deletedAt IS NULL
-        ORDER BY createdAt DESC
+        ORDER BY isNotePinned DESC, createdAt DESC, id DESC
         """,
     )
     suspend fun getInboxNotes(): List<TaskEntity>

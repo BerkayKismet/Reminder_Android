@@ -25,46 +25,13 @@ LifeOS’un amacı, aklıma geleni kaydetmekten günün planını değiştirmeye
 
 | Öncelik | Kullanıcı ihtiyacı | Bölüm ve ilk açık paket |
 | --- | --- | --- |
-| P1 | Soru sorayım, önerinin nedenini göreyim ve günümü yeniden planlayayım | [Günlük asistan · AH-A](#ah) |
 | P1 | Araçlara kolay ulaşayım, verilerimi kaybetmeden cihaz değiştireyim | [Kişiselleştirme · AF-A](#af) ve AF-B, [kurtarma · AG-C](#ag) ve AG-D |
-| P1 | Bilgiyi bulayım ve işe dönüştüreyim | [Notlar ve günlük · Y-A](#y) |
+| P1 | Bilgiyi bulayım ve işe dönüştüreyim | [Notlar ve günlük · Y-D](#y) |
 | P2 | Ailemle neyi paylaştığımı yöneteyim | [İnsanlar ve aile · Z-A](#z) |
 | P2 | Evi, alışverişi ve bütçeyi birlikte yöneteyim | [Envanter · AA-A](#aa), [mutfak · AB-A](#ab), [bütçe · AC-A](#ac) |
 | P2 | Sağlığımı, öğrenmemi, işimi ve seyahatlerimi takip edeyim | [Kişisel takip · AD-A](#ad), [okul, iş ve seyahat · AE-A](#ae) |
 | P2 | Sık yaptığım işlemleri hızlandırayım | P1 dışında kalan [kişiselleştirme · AF-C](#af) ve [otomasyon · AG-A](#ag) paketleri |
 
-<a id="ah"></a>
-
-### AH — Günlük asistan ve yeniden planlama
-
-“Şimdi ne?”, Bugün odak, boşluk bulma ve Haftaya dağıt aynı planı kullansın. Sorular mevcut aramadan, değişiklikler ilgili kaydın önizlemesinden ilerlesin. Örnek sorular internet veya model indirme gerektirmesin.
-
-- [x] **AH-A · Şimdi ne? önerisini odak seçimimle uyumlu hale getir** —
-  Uygun bir işi sabitlediğimde daha yüksek puanlı bir görev onu geçmez. Diğer öneriler süre ve enerji seçimime uyar. Önkoşulu açık bir iş, gecikmiş olsa bile önerilmez. Engelini görebilirim. Uygun görev yoksa filtreleri gevşetebilir veya sıradaki alışkanlığı açabilirim.
-
-- [x] **AH-B · Aramada Türkçe soruları kayıtlarıyla yanıtla** —
-  “Bu hafta kimden yanıt bekliyorum?” ve “Yarın 45 dakikalık boşluğum ne zaman?” sorularında anlaşılan tarih aralığını, kişi veya süreyi düzeltebilirim. Sonuç ilgili bekleme kaydını veya Plan’daki boşluğu açar. Anlaşılmayan soruda metin normal aramada kalır, kayıt oluşmaz.
-
-- [x] **AH-C · Bulduğum kayıt üzerinde Türkçe komutla işlem yap** · Önkoşul **AH-B** —
-  “Sunumu yarın 14.00’e taşı” dediğimde aynı başlıklı iki görev varsa birini seçerim. Eski ve yeni plan saatini, bildirim etkisini ve olası çakışmayı görürüm. Onayla yalnız seçilen kayıt taşınır, teslim tarihi korunur. İşlemi geri alabilirim.
-
-- [x] **AH-D · Haftalık uygun saatlerimi ve istisnaları belirle** —
-  Plan’da hafta içi iki çalışma aralığı, pazar için sıfır kapasite ve tek bir pazar için 60 dakikalık istisna tanımlayabilirim. Boşluk arama, saat önerisi ve Haftaya dağıt bu sınırları uygular. Tercih girmediysem mevcut varsayılanlar korunur.
-
-- [x] **AH-E · Gün aksadığında kalan işleri yeniden yerleştir** · Önkoşul **AH-D** —
-  Toplantıyı uzattığımda çakışan tek seferlik işleri ve kalan boşlukları Plan’da görürüm. Yalnız seçtiğim işler taşınır. Sabitlediğim işler ve etkinlikler yerinde kalır. Teslime kadar sığmayan veya önkoşulu açık işler gerekçesiyle ayrı görünür. Önizleme eskirse seçimlerimi kaybetmeden yenileyebilirim.
-
-- [ ] **AH-F · Gelen kutusunu sırayla işle** —
-  Bugün’den tarihsiz kayıtları tek tek planlayabilir, projeye ekleyebilir, yanıt beklemeye alabilir veya geçebilirim. İşlenen kayıt çoğalmaz. Yarıda çıkınca ilk işlenmemiş kayda dönerim. Yazma hatasında metin ve seçimlerim korunur.
-
-- [ ] **AH-G · Haftalık değerlendirmeden hedefe zaman ayır** · İlgili paket **AH-D** —
-  Haftalık özette bir hedef için gereken tempoyu, bağlı projedeki planlanmış işleri ve kaydettiğim odak süresini görürüm. Örneğin üç çalışma beklediğim hafta iki oturum planlıysa üçüncü oturum için boş saat seçebilirim. Planlanan oturum, tamamlanmadan gerçekleşen ilerlemeye yazılmaz.
-
-- [ ] **AH-H · Akşam kapanışında yarının hazırlıklarını göster** —
-  Yarınki ilk etkinliğin bağlı işlerini, teslimi yaklaşan ama planlanmamış görevleri ve takip tarihi gelen sözleri tek listede görürüm. Aynı görev iki koşula uyuyorsa iki gerekçe tek satırda görünür. Hazırlığı bu akşama alabilir veya öneriyi geçebilirim. Kendiliğinden yeni bildirim kurulmaz.
-
-- [ ] **AH-I · Dışarı çıkmadan aynı yerdeki işleri bir araya getir** —
-  Kayıtlı bir yer seçtiğimde oraya bağlı açık işleri ve o yerdeki etkinlikleri birlikte görebilirim. Örneğin iş yerindeki toplantıdan önce teslim edilecek evrakı seçip hazırlık listeme ekleyebilirim. Konum izni olmadan da yer seçebilirim. Aynı işi iki kez seçmek ikinci görev oluşturmaz.
 
 <a id="y"></a>
 
@@ -72,19 +39,19 @@ LifeOS’un amacı, aklıma geleni kaydetmekten günün planını değiştirmeye
 
 Yazdığım bir şeyi aylar sonra bağlamıyla bulabileyim. Günlük kişisel kalsın.
 
-- [ ] **Y-A · Günlük arşivinde tarihe göre ara ve şablonla yaz** (Y1, Y2) —
+- [x] **Y-A · Günlük arşivinde tarihe göre ara ve şablonla yaz** (Y1, Y2) —
   Takvimden geçmiş bir günü açıp yazabilir ve düzenleyebilirim. Günlük içinde arama yapınca sonuç doğru tarihe gider. Kendi sorularımı veya boş sayfayı seçebilirim. Şablon değişince eski yazılar korunur.
 
-- [ ] **Y-B · Notları defterlerde düzenle, seçilen not ve günlükleri Markdown olarak aktar** (Y3, Y10) —
+- [x] **Y-B · Notları defterlerde düzenle, seçilen not ve günlükleri Markdown olarak aktar** (Y3, Y10) —
   Notları defterlere ayırabilir, sabitleyebilir ve arşivleyebilirim. Defteri kaldırırken notları başka yere taşıyabilirim. Seçtiğim notları ve tarih aralığındaki günlüğü okunabilir Markdown olarak dışa aktarabilirim. Özel içerik açıkça seçilmeden pakete girmez.
 
-- [ ] **Y-C · Çift yönlü not bağlantıları kur ve seçili satırlardan iş oluştur** (Y5, Y4) —
+- [x] **Y-C · Çift yönlü not bağlantıları kur ve seçili satırlardan iş oluştur** (Y5, Y4) —
   Nota kişi, görev, proje, varlık veya başka bir not bağlayabilirim. Hedefte geri bağlantı görünür, bağ kaldırılınca iki kayıt da kalır. Seçili satırları görev ya da alt göreve dönüştürebilirim. Kaynak metin korunur ve oluşturulan kayıttan nota dönebilirim.
 
-- [ ] **Y-D · Not ve günlük sürümlerini karşılaştır ve geri yükle** (Y6) —
+- [x] **Y-D · Not ve günlük sürümlerini karşılaştır ve geri yükle** (Y6) —
   Not veya günlükte eski metni güncel sürümle karşılaştırabilirim. Geri yükleme öncesindeki sürüme tekrar dönebilirim.
 
-- [ ] **Y-E · Sesli not kaydet, dinle ve sil** (Y7) —
+- [x] **Y-E · Sesli not kaydet, dinle ve sil** (Y7) —
   Ses kaydını dinleyip saklayabilir veya silebilirim. Mikrofon izni verilmezse yazıyla devam edebilirim.
 
 - [ ] **Y-F · Ekleri bağlı kayıttan önizle** (Y9) —

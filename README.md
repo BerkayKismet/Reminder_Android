@@ -4,16 +4,16 @@ Kapsamlı kişisel yaşam işletim sistemi. Görev, alışkanlık, etkinlik, hat
 
 Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 
-**Room 26** · **JSON yedek v40** · [Veri geçişleri ve G1 eşitleme](docs/data-backup-sync.md)
+**Room 29** · **JSON yedek v43** · [Veri geçişleri ve G1 eşitleme](docs/data-backup-sync.md)
 
 ## Özellikler
 
 | Konu | Kapsam |
 | --- | --- |
-| [Kayıt, arama ve düzenleme](docs/features/tasks.md) | Görevler, hızlı ekleme, Türkçe arama soruları ve plan taşıma komutları, etiketler, taslaklar ve çöp kutusu |
+| [Kayıt, arama ve düzenleme](docs/features/tasks.md) | Görevler, hızlı ekleme, gelen kutusunu sırayla işleme (AH-F), Türkçe arama soruları ve plan taşıma komutları, etiketler, taslaklar ve çöp kutusu |
 | [Plan ve takvim](docs/features/planning.md) | Tekrarlar, haftalık uygunluk ve tarih istisnaları (AH-D), çakışan işleri yeniden yerleştirme (AH-E), haftalık yük, çalışma parçaları ve kalan süre (X-B, X-F), ICS ve cihaz takvimi |
-| [Bugün, odak ve alışkanlıklar](docs/features/focus.md) | Karşılama, odak seçimi (X-A), odakla uyumlu Şimdi ne? önerisi (AH-A), alışkanlık takvimi, miktar takibi ve tarih aralığıyla ara verme (X-E), sayaç, kişisel rutinler (X-D) ve kısayollar |
-| [Projeler, hedefler ve notlar](docs/features/projects.md) | Önkoşullar, kararlar, haftalık değerlendirme, günlük ve ekler |
+| [Bugün, odak ve alışkanlıklar](docs/features/focus.md) | Karşılama, odak seçimi (X-A), odakla uyumlu Şimdi ne? önerisi (AH-A), alışkanlık takvimi, miktar takibi ve tarih aralığıyla ara verme (X-E), sayaç, kişisel rutinler (X-D), akşam kapanışında yarının hazırlıkları (AH-H), kayıtlı yere göre dışarı çıkma hazırlığı (AH-I) ve kısayollar |
+| [Projeler, hedefler ve notlar](docs/features/projects.md) | Önkoşullar, kararlar, haftalık değerlendirme ve hedefe zaman ayırma (AH-G), tarihli günlük arşivi, kişisel soru şablonu (Y-A), not defterleri ve seçili Markdown aktarımı (Y-B), çift yönlü not bağlantıları ve satırlardan iş oluşturma (Y-C), not ve günlük sürüm geçmişi (Y-D), sesli not (Y-E), ekler |
 | [İnsanlar, varlıklar, finans ve sağlık](docs/features/areas.md) | Aile panosu, ortak listeler, giderler, ilaçlar ve Health Connect |
 | [Bildirimler, yerler ve widget](docs/features/notifications.md) | Konum, sessiz saatler, günlük özet, Glance ve App Functions |
 | [Veri, yedek ve eşitleme](docs/features/backup-sync.md) | Geri yükleme, G1, depolama, gizlilik ve uygulama kilidi |
@@ -108,6 +108,7 @@ cd Reminder_Android
 | `NEARBY_WIFI_DEVICES` | Wi‑Fi SSID bağlam tetikleri (`neverForLocation`) |
 | `READ_CALENDAR` / `WRITE_CALENDAR` | Opt-in cihaz takvimi senkronu — Ayarlar’dan |
 | `READ_CONTACTS` | Opt-in rehber → İnsanlar import (birleştirme / geri alma) |
+| `RECORD_AUDIO` | Not düzenleyicisinde **Ses kaydet** seçildiğinde mikrofon erişimi |
 | `INTERNET` | Opt-in WebDAV sync — Ayarlar’dan |
 | `health.READ_STEPS` | Opt-in Health Connect adım bağlamı — Ayarlar’dan |
 | `WAKE_LOCK` | Bildirim anında cihazı uyandırma |

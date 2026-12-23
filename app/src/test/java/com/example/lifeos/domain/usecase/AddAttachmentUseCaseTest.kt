@@ -49,6 +49,25 @@ class AddAttachmentUseCaseTest {
         assertEquals("attachments/stored.bin", saved.relativePath)
     }
 
+    @Test
+    fun voiceRecordingIsStoredAndDeletedAsAnAttachmentOfItsNote() = runBlocking {
+        val repository = FakeAttachmentRepository()
+        val recording = requireNotNull(
+            AddAttachmentUseCase(repository)(
+                AddAttachmentParams("Ses.m4a", "audio/mp4", byteArrayOf(1, 2, 3), taskId = 42L),
+            ),
+        )
+
+        assertEquals("audio/mp4", recording.mimeType)
+        assertEquals("Ses.m4a", recording.displayName)
+        assertEquals(3L, recording.sizeBytes)
+        assertEquals(42L, recording.taskId)
+        assertEquals(listOf(recording), repository.getAllAttachments())
+
+        repository.deleteAttachment(recording)
+        assertEquals(emptyList<Attachment>(), repository.getAllAttachments())
+    }
+
     private class FakeAttachmentRepository : AttachmentRepository {
         val attachments = mutableListOf<Attachment>()
         private var nextId = 1L

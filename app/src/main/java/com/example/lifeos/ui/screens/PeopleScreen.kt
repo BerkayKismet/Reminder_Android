@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.example.lifeos.ui.notes.NoteBacklinks
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -72,6 +75,8 @@ fun PeopleScreen(
     onOpenTask: (Task) -> Unit,
     modifier: Modifier = Modifier,
     initialRecordId: Long? = null,
+    linkedNotes: (Long) -> List<Task> = { emptyList() },
+    onOpenNote: (Task) -> Unit = onOpenTask,
 ) {
     val context = LocalContext.current
     var editing by remember { mutableStateOf<Person?>(null) }
@@ -216,6 +221,11 @@ fun PeopleScreen(
                 title = person.displayName,
                 emptyLabel = stringResource(R.string.person_linked_tasks_empty),
                 tasks = linked,
+                notes = linkedNotes(personId),
+                onOpenNote = {
+                    detailPersonId = null
+                    onOpenNote(it)
+                },
                 onDismiss = {
                     if (initialRecordId != null) onBack() else detailPersonId = null
                 },
@@ -412,12 +422,18 @@ internal fun LinkedItemsDialog(
     onDismiss: () -> Unit,
     onOpenTask: (Task) -> Unit,
     sectionLabelRes: Int = R.string.person_linked_tasks,
+    notes: List<Task> = emptyList(),
+    onOpenNote: (Task) -> Unit = onOpenTask,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                NoteBacklinks(notes, onOpenNote)
                 Text(
                     text = stringResource(sectionLabelRes),
                     style = MaterialTheme.typography.labelLarge,

@@ -8,6 +8,7 @@ import com.example.lifeos.domain.model.HabitCompletion
 import com.example.lifeos.domain.model.JournalEntry
 import java.time.LocalDate
 import java.util.Base64
+import com.example.lifeos.data.mapper.TextRevisionJson
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -53,6 +54,7 @@ internal object BackupRecordJson {
                         id = obj.optLong("id", 0L),
                         entryDate = entryDate,
                         body = body,
+                        textRevisions = TextRevisionJson.decode(obj.optJSONArray("textRevisions")),
                         createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
                         updatedAt = obj.optLong("updatedAt", System.currentTimeMillis()),
                     ),
@@ -175,6 +177,7 @@ internal object BackupRecordJson {
             .put("id", entry.id)
             .put("entryDate", entry.entryDate.toString())
             .put("body", entry.body)
+            .put("textRevisions", entry.textRevisions.takeIf { it.isNotEmpty() }?.let(TextRevisionJson::encode))
             .put("createdAt", entry.createdAt)
             .put("updatedAt", entry.updatedAt)
     }

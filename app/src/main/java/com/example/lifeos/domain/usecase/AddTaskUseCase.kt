@@ -94,6 +94,8 @@ class AddTaskUseCase @Inject constructor(
             ((contextTrigger == ContextTriggerType.ARRIVE) || (contextTrigger == ContextTriggerType.EXIT))
         val isWifiReminder = isReminder && (contextTrigger == ContextTriggerType.WIFI)
         val isBluetoothReminder = isReminder && (contextTrigger == ContextTriggerType.BLUETOOTH)
+        val supportsSavedPlace = isLocationReminder ||
+            params.kind == LifeItemKind.TASK || params.kind == LifeItemKind.EVENT
         val isContextReminder = isLocationReminder || isWifiReminder || isBluetoothReminder
         val allDayEventDays = params.allDayEventDays?.takeIf { params.kind == LifeItemKind.EVENT && it > 0 }
         val resolvedDate = UndatedInboxRules.resolvePersistedDate(
@@ -165,8 +167,8 @@ class AddTaskUseCase @Inject constructor(
             contextTrigger = contextTrigger,
             contextTag = ContextTags.normalize(params.contextTag),
             tags = TaskTagRules.normalizeList(params.tags),
-            placeKey = if (isLocationReminder) params.placeKey else null,
-            placeLabel = if (isLocationReminder) params.placeLabel else null,
+            placeKey = params.placeKey.takeIf { supportsSavedPlace },
+            placeLabel = params.placeLabel.takeIf { supportsSavedPlace },
             latitude = if (isLocationReminder) params.latitude else null,
             longitude = if (isLocationReminder) params.longitude else null,
             geofenceRadiusMeters = if (isLocationReminder) {

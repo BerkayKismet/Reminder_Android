@@ -23,6 +23,12 @@ object UndatedInboxRules {
             !task.isSkipped &&
             task.kind == LifeItemKind.TASK
 
+    fun canProcess(task: Task): Boolean =
+        belongsInUndatedInbox(task) && task.gtdStatus == GtdStatus.INBOX
+
+    fun processingQueue(tasks: List<Task>): List<Task> =
+        tasks.filter(::canProcess).sortedWith(compareBy(Task::createdAt, Task::id))
+
     fun canAppearInOverdue(task: Task): Boolean = !isUndated(task)
 
     fun canAppearInTimeBlocks(task: Task): Boolean = !isUndated(task)

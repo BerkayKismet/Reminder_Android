@@ -107,6 +107,9 @@ data class Task(
     val decisionSourceId: Long? = null,
     val workPartSourceId: Long? = null,
     val mutedPlanningSuggestion: String? = null,
+    val notebookId: Long? = null,
+    val isNotePinned: Boolean = false,
+    val textRevisions: List<TextRevision> = emptyList(),
 ) {
     fun missesDeadline(today: LocalDate): Boolean {
         val deadline = deadlineDate ?: return false

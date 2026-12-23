@@ -223,6 +223,29 @@ class AddTaskEditorStateTest {
     }
 
     @Test
+    fun taskAndEventCanSelectAndClearSavedPlaceWithoutCoordinates() {
+        val place = Place(key = "work", label = "Ofis")
+        val state = AddTaskEditorState().apply {
+            taskItem = "Evrak"
+            selectedCategoryId = 1L
+        }
+        for (kind in listOf(LifeItemKind.TASK, LifeItemKind.EVENT)) {
+            state.itemKind = kind
+            state.taskDate = LocalDate.of(2026, 12, 22)
+            state.placeKey = place.key
+
+            val form = state.buildFormOrNull(listOf(place), UserPreferences(), editingTask = null)!!
+            assertEquals(place.key, form.placeKey)
+            assertEquals(place.label, form.placeLabel)
+            assertEquals(ContextTriggerType.NONE, form.contextTrigger)
+            assertNull(form.latitude)
+
+            state.placeKey = null
+            assertNull(state.buildFormOrNull(listOf(place), UserPreferences(), editingTask = null)!!.placeKey)
+        }
+    }
+
+    @Test
     fun buildFormOrNull_resolvesHomePlaceFromPreferences() {
         val state = reminderState(ContextTriggerType.ARRIVE)
         state.placeKey = SavedPlaceKeys.HOME

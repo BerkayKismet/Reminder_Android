@@ -32,10 +32,13 @@ fun TaskEntity.toDomain(): Task {
     val storedRepeatOptions = RepeatOptionsStorage.decode(repeatOptions)
     val offsets = ReminderOffsets.normalize(remindBeforeOffsets)
     return Task(
+        textRevisions = TextRevisionJson.decode(textRevisionsJson),
         decisionNote = DecisionNoteJson.decode(decisionNoteJson),
         decisionSourceId = decisionSourceId,
         workPartSourceId = workPartSourceId,
         mutedPlanningSuggestion = mutedPlanningSuggestion,
+        notebookId = notebookId,
+        isNotePinned = isNotePinned,
         id = id,
         title = title,
         description = description,
@@ -99,10 +102,13 @@ fun Task.toEntity(): TaskEntity {
     val storedRepeatOptions = RepeatOptionsStorage.encode(repeatOptions)
     val offsets = ReminderOffsets.normalize(remindBeforeOffsets)
     return TaskEntity(
+        textRevisionsJson = TextRevisionJson.encode(textRevisions).toString(),
         decisionNoteJson = DecisionNoteJson.encode(decisionNote),
         decisionSourceId = decisionSourceId,
         workPartSourceId = workPartSourceId,
         mutedPlanningSuggestion = mutedPlanningSuggestion,
+        notebookId = notebookId,
+        isNotePinned = isNotePinned,
         id = id,
         title = title,
         description = description,
@@ -361,6 +367,7 @@ fun JournalEntryEntity.toDomain(): JournalEntry = JournalEntry(
     body = body,
     createdAt = createdAt,
     updatedAt = updatedAt,
+    textRevisions = TextRevisionJson.decode(textRevisionsJson),
 )
 
 fun JournalEntry.toEntity(): JournalEntryEntity = JournalEntryEntity(
@@ -369,6 +376,7 @@ fun JournalEntry.toEntity(): JournalEntryEntity = JournalEntryEntity(
     body = body.trim(),
     createdAt = createdAt,
     updatedAt = updatedAt,
+    textRevisionsJson = TextRevisionJson.encode(textRevisions).toString(),
 )
 
 fun AttachmentEntity.toDomain(): Attachment = Attachment(

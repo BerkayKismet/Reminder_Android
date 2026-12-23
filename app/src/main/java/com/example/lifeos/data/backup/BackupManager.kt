@@ -31,6 +31,8 @@ import com.example.lifeos.domain.repository.GoalRepository
 import com.example.lifeos.domain.repository.HabitRepository
 import com.example.lifeos.domain.repository.PersonalRoutineRepository
 import com.example.lifeos.domain.repository.JournalRepository
+import com.example.lifeos.domain.repository.NotebookRepository
+import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.repository.PersonRepository
 import com.example.lifeos.domain.repository.PlaceRepository
 import com.example.lifeos.domain.repository.ProjectRepository
@@ -66,6 +68,7 @@ class BackupManager @Inject constructor(
     private val placeRepository: PlaceRepository,
     private val goalRepository: GoalRepository,
     private val journalRepository: JournalRepository,
+    private val notebookRepository: NotebookRepository,
     private val attachmentRepository: AttachmentRepository,
     private val expenseRepository: ExpenseRepository,
     private val alarmScheduler: TaskAlarmScheduler,
@@ -247,7 +250,9 @@ class BackupManager @Inject constructor(
         val journalEntries = journalRepository.getAllEntries()
         val attachments = attachmentRepository.getAllAttachments()
         val expenseLogs = expenseRepository.getAllLogs()
-        val tasks = taskRepository.getAllTasks()
+        val (notebooks, tasks, noteLinks) = database.withTransaction {
+            Triple(notebookRepository.getNotebooks(), taskRepository.getAllTasks(), database.noteLinkDao().getAll())
+        }
         val habitLogs = habitRepository.getAllCompletions()
         val root = JSONObject()
             .put("version", BackupFormats.VERSION)
@@ -267,6 +272,8 @@ class BackupManager @Inject constructor(
                 },
             )
             .put("tasks", BackupTaskJson.tasksToJson(tasks))
+            .put("notebooks", BackupNotebookJson.encode(notebooks))
+            .put("noteLinks", BackupNoteLinkJson.encode(noteLinks))
             .put("habitLogs", BackupRecordJson.habitLogsToJson(habitLogs))
             .put("expenseLogs", BackupRecordJson.expenseLogsToJson(expenseLogs))
             .put("personalRoutines", PersonalRoutineJson.encodeAll(personalRoutineRepository.getAll()))
@@ -297,7 +304,9 @@ class BackupManager @Inject constructor(
                 sharedListRepository.replaceAllSharedLists(snapshot.sharedLists)
                 projectRepository.replaceAllProjects(snapshot.projects)
                 placeRepository.replaceAllPlaces(snapshot.places)
+                notebookRepository.replaceNotebooks(snapshot.notebooks)
                 taskRepository.replaceAllTasks(snapshot.tasks)
+                snapshot.noteLinks.forEach { database.noteLinkDao().insert(it) }
                 habitRepository.replaceAllCompletions(snapshot.habitLogs)
                 goalRepository.replaceAllGoals(snapshot.goals)
                 journalRepository.replaceAllEntries(snapshot.journalEntries)
@@ -332,7 +341,18 @@ class BackupManager @Inject constructor(
         val journalEntries = BackupRecordJson.journalEntriesFrom(root.optJSONArray("journalEntries"))
         val attachmentPayloads = BackupRecordJson.attachmentsFrom(root.optJSONArray("attachments"))
         val expenseLogs = BackupRecordJson.expenseLogsFrom(root.optJSONArray("expenseLogs"))
-        val tasks = BackupTaskJson.tasksFrom(root.getJSONArray("tasks"))
+        val notebooks = BackupNotebookJson.decode(root.optJSONArray("notebooks"))
+        private val notebookIds = notebooks.map { it.id }.toSet()
+        val tasks = BackupTaskJson.tasksFrom(root.getJSONArray("tasks")).map { task ->
+            val isNote = task.kind == LifeItemKind.NOTE
+            task.copy(
+                notebookId = task.notebookId.takeIf { isNote && it in notebookIds },
+                isNotePinned = isNote && task.isNotePinned,
+            )
+        }
+        private val noteIds = tasks.filter { it.kind == LifeItemKind.NOTE }.map { it.id }.toSet()
+        val noteLinks = BackupNoteLinkJson.decode(root.optJSONArray("noteLinks"))
+            .filter { it.noteId in noteIds }
         val habitLogs = BackupRecordJson.habitLogsFrom(root.optJSONArray("habitLogs"))
         val personalRoutines = PersonalRoutineJson.decodeAll(root.optJSONArray("personalRoutines"))
 
@@ -342,7 +362,7 @@ class BackupManager @Inject constructor(
             taskCount = tasks.size,
             otherRecordCount = categories.size + people.size + assets.size + sharedLists.size +
                 projects.size + places.size + goals.size + journalEntries.size +
-                expenseLogs.size + habitLogs.size + personalRoutines.size,
+                expenseLogs.size + habitLogs.size + personalRoutines.size + notebooks.size + noteLinks.size,
             attachmentCount = attachmentPayloads.size,
             attachmentsWithContent = attachmentPayloads.count {
                 it.contentStatus == BackupAttachmentContentStatus.PRESENT

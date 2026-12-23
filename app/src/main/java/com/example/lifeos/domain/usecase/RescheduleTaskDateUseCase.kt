@@ -1,7 +1,9 @@
 package com.example.lifeos.domain.usecase
 
+import com.example.lifeos.domain.EveningWindDownRules
 import com.example.lifeos.domain.UndatedInboxRules
 import com.example.lifeos.domain.movedToPlanSlot
+import com.example.lifeos.domain.scheduleZone
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.repository.TaskRepository
@@ -9,6 +11,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZonedDateTime
 import java.time.temporal.TemporalAdjusters
 import javax.inject.Inject
 
@@ -28,6 +31,22 @@ class RescheduleTaskDateUseCase @Inject constructor(
         val updated = UndatedInboxRules.planOntoDate(task, targetDate)
         taskRepository.updateTask(updated)
         return updated
+    }
+
+    suspend fun movePreparationToEvening(
+        expected: Task,
+        now: ZonedDateTime = ZonedDateTime.now(),
+    ): PlanBlockMove? = taskRepository.withTaskTransaction {
+        val current = taskRepository.getTaskById(expected.id) ?: return@withTaskTransaction null
+        if (current != expected || now.toLocalTime().isBefore(EveningWindDownRules.START_TIME) ||
+            !EveningWindDownRules.canMoveToEvening(current, now.toLocalDate())
+        ) return@withTaskTransaction null
+
+        val slot = now.withZoneSameInstant(current.scheduleZone(now.zone)).withSecond(0).withNano(0)
+        val updated = UndatedInboxRules.planOntoDate(current, slot.toLocalDate())
+            .copy(planTime = slot.toLocalTime())
+        taskRepository.updateTask(updated)
+        PlanBlockMove(before = current, after = updated)
     }
 
     suspend fun movePlanBlock(

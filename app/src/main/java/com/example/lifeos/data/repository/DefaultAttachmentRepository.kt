@@ -8,8 +8,10 @@ import com.example.lifeos.domain.repository.AttachmentRepository
 import com.example.lifeos.domain.storage.DiskFileRef
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 @Singleton
 class DefaultAttachmentRepository @Inject constructor(
@@ -85,7 +87,7 @@ class DefaultAttachmentRepository @Inject constructor(
         personId: Long?,
         assetId: Long?,
         projectId: Long?,
-    ): Attachment {
+    ): Attachment = withContext(NonCancellable) {
         val stored = fileStore.writeNewFile(displayName, bytes)
         val draft = Attachment(
             displayName = displayName.trim(),
@@ -97,8 +99,13 @@ class DefaultAttachmentRepository @Inject constructor(
             assetId = assetId,
             projectId = projectId,
         )
-        val id = attachmentDao.insertAttachment(draft.toEntity())
-        return draft.copy(id = id)
+        try {
+            val id = attachmentDao.insertAttachment(draft.toEntity())
+            draft.copy(id = id)
+        } catch (failure: Exception) {
+            fileStore.delete(stored.relativePath)
+            throw failure
+        }
     }
 
     override suspend fun readBytes(relativePath: String): ByteArray? =

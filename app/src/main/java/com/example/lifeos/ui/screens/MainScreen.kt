@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -30,7 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -39,7 +37,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +66,9 @@ import com.example.lifeos.ui.catalog.CatalogUiState
 import com.example.lifeos.ui.catalog.CatalogUserAction
 import com.example.lifeos.ui.catalog.CatalogViewModel
 import com.example.lifeos.ui.finance.FinanceViewModel
+import com.example.lifeos.ui.journal.JournalDialog
+import com.example.lifeos.ui.notes.NotebookDialogs
+import com.example.lifeos.ui.notes.NotebookViewModel
 import com.example.lifeos.ui.journal.JournalUserAction
 import com.example.lifeos.ui.journal.JournalViewModel
 import com.example.lifeos.ui.settings.SettingsViewModel
@@ -85,9 +85,12 @@ import com.example.lifeos.ui.components.LifeAreasSection
 import com.example.lifeos.ui.components.LifeReviewDialog
 import com.example.lifeos.ui.components.ProjectFilterRow
 import com.example.lifeos.domain.SavedViewRules
+import com.example.lifeos.domain.UndatedInboxRules
 import com.example.lifeos.domain.AssistantSuggestionRules
 import com.example.lifeos.domain.BackupFreshness
 import com.example.lifeos.domain.EveningWindDownRules
+import com.example.lifeos.domain.PlaceOutingRules
+import com.example.lifeos.ui.components.PlaceOutingDialog
 import com.example.lifeos.ui.components.EveningWindDownDialog
 import com.example.lifeos.ui.components.QuickAddBar
 import com.example.lifeos.ui.components.StarredFilterRow
@@ -115,6 +118,7 @@ fun MainScreen(
     financeViewModel: FinanceViewModel = hiltViewModel(),
     journalViewModel: JournalViewModel = hiltViewModel(),
     focusViewModel: FocusViewModel = hiltViewModel(),
+    notebookViewModel: NotebookViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val editorState by viewModel.editorState.collectAsStateWithLifecycle()
@@ -127,23 +131,16 @@ fun MainScreen(
     val financeBoard by financeViewModel.board.collectAsStateWithLifecycle()
     val pendingReceiptDraft by financeViewModel.pendingReceiptDraft.collectAsStateWithLifecycle()
     val journalUi by journalViewModel.uiState.collectAsStateWithLifecycle()
+    var notebooksOpen by rememberSaveable { mutableStateOf(false) }
+    var markdownOpen by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
-
-    LaunchedEffect(uiState.todayHub.todayJournal?.id, uiState.todayHub.todayJournal?.body) {
-        journalViewModel.onAction(
-            JournalUserAction.Prepare(
-                entryId = uiState.todayHub.todayJournal?.id ?: 0L,
-                entryDate = LocalDate.now(),
-                savedBody = uiState.todayHub.todayJournal?.body.orEmpty(),
-            ),
-        )
-    }
 
     ReminderNavHost(
         uiState = uiState,
         editorState = editorState,
         catalog = catalog,
         onAction = viewModel::onAction,
+        onSaveVoiceNote = viewModel::saveVoiceNote,
         onSettingsAction = settingsViewModel::onAction,
         onBackupAction = backupViewModel::onAction,
         backupImport = backupImport,
@@ -160,13 +157,33 @@ fun MainScreen(
         financeBoard = financeBoard,
         pendingReceiptDraft = pendingReceiptDraft,
         onJournalAction = journalViewModel::onAction,
-        showJournalEditor = journalUi.showEditor,
-        journalBody = journalUi.body,
-        journalDraftRestored = journalUi.draftRestored,
+        onOpenNotebooks = { notebooksOpen = true },
         settingsMessage = settingsMessage,
         settingsUi = settingsUi,
         onSettingsMessageShown = settingsViewModel::onMessageShown,
         snackbarHostState = snackbarHostState,
+    )
+    JournalDialog(
+        state = journalUi,
+        onAction = journalViewModel::onAction,
+        onExportMarkdown = { markdownOpen = true },
+    )
+    NotebookDialogs(
+        viewModel = notebookViewModel,
+        notebooksOpen = notebooksOpen,
+        exportOpen = markdownOpen,
+        onCloseNotebooks = { notebooksOpen = false },
+        onCloseExport = { markdownOpen = false },
+        onOpenExport = { markdownOpen = true },
+        onAddNote = {
+            notebooksOpen = false
+            viewModel.onAction(TaskUserAction.ShowTaskEditorForKind(LifeItemKind.NOTE))
+        },
+        onEditNote = {
+            notebooksOpen = false
+            viewModel.onAction(TaskUserAction.ShowEditTaskDialog(it))
+        },
+        onArchiveNote = { viewModel.onAction(TaskUserAction.SetNoteArchived(it.id, !it.isArchived)) },
     )
 }
 
@@ -179,12 +196,10 @@ fun HomeScreen(
     onSettingsAction: (SettingsUserAction) -> Unit,
     onCatalogAction: (CatalogUserAction) -> Unit,
     onJournalAction: (JournalUserAction) -> Unit,
-    showJournalEditor: Boolean,
-    journalBody: String = "",
-    journalDraftRestored: Boolean = false,
     snackbarHostState: SnackbarHostState,
     navigation: HomeScreenNavigation,
     modifier: Modifier = Modifier,
+    onOpenNotebooks: (() -> Unit)? = null,
 ) {
     var showDropdownMenu by remember { mutableStateOf(value = false) }
     var showCreateMenu by remember { mutableStateOf(value = false) }
@@ -203,6 +218,46 @@ fun HomeScreen(
         )
     }
     var showEveningWindDown by rememberSaveable { mutableStateOf(value = false) }
+    var showPlaceOuting by rememberSaveable { mutableStateOf(false) }
+    var outingPlaceKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var outingPreparationIds by rememberSaveable { mutableStateOf(longArrayOf()) }
+    if (homeTab == HomeTab.TODAY && showPlaceOuting) {
+        val places = catalog.places.filterNot { it.isArchived }
+        val selectedKey = places.firstOrNull { it.key == outingPlaceKey }?.key ?: places.firstOrNull()?.key
+        val today = LocalDate.now()
+        val outing = remember(uiState.activeTasks, selectedKey, outingPreparationIds, today) {
+            PlaceOutingRules.build(uiState.activeTasks, selectedKey, outingPreparationIds.toSet(), today)
+        }
+        PlaceOutingDialog(
+            places = places,
+            selectedPlaceKey = selectedKey,
+            outing = outing,
+            onSelectPlace = { outingPlaceKey = it },
+            onSetPreparation = { id, selected ->
+                val ids = outingPreparationIds.toSet()
+                outingPreparationIds = (if (selected) ids + id else ids - id).toLongArray()
+            },
+            onOpenRecord = {
+                showPlaceOuting = false
+                navigation.onOpenEditTask(it)
+            },
+            onDismiss = { showPlaceOuting = false },
+        )
+    }
+    var showInboxProcessing by rememberSaveable { mutableStateOf(false) }
+    val inboxQueue = remember(uiState.todayHub.undatedInbox) {
+        UndatedInboxRules.processingQueue(uiState.todayHub.undatedInbox)
+    }
+    if (homeTab == HomeTab.TODAY && showInboxProcessing) {
+        InboxProcessingDialog(
+            queue = inboxQueue,
+            projects = catalog.projects,
+            people = catalog.people,
+            writeState = uiState.inboxWrite,
+            onAction = onAction,
+            onClose = { showInboxProcessing = false },
+        )
+    }
 
     var filtersExpanded by rememberSaveable { mutableStateOf(value = false) }
     val focusManager = LocalFocusManager.current
@@ -278,68 +333,32 @@ fun HomeScreen(
     val showStarter = homeTab == HomeTab.TODAY &&
         (emptyToday || !uiState.preferences.onboardingCompleted || showStarterExamples)
 
-    if (showJournalEditor) {
-        AlertDialog(
-            onDismissRequest = { onJournalAction(JournalUserAction.Hide) },
-            title = { Text(stringResource(R.string.journal_editor_title)) },
-            text = {
-                Column {
-                    if (journalDraftRestored) {
-                        Text(
-                            text = stringResource(R.string.draft_restored_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    OutlinedTextField(
-                        value = journalBody,
-                        onValueChange = {
-                            onJournalAction(JournalUserAction.BodyChanged(it))
-                        },
-                        label = { Text(stringResource(R.string.journal_body_label)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        minLines = 4,
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onJournalAction(
-                            JournalUserAction.Upsert(
-                                body = journalBody,
-                                entryDate = LocalDate.now(),
-                                id = uiState.todayHub.todayJournal?.id ?: 0L,
-                            ),
-                        )
-                    },
-                    enabled = journalBody.isNotBlank(),
-                ) {
-                    Text(stringResource(R.string.save))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { onJournalAction(JournalUserAction.Hide) }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        )
-    }
-
     LifeReviewDialog(
         state = uiState.lifeReview,
         categories = catalog.categories,
         onAction = onAction,
     )
 
+    val eveningToday = LocalDate.now()
+    val eveningPreparations = remember(uiState.activeTasks, eveningToday) {
+        EveningWindDownRules.preparations(uiState.activeTasks, eveningToday)
+    }
+    var skippedPreparations by rememberSaveable(eveningToday.toEpochDay()) {
+        mutableStateOf(longArrayOf())
+    }
+    val visiblePreparations = eveningPreparations.filter { it.task.id !in skippedPreparations }
     if (showEveningWindDown) {
+        val preparationIds = eveningPreparations.mapTo(mutableSetOf()) { it.task.id }
         val openEveningTasks = buildList {
             addAll(uiState.todayHub.overdueTasks.filter { !it.isCompleted })
             addAll(uiState.todayHub.todayTasks.filter { !it.isCompleted })
-        }
-        val tomorrow = LocalDate.now().plusDays(1)
+        }.filter { it.id !in preparationIds }
+        val tomorrow = eveningToday.plusDays(1)
         EveningWindDownDialog(
             openTasks = openEveningTasks,
+            preparations = visiblePreparations,
+            onMovePreparation = { onAction(TaskUserAction.MovePreparationToEvening(it)) },
+            onSkipPreparation = { skippedPreparations += it.id },
             onPostponeAllTomorrow = {
                 openEveningTasks.forEach { task ->
                     onAction(
@@ -796,6 +815,12 @@ fun HomeScreen(
                         val resources = LocalResources.current
                         TodayHubSection(
                             hub = uiState.todayHub,
+                            onProcessUndatedInbox = if (inboxQueue.isEmpty()) null else {
+                                {
+                                    onAction(TaskUserAction.ResetInboxWrite)
+                                    showInboxProcessing = true
+                                }
+                            },
                             todayFocus = uiState.todayFocus,
                             onSaveTodayFocus = { date, ids ->
                                 onAction(TaskUserAction.SaveTodayFocus(date, ids))
@@ -867,6 +892,7 @@ fun HomeScreen(
                             onOpenJournal = {
                                 onJournalAction(JournalUserAction.Show)
                             },
+                            onOpenNotebooks = onOpenNotebooks,
                             onOpenLifeReview = { onAction(TaskUserAction.OpenLifeReview) },
                             weeklyInsightTitle = stringResource(R.string.weekly_insight_title),
                             weeklyInsightBody = stringResource(
@@ -908,10 +934,13 @@ fun HomeScreen(
                                     ),
                                 )
                             },
+                            onOpenPlaceOuting = { showPlaceOuting = true },
                             showEveningWindDownCard = EveningWindDownRules.shouldOffer(
                                 hasOpenWork = uiState.todayHub.overdueTasks.any {
                                     !it.isCompleted
-                                } || uiState.todayHub.todayTasks.any { !it.isCompleted },
+                                } || uiState.todayHub.todayTasks.any { !it.isCompleted } ||
+                                    visiblePreparations.isNotEmpty(),
+                                today = eveningToday,
                                 dismissedEpochDay =
                                     uiState.preferences.eveningWindDownDismissedEpochDay,
                             ),

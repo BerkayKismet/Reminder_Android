@@ -28,7 +28,9 @@ import com.example.lifeos.R
 import com.example.lifeos.domain.LifeReview
 import com.example.lifeos.domain.WeeklyAreaTotals
 import com.example.lifeos.domain.model.Category
+import com.example.lifeos.ui.LifeReviewState
 import com.example.lifeos.ui.TaskShareHelper
+import com.example.lifeos.ui.TaskUserAction
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -37,6 +39,8 @@ private val reportDateFormat = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.
 @Composable
 internal fun LifeReviewReportDialog(
     review: LifeReview,
+    state: LifeReviewState,
+    onAction: (TaskUserAction) -> Unit,
     categories: List<Category>,
     onStart: () -> Unit,
     onDismiss: () -> Unit,
@@ -54,6 +58,19 @@ internal fun LifeReviewReportDialog(
         review.report.through.format(reportDateFormat),
     )
     val unknownArea = stringResource(R.string.life_review_unknown_area)
+
+    val goalId = state.sessionGoalId
+    if (goalId != null) {
+        GoalSessionDialog(
+            goalId = goalId,
+            plan = state.goalPlans.firstOrNull { it.goal.id == goalId },
+            busy = state.busy,
+            saveFailed = state.sessionSaveFailed,
+            onSchedule = { onAction(TaskUserAction.ScheduleGoalSession(it)) },
+            onDismiss = { onAction(TaskUserAction.CloseGoalSession) },
+        )
+        return
+    }
 
     if (showShare) {
         LifeReviewShareDialog(
@@ -97,6 +114,9 @@ internal fun LifeReviewReportDialog(
                 if (review.overdueTasks.isNotEmpty()) {
                     Text(stringResource(R.string.life_review_overdue_tasks))
                     review.overdueTasks.take(5).forEach { Text(it.title) }
+                }
+                WeeklyGoalPlanningSection(state.goalPlans, enabled = !state.busy) {
+                    onAction(TaskUserAction.OpenGoalSession(it))
                 }
                 if (areaIds.isEmpty()) {
                     Text(stringResource(R.string.life_review_no_areas))

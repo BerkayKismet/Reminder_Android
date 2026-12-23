@@ -13,10 +13,34 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 class RescheduleTaskDateUseCaseTest {
 
     private val today = LocalDate.of(2026, 3, 10) // Salı
+
+    @Test
+    fun movesPreparationToTonightAfterNineteenWithoutEnablingNotification() = runBlocking {
+        val tasks = FakeTaskRepository()
+        val task = tasks.insertTask(
+            Task(title = "Hazırlık", categoryId = 1, deadlineDate = today.plusDays(1), hasNotification = false),
+        )
+        val useCase = RescheduleTaskDateUseCase(tasks)
+        val now = ZonedDateTime.of(today, LocalTime.of(21, 5), ZoneId.systemDefault())
+
+        val updated = requireNotNull(useCase.movePreparationToEvening(task, now)).after
+
+        assertEquals(task.id, updated.id)
+        assertEquals(today, updated.date)
+        assertEquals(LocalTime.of(21, 5), updated.planTime)
+        assertEquals(task.deadlineDate, updated.deadlineDate)
+        assertEquals(task.notificationTime, updated.notificationTime)
+        assertFalse(updated.hasNotification)
+        assertNull(useCase.movePreparationToEvening(task, now))
+        assertNull(useCase.movePreparationToEvening(updated, now))
+        assertEquals(updated, tasks.getTaskById(task.id))
+    }
 
     @Test
     fun toTomorrow_movesDateAndIncrementsCount() = runBlocking {

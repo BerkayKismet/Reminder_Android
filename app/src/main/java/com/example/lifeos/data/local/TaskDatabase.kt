@@ -5,6 +5,10 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.lifeos.data.local.dao.NoteLinkDao
+import com.example.lifeos.data.local.entity.NoteLinkEntity
+import com.example.lifeos.data.local.dao.NotebookDao
+import com.example.lifeos.data.local.entity.NotebookEntity
 import com.example.lifeos.data.local.dao.AssetDao
 import com.example.lifeos.data.local.dao.AttachmentDao
 import com.example.lifeos.data.local.dao.CategoryDao
@@ -47,8 +51,10 @@ import com.example.lifeos.data.local.entity.TaskEntity
         AttachmentEntity::class,
         ExpenseLogEntity::class,
         PersonalRoutineEntity::class,
+        NotebookEntity::class,
+        NoteLinkEntity::class,
     ],
-    version = 26,
+    version = 29,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -67,8 +73,43 @@ abstract class TaskDatabase : RoomDatabase() {
     abstract fun expenseLogDao(): ExpenseLogDao
     abstract fun personalRoutineDao(): PersonalRoutineDao
 
+    abstract fun notebookDao(): NotebookDao
+    abstract fun noteLinkDao(): NoteLinkDao
+
     companion object {
         const val NAME = "reminder.db"
+
+        internal val MIGRATION_28_29 = object : Migration(28, 29) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tasks ADD COLUMN textRevisionsJson TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE journal_entries ADD COLUMN textRevisionsJson TEXT NOT NULL DEFAULT '[]'")
+            }
+        }
+
+        internal val MIGRATION_27_28 = object : Migration(27, 28) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE note_links (
+                        noteId INTEGER NOT NULL,
+                        kind TEXT NOT NULL,
+                        targetId INTEGER NOT NULL,
+                        subtaskId TEXT NOT NULL,
+                        PRIMARY KEY (noteId, kind, targetId, subtaskId),
+                        FOREIGN KEY (noteId) REFERENCES tasks(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent(),
+                )
+            }
+        }
+
+        internal val MIGRATION_26_27 = object : Migration(26, 27) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE notebooks (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, title TEXT NOT NULL)")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN notebookId INTEGER")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN isNotePinned INTEGER NOT NULL DEFAULT 0")
+            }
+        }
 
         internal val MIGRATION_25_26 = object : Migration(25, 26) {
             override fun migrate(db: SupportSQLiteDatabase) {

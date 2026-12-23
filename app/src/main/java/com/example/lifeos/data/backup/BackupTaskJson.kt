@@ -16,6 +16,7 @@ import com.example.lifeos.domain.model.SubTask
 import com.example.lifeos.domain.model.Task
 import java.time.LocalTime
 import java.util.UUID
+import com.example.lifeos.data.mapper.TextRevisionJson
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -60,6 +61,9 @@ internal object BackupTaskJson {
                         isStarred = obj.parseIsStarred(),
                         isPrivate = obj.optBoolean("isPrivate", false),
                         isArchived = obj.optBoolean("isArchived", false),
+                        notebookId = obj.optLong("notebookId").takeIf { it > 0 },
+                        isNotePinned = obj.optBoolean("isNotePinned", false),
+                        textRevisions = TextRevisionJson.decode(obj.optJSONArray("textRevisions")),
                         manualOrder = obj.optInt("manualOrder", obj.optLong("id", 0L).toInt()),
                         seriesId = if (obj.isNull("seriesId")) null else obj.getLong("seriesId"),
                         kind = LifeItemKind.fromStorage(
@@ -174,6 +178,9 @@ internal object BackupTaskJson {
             .put("isStarred", task.isStarred)
             .put("isPrivate", task.isPrivate)
             .put("isArchived", task.isArchived)
+            .put("notebookId", task.notebookId)
+            .put("isNotePinned", task.isNotePinned)
+            .put("textRevisions", task.textRevisions.takeIf { it.isNotEmpty() }?.let(TextRevisionJson::encode))
             .put("manualOrder", task.manualOrder)
             .put("seriesId", task.seriesId)
             .put("kind", task.kind.name)

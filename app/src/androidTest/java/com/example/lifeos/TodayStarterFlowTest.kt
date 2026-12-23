@@ -63,7 +63,6 @@ class TodayStarterFlowTest {
                     },
                     onCatalogAction = {},
                     onJournalAction = {},
-                    showJournalEditor = false,
                     snackbarHostState = remember { SnackbarHostState() },
                     navigation = HomeScreenNavigation(
                         onOpenSearch = {},

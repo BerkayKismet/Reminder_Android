@@ -53,7 +53,7 @@ class EncryptedSnapshotSyncTest {
     @Test
     fun pullChangesLocalDataOnlyAfterConfirmationAndRecordsAcceptedSnapshot() = runBlocking {
         val fixture = Fixture()
-        val remote = """{"tasks":[{"title":"remote task"}]}"""
+        val remote = """{"tasks":[{"id":1,"title":"Sesli not"}],"attachments":[{"taskId":1,"mimeType":"audio/mp4","contentBase64":"AQID"}]}"""
         fixture.transport.remote = SyncSnapshot(
             BackupEnvelope.encryptDocument(remote, fixture.secret),
             17,

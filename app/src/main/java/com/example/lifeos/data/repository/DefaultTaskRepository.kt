@@ -7,7 +7,10 @@ import com.example.lifeos.data.mapper.toEntity
 import com.example.lifeos.domain.TrashRules
 import com.example.lifeos.domain.eventLastDate
 import com.example.lifeos.domain.eventFirstDate
+import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.domain.model.RecordText
 import com.example.lifeos.domain.model.Task
+import com.example.lifeos.domain.model.recordTextChange
 import com.example.lifeos.domain.repository.TaskRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -103,8 +106,23 @@ class DefaultTaskRepository @Inject constructor(
         taskDao.getTaskById(taskId)?.toDomain()
     }
 
-    override suspend fun updateTask(task: Task) =
-        taskDao.updateTask(task.toEntity())
+    override suspend fun updateTask(task: Task) {
+        if (task.kind != LifeItemKind.NOTE) {
+            taskDao.updateTask(task.copy(textRevisions = emptyList()).toEntity())
+            return
+        }
+        database.withTransaction {
+            val stored = taskDao.getTaskById(task.id)?.takeIf { it.kind == LifeItemKind.NOTE }
+            val revisions = stored?.let {
+                it.toDomain().textRevisions.recordTextChange(
+                    previous = RecordText(it.description, it.title),
+                    next = RecordText(task.description, task.title),
+                    replacedAt = System.currentTimeMillis(),
+                )
+            }.orEmpty()
+            taskDao.updateTask(task.copy(textRevisions = revisions).toEntity())
+        }
+    }
 
     override suspend fun deleteTask(task: Task) {
         val deletedAt = System.currentTimeMillis()

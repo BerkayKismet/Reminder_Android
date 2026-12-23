@@ -7,6 +7,7 @@
 - **Görev / etkinlik / hatırlatma / not / alışkanlık** (`LifeItemKind`); formda tür seçici
 - Alt görevler, yıldız, **özel içerik** (`isPrivate`), arşiv, tahmini süre (`estimatedMinutes`), enerji etiketi (`contextTag`)
 - **Tarihsiz gelen kutusu** (T1): yalnız başlıkla veya formda **Tarihsiz** chip ile kayıt; gecikenlere, zaman bloklarına ve saatli alarmlara girmez. Bugün hub’dan bugüne/yarına planlanınca aynı kayıt seçilen güne taşınır. Hızlı eklemede tarih/saat ipucu yoksa tarih uydurulmaz
+- **Gelen kutusunu sırayla işle (AH-F)**. Bugün’de **Gelen kutusunu işle** ile GTD gelen kutusundaki tarihsiz görevleri en eskiden başlayarak aç. Başlığı ve açıklamayı düzenleyip bir gün seç, görevi projeye bağla veya isteğe bağlı bir kişiyle yanıt beklemeye al. Kaydettiğinde aynı kayıt güncellenir ve sıra ilerler. **Geç** görevi bu oturum için atlar. Kutuyu yeniden açtığında en eski işlenmemiş görev gelir. Kaydetme hatasında form açık kalır ve yazdıklarınla seçimlerini kullanarak yeniden deneyebilirsin.
 - **Yarına bırak** (liste ⋮ / swipe / hub); seçimde bugüne/yarına taşı; formda Tarihsiz / Bugün / Yarın / Hafta sonu tarih chip’leri
 - Tamamlama snackbar **Geri al** (sil undo ile aynı dil)
 - **Çöp kutusu** (S1): silinen görevler 30 gün soft-delete; alt görevler ve ekler korunur. Çöpte bildirim yok; geri getirince yalnızca gelecek alarmlar kurulur. Daha fazla → Çöp kutusu; süresi dolanlar açılışta temizlenir

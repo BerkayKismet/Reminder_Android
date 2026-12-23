@@ -38,12 +38,15 @@ import com.example.lifeos.domain.repository.UserPreferencesRepository
 import com.example.lifeos.domain.usecase.DecisionNoteConflict
 import com.example.lifeos.domain.scheduleZone
 import com.example.lifeos.domain.usecase.PlanTaskWorkUseCase
+import com.example.lifeos.domain.usecase.WeeklyGoalPlanningUseCase
 import com.example.lifeos.domain.usecase.SaveDecisionNoteUseCase
 import com.example.lifeos.domain.usecase.DeleteTaskUseCase
 import com.example.lifeos.domain.usecase.EnsureRepeatingTasksUseCase
 import com.example.lifeos.domain.usecase.GetHealthHabitContextUseCase
 import com.example.lifeos.domain.usecase.GetTaskStatsUseCase
 import com.example.lifeos.domain.usecase.GetTodayHubUseCase
+import com.example.lifeos.domain.usecase.InboxTaskPlacement
+import com.example.lifeos.domain.usecase.ProcessInboxTaskUseCase
 import com.example.lifeos.domain.usecase.GetWeeklyInsightUseCase
 import com.example.lifeos.domain.usecase.MergeTaskTagsUseCase
 import com.example.lifeos.notification.AlarmScheduleResult
@@ -89,12 +92,14 @@ class TaskViewModel @Inject constructor(
     private val getHealthHabitContextUseCase: GetHealthHabitContextUseCase,
     private val schedule: TaskScheduleSync,
     private val taskWrites: TaskWrites,
+    private val processInboxTask: ProcessInboxTaskUseCase,
     private val planTaskWork: PlanTaskWorkUseCase,
     private val saveDecisionNote: SaveDecisionNoteUseCase,
     private val deleteTaskUseCase: DeleteTaskUseCase,
     private val mergeTaskTagsUseCase: MergeTaskTagsUseCase,
     private val editorDraftRepository: EditorDraftRepository,
     private val lifeReviewProgressRepository: LifeReviewProgressRepository,
+    private val weeklyGoalPlanning: WeeklyGoalPlanningUseCase,
     private val savedViewRepository: SavedViewRepository,
     private val weeklyDistributionRepository: WeeklyDistributionRepository,
     private val savedStateHandle: SavedStateHandle,
@@ -171,6 +176,7 @@ class TaskViewModel @Inject constructor(
         val userMessage: TaskUserMessage? = null,
         val weeklyDistribution: WeeklyDistributionState? = null,
         val dayRecovery: DayRecoveryState? = null,
+        val inboxWrite: InboxWriteState = InboxWriteState(),
         val planDailyCapacityMinutes: Int = DailyCapacityCalculator.DEFAULT_AVAILABLE_MINUTES,
     )
 
@@ -355,8 +361,12 @@ class TaskViewModel @Inject constructor(
         userMessage = userMessage,
         weeklyDistribution = weeklyDistribution,
         dayRecovery = dayRecovery,
+        inboxWrite = inboxWrite,
         planDailyCapacityMinutes = planDailyCapacityMinutes,
     )
+
+    suspend fun saveVoiceNote(taskId: Long, displayName: String, bytes: ByteArray): Boolean =
+        taskWrites.saveVoiceNote(taskId, displayName, bytes)
 
     fun onAction(action: TaskUserAction) {
         when (action) {
@@ -410,8 +420,15 @@ class TaskViewModel @Inject constructor(
             TaskUserAction.ClearNarrowingFilters -> clearNarrowingFilters()
             TaskUserAction.OpenLifeReview -> openLifeReview()
             TaskUserAction.CloseLifeReview -> updateLifeReview {
-                if (busy) this else copy(review = null, saveFailed = false)
+                if (busy) this else copy(review = null, saveFailed = false, sessionGoalId = null)
             }
+            is TaskUserAction.OpenGoalSession -> updateLifeReview {
+                if (busy) this else copy(sessionGoalId = action.goalId, sessionSaveFailed = false)
+            }
+            TaskUserAction.CloseGoalSession -> updateLifeReview {
+                if (busy) this else copy(sessionGoalId = null, sessionSaveFailed = false)
+            }
+            is TaskUserAction.ScheduleGoalSession -> scheduleGoalSession(action.start)
             TaskUserAction.StartLifeReviewQueue -> updateLifeReview { copy(isReviewing = true) }
             TaskUserAction.ShowLifeReviewReport -> updateLifeReview { copy(isReviewing = false) }
             TaskUserAction.EditLifeReviewItem -> editLifeReviewItem()
@@ -597,6 +614,10 @@ class TaskViewModel @Inject constructor(
             is TaskUserAction.CopyTaskToDate -> launchWrite {
                 taskWrites.copyToDate(action.taskId, action.targetDate)
             }
+            is TaskUserAction.ProcessInboxTask -> processInbox(action)
+            TaskUserAction.ResetInboxWrite -> controls.update {
+                if (it.inboxWrite.saving) it else it.copy(inboxWrite = InboxWriteState())
+            }
             is TaskUserAction.RescheduleTask -> launchWrite {
                 taskWrites.reschedule(action.taskId, action.targetDate)
             }
@@ -605,6 +626,9 @@ class TaskViewModel @Inject constructor(
             }
             is TaskUserAction.UndoPlanBlockMove -> launchWrite {
                 taskWrites.undoPlanBlockMove(action.move)
+            }
+            is TaskUserAction.MovePreparationToEvening -> launchWrite {
+                taskWrites.movePreparationToEvening(action.task)
             }
             is TaskUserAction.RescheduleTaskThisEvening -> launchWrite {
                 taskWrites.rescheduleThisEvening(action.taskId)
@@ -705,6 +729,9 @@ class TaskViewModel @Inject constructor(
             TaskUserAction.ClearTaskSelection -> clearTaskSelection()
             TaskUserAction.CompleteSelectedTasks -> launchWrite {
                 taskWrites.completeSelected(controls.value.selectedTaskIds)
+            }
+            is TaskUserAction.SetNoteArchived -> launchWrite {
+                taskWrites.setSelectedArchived(setOf(action.id), archived = action.archived)
             }
             TaskUserAction.ArchiveSelectedTasks -> launchWrite {
                 taskWrites.setSelectedArchived(controls.value.selectedTaskIds, archived = true)
@@ -895,6 +922,33 @@ class TaskViewModel @Inject constructor(
             }
             outcome?.let(::applyWriteOutcome)
             onResult(outcome != null)
+        }
+    }
+
+    private fun processInbox(action: TaskUserAction.ProcessInboxTask) {
+        if (controls.value.inboxWrite.saving) return
+        controls.update { it.copy(inboxWrite = InboxWriteState(saving = true)) }
+        viewModelScope.launch {
+            val saved = try {
+                processInboxTask(action.task, action.title, action.description, action.placement)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+            val result = if (saved) {
+                InboxWriteState(savedTaskId = action.task.id)
+            } else {
+                InboxWriteState(failedTaskId = action.task.id)
+            }
+            controls.update { it.copy(inboxWrite = result) }
+            if (saved) applyWriteOutcome(
+                TaskWriteOutcome(
+                    reloadDates = action.placement is InboxTaskPlacement.Plan,
+                    refreshStats = true,
+                    refreshWidget = true,
+                ),
+            )
         }
     }
 
@@ -1277,13 +1331,14 @@ class TaskViewModel @Inject constructor(
         updateLifeReview { copy(busy = true, saveFailed = false) }
         viewModelScope.launch {
             try {
-                val today = LocalDate.now()
+                val now = LocalDateTime.now()
+                val today = now.toLocalDate()
                 val insight = getWeeklyInsightUseCase(today)
-                val review = LifeReviewComposer.compose(
-                    insight = insight,
-                    tasks = taskRepository.getAllTasks(),
-                    projects = projectRepository.getAllProjects(),
-                    today = today,
+                val tasks = taskRepository.getAllTasks()
+                val projects = projectRepository.getAllProjects()
+                val review = LifeReviewComposer.compose(insight, tasks, projects, today)
+                val goalPlans = weeklyGoalPlanning(
+                    projects, tasks, now, userPreferencesRepository.preferencesFlow.first().workAvailability,
                 )
                 val reviewedKeys = lifeReviewProgressRepository.reviewedKeys()
                 controls.update {
@@ -1292,6 +1347,7 @@ class TaskViewModel @Inject constructor(
                         lifeReview = it.lifeReview.copy(
                             review = review,
                             reviewedKeys = reviewedKeys,
+                            goalPlans = goalPlans,
                             isReviewing = it.lifeReview.isReviewing || reviewedKeys.isNotEmpty(),
                         ),
                     )
@@ -1300,6 +1356,35 @@ class TaskViewModel @Inject constructor(
                 throw e
             } catch (_: Exception) {
                 showUserMessage(TaskUserMessage.LifeReviewLoadFailed)
+            } finally {
+                updateLifeReview { copy(busy = false) }
+            }
+        }
+    }
+
+    private fun scheduleGoalSession(start: LocalDateTime) {
+        val state = controls.value.lifeReview
+        val goalId = state.sessionGoalId ?: return
+        if (state.busy) return
+        updateLifeReview { copy(busy = true, sessionSaveFailed = false) }
+        viewModelScope.launch {
+            try {
+                val availability = userPreferencesRepository.preferencesFlow.first().workAvailability
+                val result = weeklyGoalPlanning.schedule(goalId, start, availability)
+                updateLifeReview {
+                    copy(
+                        goalPlans = result.plans,
+                        sessionGoalId = if (result.saved) null else goalId,
+                        sessionSaveFailed = !result.saved,
+                    )
+                }
+                if (result.saved) applyWriteOutcome(
+                    TaskWriteOutcome(reloadDates = true, refreshStats = true, refreshWidget = true),
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                updateLifeReview { copy(sessionSaveFailed = true) }
             } finally {
                 updateLifeReview { copy(busy = false) }
             }
