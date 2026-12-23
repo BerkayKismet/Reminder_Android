@@ -53,4 +53,5 @@ data class AttachmentEntity(
     val assetId: Long? = null,
     val projectId: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
+    val pageTextsJson: String? = null,
 )

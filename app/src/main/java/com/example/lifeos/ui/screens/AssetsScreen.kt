@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.lifeos.R
+import com.example.lifeos.domain.model.Attachment
 import com.example.lifeos.domain.model.Asset
 import com.example.lifeos.domain.model.AssetType
 import com.example.lifeos.domain.model.Task
@@ -63,7 +64,9 @@ fun AssetsScreen(
     modifier: Modifier = Modifier,
     initialRecordId: Long? = null,
     linkedNotes: (Long) -> List<Task> = { emptyList() },
+    linkedAttachments: (Long) -> List<Attachment> = { emptyList() },
     onOpenNote: (Task) -> Unit = onOpenTask,
+    topicHistory: (@Composable (Long, (Task) -> Unit) -> Unit)? = null,
 ) {
     var editing by remember { mutableStateOf<Asset?>(null) }
     var isAdding by remember { mutableStateOf(value = false) }
@@ -170,7 +173,14 @@ fun AssetsScreen(
                 title = asset.displayName,
                 emptyLabel = stringResource(R.string.asset_linked_tasks_empty),
                 tasks = linked,
+                historyContent = {
+                    topicHistory?.invoke(asset.id) {
+                        detailAssetId = null
+                        onOpenNote(it)
+                    }
+                },
                 notes = linkedNotes(asset.id),
+                attachments = linkedAttachments(asset.id),
                 onOpenNote = {
                     detailAssetId = null
                     onOpenNote(it)

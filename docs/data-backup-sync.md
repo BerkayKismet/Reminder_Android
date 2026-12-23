@@ -5,7 +5,7 @@
 - Domain: saf Kotlin; `domain/model`, `domain/repository`. UseCase `operator fun invoke`. Calculator’lar pure. Tarih: `java.time`.
 - Entity + Dao yalnızca `data/local`. Mapping: `data/mapper/EntityMappers`.
 - Günlük kayıtlarını `journal_entries` tablosunda tut. Y-A mevcut günlük kayıtlarını ve JSON yedeğinin `journalEntries` alanını kullanır. Bu alanı içermeyen eski yedeklerde arşiv boş açılır. G1, JSON anlık görüntüsündeki tarih ve metni taşır. Kişisel günlük şablonunun soruları DataStore’da bu cihazda saklanır. Fatura ve abonelik hatırlatmalarında Finans alanındaki mevcut tekrarlayan görev modelini ve `CreateBillReminderUseCase` akışını kullan.
-- Room şeması değiştiğinde `TaskDatabase` sürümünü artır. 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 → 19 → 20 → 21 → 22 → 23 → 24 → 25 → 26 → 27 → 28 → 29 geçişleri mevcut kayıtları korur. Migration yolu olmayan sürümler için `fallbackToDestructiveMigration` geçerlidir. Veri sürekliliği için JSON yedek ve G1 eşitleme de kullanılabilir.
+- Room şeması değiştiğinde `TaskDatabase` sürümünü artır. 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 → 19 → 20 → 21 → 22 → 23 → 24 → 25 → 26 → 27 → 28 → 29 → 30 geçişleri mevcut kayıtları korur. Migration yolu olmayan sürümler için `fallbackToDestructiveMigration` geçerlidir. Veri sürekliliği için JSON yedek ve G1 eşitleme de kullanılabilir.
 - Gözlemlenen sorgularda `Flow`, tek seferlik sorgu ve yazmalarda `suspend` kullan. Kullanıcı tercihlerini DataStore’da tut.
 
 ## Yedek ve URI güvenliği
@@ -27,6 +27,7 @@
 - Y-C bağlantıları Room 28’de `note_links` tablosunda tutulur. Alt görev bağlantısı ana görev kimliği ve kontrol listesi satır kimliğini taşır. JSON v42 ve aynı anlık görüntüyü kullanan G1, `noteLinks` alanını kullanır. Room 27’den geçişte ve bu alanı içermeyen eski yedeklerde bağlantı listesi boş başlar.
 - Y-D, notun önceki başlık ve metinlerini `tasks`, günlüğün önceki metinlerini `journal_entries` kaydında tutar. Room 28’den 29’a geçişte geçmiş boş başlar. JSON v43 ve aynı anlık görüntüyü kullanan G1, kayıt başına `textRevisions` alanını taşır. Alanı içermeyen eski yedekler metni korur ve boş geçmişle açılır.
 - Y-E ses notları, kayıtlı notun `taskId` değerine bağlı `audio/mp4` ekleridir. Mevcut `attachments` tablosu ve `contentBase64` alanı M4A dosyasını JSON yedeği ve G1 anlık görüntüsünde taşır. Room ve JSON sürümleri bu özellik için aynı kalır. Eski yedeklerin ekleri mevcut biçimde içe alınır.
+- Y-G, sayfa metnini Room 30’da `attachments.pageTextsJson` alanında tutar. JSON v44 ve G1’in kullandığı aynı anlık görüntü, ek başına `pageTexts` alanını taşır. Room 29’dan geçiş ve bu alanı içermeyen JSON yedekleri mevcut ekleri boş sayfa metniyle açar.
 - JSON yedek biçimi değiştiğinde `BackupFormats.VERSION` değerini artır. Yeni alanlara eski yedekler için varsayılan değer ver ve desteklenen sürümden daha yeni içeriği reddet.
 - Yeni ekleri ayrı konumlara yaz ve kayıtları `database.withTransaction` içinde değiştir. İşlem başarısız olursa yeni dosyaları temizle. Commit sonrası eski ekleri temizle ve alarmları yeniden planla.
 - Yedek ve klasör eşitleme hedeflerine kullanıcının seçtiği SAF `Uri` üzerinden eriş. Sonradan tekrar kullanılacak URI’ler için kalıcı erişim izni al. Ek dosyalarını uygulamaya özel depoda tut.

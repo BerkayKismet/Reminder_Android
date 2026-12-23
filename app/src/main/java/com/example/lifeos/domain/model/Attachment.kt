@@ -17,4 +17,5 @@ data class Attachment(
     val assetId: Long? = null,
     val projectId: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
+    val pageTexts: Map<Int, String> = emptyMap(),
 )

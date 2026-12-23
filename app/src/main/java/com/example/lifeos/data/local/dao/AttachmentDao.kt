@@ -31,6 +31,9 @@ interface AttachmentDao {
     @Query("SELECT * FROM attachments WHERE id = :id LIMIT 1")
     suspend fun getAttachmentById(id: Long): AttachmentEntity?
 
+    @Query("UPDATE attachments SET pageTextsJson = :json WHERE id = :id")
+    suspend fun updatePageTexts(id: Long, json: String?)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAttachment(attachment: AttachmentEntity): Long
 

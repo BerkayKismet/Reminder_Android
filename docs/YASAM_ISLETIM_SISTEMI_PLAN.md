@@ -26,42 +26,10 @@ LifeOS’un amacı, aklıma geleni kaydetmekten günün planını değiştirmeye
 | Öncelik | Kullanıcı ihtiyacı | Bölüm ve ilk açık paket |
 | --- | --- | --- |
 | P1 | Araçlara kolay ulaşayım, verilerimi kaybetmeden cihaz değiştireyim | [Kişiselleştirme · AF-A](#af) ve AF-B, [kurtarma · AG-C](#ag) ve AG-D |
-| P1 | Bilgiyi bulayım ve işe dönüştüreyim | [Notlar ve günlük · Y-D](#y) |
 | P2 | Ailemle neyi paylaştığımı yöneteyim | [İnsanlar ve aile · Z-A](#z) |
 | P2 | Evi, alışverişi ve bütçeyi birlikte yöneteyim | [Envanter · AA-A](#aa), [mutfak · AB-A](#ab), [bütçe · AC-A](#ac) |
 | P2 | Sağlığımı, öğrenmemi, işimi ve seyahatlerimi takip edeyim | [Kişisel takip · AD-A](#ad), [okul, iş ve seyahat · AE-A](#ae) |
 | P2 | Sık yaptığım işlemleri hızlandırayım | P1 dışında kalan [kişiselleştirme · AF-C](#af) ve [otomasyon · AG-A](#ag) paketleri |
-
-
-<a id="y"></a>
-
-### Y — Notlar, günlük ve dosyalar
-
-Yazdığım bir şeyi aylar sonra bağlamıyla bulabileyim. Günlük kişisel kalsın.
-
-- [x] **Y-A · Günlük arşivinde tarihe göre ara ve şablonla yaz** (Y1, Y2) —
-  Takvimden geçmiş bir günü açıp yazabilir ve düzenleyebilirim. Günlük içinde arama yapınca sonuç doğru tarihe gider. Kendi sorularımı veya boş sayfayı seçebilirim. Şablon değişince eski yazılar korunur.
-
-- [x] **Y-B · Notları defterlerde düzenle, seçilen not ve günlükleri Markdown olarak aktar** (Y3, Y10) —
-  Notları defterlere ayırabilir, sabitleyebilir ve arşivleyebilirim. Defteri kaldırırken notları başka yere taşıyabilirim. Seçtiğim notları ve tarih aralığındaki günlüğü okunabilir Markdown olarak dışa aktarabilirim. Özel içerik açıkça seçilmeden pakete girmez.
-
-- [x] **Y-C · Çift yönlü not bağlantıları kur ve seçili satırlardan iş oluştur** (Y5, Y4) —
-  Nota kişi, görev, proje, varlık veya başka bir not bağlayabilirim. Hedefte geri bağlantı görünür, bağ kaldırılınca iki kayıt da kalır. Seçili satırları görev ya da alt göreve dönüştürebilirim. Kaynak metin korunur ve oluşturulan kayıttan nota dönebilirim.
-
-- [x] **Y-D · Not ve günlük sürümlerini karşılaştır ve geri yükle** (Y6) —
-  Not veya günlükte eski metni güncel sürümle karşılaştırabilirim. Geri yükleme öncesindeki sürüme tekrar dönebilirim.
-
-- [x] **Y-E · Sesli not kaydet, dinle ve sil** (Y7) —
-  Ses kaydını dinleyip saklayabilir veya silebilirim. Mikrofon izni verilmezse yazıyla devam edebilirim.
-
-- [ ] **Y-F · Ekleri bağlı kayıttan önizle** (Y9) —
-  Görselleri ve PDF’leri bağlı kayıttan önizleyebilirim. Desteklenmeyen dosyayı seçtiğim uygulamayla açabilirim. Eksik dosyada bağlı kaydı düzenlemeye devam edebilirim.
-
-- [ ] **Y-G · Belgeyi tara ve cihazda çıkarılan metinde ara** (Y8) · İlgili paket **Y-F** —
-  Seçtiğim belgeyi kırpıp ek olarak kaydedebilir, çıkarılan metni düzeltebilirim. Arama sonucu ilgili sayfayı açar. Okuma başarısızsa özgün görüntü korunur. Özel belgelerin metni genel arama önerilerine girmez.
-
-- [ ] **Y-H · Bir konunun geçmişini tek yerde gör** · Önkoşul **Y-C** —
-  Kişi, proje veya varlık kartından bağlı notları, kararları, görevleri ve ekleri tarihe göre inceleyebilirim. Örneğin bir araç için son servis notundan faturaya dönebilirim. Bağlantıyı kaldırınca kayıt geçmişten çıkar, kaynağı korunur. Günlük otomatik bağlanmaz.
 
 <a id="z"></a>
 

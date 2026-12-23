@@ -55,6 +55,19 @@ interface TaskDao {
     @Query(
         """
         SELECT * FROM tasks
+        WHERE isSkipped = 0 AND deletedAt IS NULL AND (
+            (:kind = 'PERSON' AND personId = :id) OR
+            (:kind = 'PROJECT' AND projectId = :id) OR
+            (:kind = 'ASSET' AND assetId = :id)
+        )
+        ORDER BY id DESC
+        """,
+    )
+    fun observeTopicRecords(kind: String, id: Long): Flow<List<TaskEntity>>
+
+    @Query(
+        """
+        SELECT * FROM tasks
         WHERE deletedAt IS NOT NULL AND NOT (isSkipped = 1 AND date IS NULL)
         ORDER BY deletedAt DESC
         """,

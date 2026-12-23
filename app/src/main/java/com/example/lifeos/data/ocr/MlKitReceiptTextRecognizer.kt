@@ -1,6 +1,7 @@
 package com.example.lifeos.data.ocr
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import androidx.core.net.toUri
 import com.example.lifeos.domain.ocr.ReceiptTextRecognizer
@@ -29,8 +30,12 @@ class MlKitReceiptTextRecognizer @Inject constructor(
         val uri = imageUri.toUri()
         val source = ImageDecoder.createSource(context.contentResolver, uri)
         val bitmap = ImageDecoder.decodeBitmap(source)
-        val image = InputImage.fromBitmap(bitmap, 0)
+        recognizeBitmap(bitmap)
+    }
+
+    internal suspend fun recognizeBitmap(bitmap: Bitmap): String =
         suspendCancellableCoroutine { cont ->
+            val image = InputImage.fromBitmap(bitmap, 0)
             recognizer.process(image)
                 .addOnSuccessListener { result ->
                     if (cont.isActive) cont.resume(result.text.orEmpty())
@@ -39,5 +44,4 @@ class MlKitReceiptTextRecognizer @Inject constructor(
                     if (cont.isActive) cont.resumeWithException(error)
                 }
         }
-    }
 }

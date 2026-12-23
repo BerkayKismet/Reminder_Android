@@ -103,6 +103,32 @@ class ManageNoteLinksUseCaseTest {
         assertEquals("Replacement", tasks.getTaskById(parent.id)?.subtasks?.single()?.title)
     }
 
+    @Test
+    fun topicUnlinkClearsBothProjectRelationshipsAndPreservesTheDecisionNote() = runBlocking {
+        val projectId = projects.insertProject(Project(title = "Service", categoryId = 1))
+        val note = insertNote().copy(projectId = projectId, personId = 9)
+        tasks.updateTask(note)
+        manage.link(note.id, NoteLinkKind.PROJECT, projectId)
+        val otherLink = NoteLink(note.id, NoteLinkKind.PERSON, 9)
+        links.add(otherLink)
+
+        manage.unlinkTopicRecord(NoteLinkKind.PROJECT, projectId, note.id)
+
+        assertEquals(note.copy(projectId = null), tasks.getTaskById(note.id))
+        assertEquals(setOf(otherLink), links.rows)
+    }
+
+    @Test
+    fun topicUnlinkPreservesACompletedTaskAndIgnoresARelationshipThatHasMoved() = runBlocking {
+        val task = tasks.insertTask(Task(title = "Service", categoryId = 1, assetId = 8, isCompleted = true))
+
+        manage.unlinkTopicRecord(NoteLinkKind.ASSET, 7, task.id)
+        assertEquals(task, tasks.getTaskById(task.id))
+
+        manage.unlinkTopicRecord(NoteLinkKind.ASSET, 8, task.id)
+        assertEquals(task.copy(assetId = null), tasks.getTaskById(task.id))
+    }
+
     private suspend fun insertNote(isPrivate: Boolean = false): Task = tasks.insertTask(
         Task(
             title = "Source",

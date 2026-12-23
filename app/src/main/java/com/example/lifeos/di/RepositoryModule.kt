@@ -14,7 +14,11 @@ import com.example.lifeos.data.preferences.DefaultUserPreferencesRepository
 import com.example.lifeos.domain.calendar.DeviceCalendarGateway
 import com.example.lifeos.domain.contacts.ContactsGateway
 import com.example.lifeos.data.health.HealthConnectClientGateway
+import com.example.lifeos.data.attachment.RoomDocumentTextStore
 import com.example.lifeos.data.ocr.MlKitReceiptTextRecognizer
+import com.example.lifeos.domain.attachment.DocumentImageReader
+import com.example.lifeos.domain.attachment.DocumentTextStore
+import com.example.lifeos.platform.attachment.OnDeviceDocumentImageReader
 import com.example.lifeos.data.repository.DefaultAssetRepository
 import com.example.lifeos.data.preferences.DefaultJournalTemplateRepository
 import com.example.lifeos.data.repository.DefaultAttachmentRepository
@@ -59,6 +63,7 @@ import com.example.lifeos.domain.repository.ProjectRepository
 import com.example.lifeos.domain.repository.SavedViewRepository
 import com.example.lifeos.domain.repository.SharedListRepository
 import com.example.lifeos.domain.repository.TaskRepository
+import com.example.lifeos.domain.repository.TopicHistoryRepository
 import com.example.lifeos.domain.repository.TaskTemplateRepository
 import com.example.lifeos.domain.repository.UserPreferencesRepository
 import com.example.lifeos.domain.repository.WeeklyDistributionRepository
@@ -106,6 +111,9 @@ abstract class RepositoryModule {
     abstract fun bindTaskRepository(
         impl: DefaultTaskRepository,
     ): TaskRepository
+
+    @Binds
+    abstract fun bindTopicHistoryRepository(impl: DefaultTaskRepository): TopicHistoryRepository
 
     @Binds
     abstract fun bindWeeklyDistributionRepository(
@@ -187,6 +195,12 @@ abstract class RepositoryModule {
     abstract fun bindAttachmentRepository(
         impl: DefaultAttachmentRepository,
     ): AttachmentRepository
+
+    @Binds
+    abstract fun bindDocumentTextStore(impl: RoomDocumentTextStore): DocumentTextStore
+
+    @Binds
+    abstract fun bindDocumentImageReader(impl: OnDeviceDocumentImageReader): DocumentImageReader
 
     @Binds
     @Singleton

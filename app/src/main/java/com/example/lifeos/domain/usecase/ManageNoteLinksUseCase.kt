@@ -37,6 +37,20 @@ class ManageNoteLinksUseCase @Inject constructor(
 
     suspend fun unlink(link: NoteLink) = links.remove(link)
 
+    suspend fun unlinkTopicRecord(kind: NoteLinkKind, topicId: Long, recordId: Long) =
+        tasks.withTaskTransaction {
+            val task = tasks.getTaskById(recordId) ?: return@withTaskTransaction
+            if (task.isInTrash) return@withTaskTransaction
+            val updated = when (kind) {
+                NoteLinkKind.PERSON -> if (task.personId == topicId) task.copy(personId = null) else task
+                NoteLinkKind.PROJECT -> if (task.projectId == topicId) task.copy(projectId = null) else task
+                NoteLinkKind.ASSET -> if (task.assetId == topicId) task.copy(assetId = null) else task
+                else -> error("Unsupported topic kind: $kind")
+            }
+            if (task.kind == LifeItemKind.NOTE) unlink(NoteLink(task.id, kind, topicId))
+            if (updated != task) tasks.updateTask(updated)
+        }
+
     suspend fun convert(source: Task, selectedLines: Set<Int>, parentId: Long?) =
         tasks.withTaskTransaction {
             val note = requireNote(source.id)

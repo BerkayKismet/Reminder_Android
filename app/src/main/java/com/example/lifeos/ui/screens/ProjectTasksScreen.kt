@@ -43,6 +43,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.lifeos.R
+import com.example.lifeos.domain.model.Attachment
+import com.example.lifeos.ui.attachment.LinkedAttachmentsButton
 import com.example.lifeos.ui.catalog.ProjectPlanningViewModel
 import com.example.lifeos.domain.model.Person
 import com.example.lifeos.domain.model.LifeItemKind
@@ -67,6 +69,7 @@ internal fun ProjectTasksScreen(
     tasks: List<Task>,
     linkableTasks: List<Task>,
     linkedNotes: List<Task>,
+    attachments: List<Attachment> = emptyList(),
     onOpenNote: (Task) -> Unit,
     people: List<Person>,
     planning: ProjectPlanningViewModel,
@@ -76,6 +79,7 @@ internal fun ProjectTasksScreen(
     onSaveDecisionNote: (SaveDecisionNoteRequest, (DecisionNoteSaveStatus) -> Unit) -> Unit,
     onOpenTask: (Task) -> Unit,
     onMoveTask: (Long, ProjectTaskColumn, Boolean) -> Unit,
+    historyContent: (@Composable () -> Unit)? = null,
 ) {
     var showLinkedNotes by rememberSaveable { mutableStateOf(false) }
     var showProjectNotes by rememberSaveable { mutableStateOf(false) }
@@ -139,6 +143,8 @@ internal fun ProjectTasksScreen(
             }
 
             ProjectPlanningActions(project, tasks, planning, onOpenTask, onOpenProject)
+            historyContent?.invoke()
+            LinkedAttachmentsButton(attachments)
             if (linkedNotes.isNotEmpty()) {
                 TextButton(onClick = { showLinkedNotes = true }) {
                     Text(stringResource(R.string.note_link_backlinks))

@@ -164,6 +164,16 @@
             android:name="android.app.appfunctions.app_metadata"
             android:resource="@xml/app_metadata" />
 
+        <provider
+            android:name=".platform.attachment.AttachmentFileProvider"
+            android:authorities="${applicationId}.attachments"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/attachment_file_paths" />
+        </provider>
+
         <!-- Hilt Configuration.Provider kullanıldığı için varsayılan initializer kaldırılır. -->
         <provider
             android:name="androidx.startup.InitializationProvider"

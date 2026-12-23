@@ -390,6 +390,7 @@ fun AttachmentEntity.toDomain(): Attachment = Attachment(
     assetId = assetId,
     projectId = projectId,
     createdAt = createdAt,
+    pageTexts = DocumentPageTextJson.decodeStored(pageTextsJson),
 )
 
 fun Attachment.toEntity(): AttachmentEntity = AttachmentEntity(
@@ -403,6 +404,7 @@ fun Attachment.toEntity(): AttachmentEntity = AttachmentEntity(
     assetId = assetId,
     projectId = projectId,
     createdAt = createdAt,
+    pageTextsJson = DocumentPageTextJson.encodeStored(pageTexts),
 )
 
 fun ExpenseLogEntity.toDomain(): ExpenseLog = ExpenseLog(

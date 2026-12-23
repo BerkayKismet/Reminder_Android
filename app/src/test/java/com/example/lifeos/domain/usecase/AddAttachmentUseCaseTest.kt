@@ -1,13 +1,18 @@
 package com.example.lifeos.domain.usecase
 
+import com.example.lifeos.domain.attachment.DocumentCrop
+import com.example.lifeos.domain.attachment.DocumentImageReader
+import com.example.lifeos.domain.attachment.DocumentTextStore
 import com.example.lifeos.domain.model.Attachment
 import com.example.lifeos.domain.repository.AttachmentRepository
+import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AddAttachmentUseCaseTest {
@@ -66,6 +71,44 @@ class AddAttachmentUseCaseTest {
 
         repository.deleteAttachment(recording)
         assertEquals(emptyList<Attachment>(), repository.getAllAttachments())
+    }
+
+    @Test
+    fun cropKeepsOriginalAndOcrFailureAllowsManualText() = runBlocking {
+        val repository = FakeAttachmentRepository()
+        val addAttachment = AddAttachmentUseCase(repository)
+        val source = requireNotNull(
+            addAttachment(AddAttachmentParams("Belge.jpg", "image/jpeg", byteArrayOf(1), projectId = 9)),
+        )
+        val draftCrop = DocumentCrop(left = 0.25f)
+        val reader = object : DocumentImageReader {
+            override suspend fun recognizePage(attachment: Attachment, page: Int): String =
+                throw IOException("Unreadable")
+
+            override suspend fun cropImage(attachment: Attachment, crop: DocumentCrop): ByteArray {
+                assertEquals(source, attachment)
+                assertEquals(draftCrop, crop)
+                return byteArrayOf(2, 3)
+            }
+        }
+        val savedTexts = mutableMapOf<Pair<Long, Int>, String>()
+        val store = object : DocumentTextStore {
+            override suspend fun savePageText(attachment: Attachment, page: Int, text: String): Boolean {
+                savedTexts[attachment.id to page] = text
+                return true
+            }
+        }
+        val scan = ScanDocumentUseCase(reader, store, addAttachment)
+        val cropped = requireNotNull(scan.saveCrop(source, draftCrop, "Belge (kırpılmış).png"))
+
+        assertEquals(listOf(source, cropped), repository.getAllAttachments())
+        assertEquals(source.projectId, cropped.projectId)
+        assertEquals("image/png", cropped.mimeType)
+        val failure = runCatching { scan.recognizePage(cropped, 0) }.exceptionOrNull()
+        assertTrue(failure is IOException)
+        assertTrue(savedTexts.isEmpty())
+        assertTrue(scan.saveText(cropped, 0, "Elle girilen metin"))
+        assertEquals(mapOf((cropped.id to 0) to "Elle girilen metin"), savedTexts)
     }
 
     private class FakeAttachmentRepository : AttachmentRepository {

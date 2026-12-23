@@ -18,10 +18,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -41,6 +39,7 @@ import com.example.lifeos.R
 import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.domain.ReminderOffsets
 import com.example.lifeos.domain.model.Attachment
+import com.example.lifeos.ui.attachment.AttachmentRows
 import com.example.lifeos.domain.model.RepeatType
 import java.time.format.DateTimeFormatter
 
@@ -391,26 +390,7 @@ internal fun AddTaskAttachmentsSection(
             modifier = Modifier.padding(top = 4.dp),
         )
     } else {
-        attachments.forEach { attachment ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = attachment.displayName,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                IconButton(onClick = { onDeleteAttachment(attachment.id) }) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = stringResource(R.string.attachment_delete_cd),
-                    )
-                }
-            }
-        }
+        AttachmentRows(attachments, onDeleteAttachment)
     }
     TextButton(
         onClick = { pickAttachment.launch(arrayOf("*/*")) },

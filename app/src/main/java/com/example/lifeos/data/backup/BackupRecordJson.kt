@@ -1,5 +1,6 @@
 package com.example.lifeos.data.backup
 
+import com.example.lifeos.data.mapper.DocumentPageTextJson
 import com.example.lifeos.domain.backup.BackupAttachmentContentRules
 import com.example.lifeos.domain.backup.BackupAttachmentContentStatus
 import com.example.lifeos.domain.model.Attachment
@@ -101,6 +102,7 @@ internal object BackupRecordJson {
                                 obj.optLong("projectId")
                             },
                             createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
+                            pageTexts = DocumentPageTextJson.decode(obj.optJSONObject("pageTexts")),
                         ),
                         contentBytes = contentBytes,
                         contentStatus = contentStatus,
@@ -184,6 +186,7 @@ internal object BackupRecordJson {
 
     private fun attachmentToJson(attachment: Attachment, bytes: ByteArray?): JSONObject {
         return JSONObject()
+            .put("pageTexts", DocumentPageTextJson.encode(attachment.pageTexts))
             .put("id", attachment.id)
             .put("displayName", attachment.displayName)
             .put("relativePath", attachment.relativePath)

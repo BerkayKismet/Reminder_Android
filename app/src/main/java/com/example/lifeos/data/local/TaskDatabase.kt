@@ -54,7 +54,7 @@ import com.example.lifeos.data.local.entity.TaskEntity
         NotebookEntity::class,
         NoteLinkEntity::class,
     ],
-    version = 29,
+    version = 30,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -78,6 +78,12 @@ abstract class TaskDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "reminder.db"
+
+        internal val MIGRATION_29_30 = object : Migration(29, 30) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE attachments ADD COLUMN pageTextsJson TEXT")
+            }
+        }
 
         internal val MIGRATION_28_29 = object : Migration(28, 29) {
             override fun migrate(db: SupportSQLiteDatabase) {

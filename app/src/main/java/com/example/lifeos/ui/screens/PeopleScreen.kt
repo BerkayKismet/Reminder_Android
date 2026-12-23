@@ -53,6 +53,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.lifeos.R
+import com.example.lifeos.domain.model.Attachment
+import com.example.lifeos.ui.attachment.LinkedAttachmentRows
 import com.example.lifeos.domain.model.Person
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.usecase.ContactsMergeCandidate
@@ -76,7 +78,9 @@ fun PeopleScreen(
     modifier: Modifier = Modifier,
     initialRecordId: Long? = null,
     linkedNotes: (Long) -> List<Task> = { emptyList() },
+    linkedAttachments: (Long) -> List<Attachment> = { emptyList() },
     onOpenNote: (Task) -> Unit = onOpenTask,
+    topicHistory: (@Composable (Long, (Task) -> Unit) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var editing by remember { mutableStateOf<Person?>(null) }
@@ -221,7 +225,14 @@ fun PeopleScreen(
                 title = person.displayName,
                 emptyLabel = stringResource(R.string.person_linked_tasks_empty),
                 tasks = linked,
+                historyContent = {
+                    topicHistory?.invoke(personId) {
+                        detailPersonId = null
+                        onOpenNote(it)
+                    }
+                },
                 notes = linkedNotes(personId),
+                attachments = linkedAttachments(personId),
                 onOpenNote = {
                     detailPersonId = null
                     onOpenNote(it)
@@ -423,7 +434,9 @@ internal fun LinkedItemsDialog(
     onOpenTask: (Task) -> Unit,
     sectionLabelRes: Int = R.string.person_linked_tasks,
     notes: List<Task> = emptyList(),
+    attachments: List<Attachment> = emptyList(),
     onOpenNote: (Task) -> Unit = onOpenTask,
+    historyContent: (@Composable () -> Unit)? = null,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -433,7 +446,9 @@ internal fun LinkedItemsDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                historyContent?.invoke()
                 NoteBacklinks(notes, onOpenNote)
+                LinkedAttachmentRows(attachments)
                 Text(
                     text = stringResource(sectionLabelRes),
                     style = MaterialTheme.typography.labelLarge,

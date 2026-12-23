@@ -90,10 +90,13 @@ import com.example.lifeos.ui.settings.SettingsUiState
 import com.example.lifeos.domain.model.FinanceBoard
 import com.example.lifeos.domain.model.ReceiptOcrDraft
 import com.example.lifeos.domain.model.NoteLinkKind
-import com.example.lifeos.ui.notes.NoteLinksViewModel
+import com.example.lifeos.domain.buildTopicHistory
 import com.example.lifeos.ui.notes.NoteLinkTools
+import com.example.lifeos.ui.notes.NoteLinksViewModel
 import com.example.lifeos.ui.notes.NoteTarget
+import com.example.lifeos.ui.notes.TopicHistoryButton
 import com.example.lifeos.ui.notes.backlinks
+import java.time.ZoneId
 
 @Composable
 fun ReminderNavHost(
@@ -138,6 +141,23 @@ fun ReminderNavHost(
         navigator.popEditorIfPresent()
         navigator.navigate(EditTaskRoute(task.id))
         onAction(TaskUserAction.ShowEditTaskDialog(task))
+    }
+
+    val topicHistory: @Composable (NoteLinkKind, Long, (Task) -> Unit) -> Unit = { kind, id, onOpen ->
+        TopicHistoryButton(
+            entries = {
+                val recordsFlow = remember(kind, id) { noteLinkModel.observeTopicRecords(kind, id) }
+                val records by recordsFlow.collectAsStateWithLifecycle(initialValue = null)
+                val zone = ZoneId.systemDefault()
+                remember(kind, id, records, notesById, noteLinks, catalog.attachments, zone) {
+                    records?.let {
+                        buildTopicHistory(kind, id, it, notesById, noteLinks, catalog.attachments, zone)
+                    }
+                }
+            },
+            onUnlink = { task, onResult -> noteLinkModel.unlinkTopicRecord(kind, id, task, onResult) },
+            onOpenRecord = onOpen,
+        )
     }
 
     LaunchedEffect(uiState.pendingOpenToday) {
@@ -465,6 +485,8 @@ fun ReminderNavHost(
                     ?: catalog.people,
                 linkedTasksByPersonId = taskLinks.byPersonId,
                 linkedNotes = { noteLinks.backlinks(NoteLinkKind.PERSON, it, notesById) },
+                topicHistory = { id, onOpen -> topicHistory(NoteLinkKind.PERSON, id, onOpen) },
+                linkedAttachments = { ownerId -> catalog.attachments.filter { it.personId == ownerId } },
                 onOpenNote = openLinkedRecord,
                 lastImportBatchId = catalog.lastImportBatchId,
                 mergeCandidates = catalog.mergeCandidates,
@@ -526,6 +548,8 @@ fun ReminderNavHost(
                     ?: catalog.assets,
                 linkedTasksByAssetId = taskLinks.byAssetId,
                 linkedNotes = { noteLinks.backlinks(NoteLinkKind.ASSET, it, notesById) },
+                topicHistory = { id, onOpen -> topicHistory(NoteLinkKind.ASSET, id, onOpen) },
+                linkedAttachments = { ownerId -> catalog.attachments.filter { it.assetId == ownerId } },
                 onOpenNote = openLinkedRecord,
                 initialRecordId = key.recordId,
                 onBack = dropUnlessResumed { navigator.goBack() },
@@ -578,6 +602,8 @@ fun ReminderNavHost(
                 ProjectTasksScreen(
                     project = project,
                     linkedNotes = noteLinks.backlinks(NoteLinkKind.PROJECT, project.id, notesById),
+                    historyContent = { topicHistory(NoteLinkKind.PROJECT, project.id, openLinkedRecord) },
+                    attachments = catalog.attachments.filter { it.projectId == project.id },
                     onOpenNote = openLinkedRecord,
                     planning = planning,
                     onOpenProject = { navigator.navigate(ProjectsRoute(it)) },

@@ -8,10 +8,12 @@ import com.example.lifeos.domain.TrashRules
 import com.example.lifeos.domain.eventLastDate
 import com.example.lifeos.domain.eventFirstDate
 import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.domain.model.NoteLinkKind
 import com.example.lifeos.domain.model.RecordText
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.model.recordTextChange
 import com.example.lifeos.domain.repository.TaskRepository
+import com.example.lifeos.domain.repository.TopicHistoryRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
@@ -21,7 +23,7 @@ import javax.inject.Singleton
 @Singleton
 class DefaultTaskRepository @Inject constructor(
     private val database: TaskDatabase,
-) : TaskRepository {
+) : TaskRepository, TopicHistoryRepository {
     private val taskDao = database.taskDao()
 
     override suspend fun <T> withTaskTransaction(block: suspend () -> T): T =
@@ -53,6 +55,9 @@ class DefaultTaskRepository @Inject constructor(
 
     override fun observeActiveTasks(): Flow<List<Task>> =
         taskDao.observeActiveTasks().map { entities -> entities.map { it.toDomain() } }
+
+    override fun observeTopicRecords(kind: NoteLinkKind, id: Long): Flow<List<Task>> =
+        taskDao.observeTopicRecords(kind.name, id).map { entities -> entities.map { it.toDomain() } }
 
     override fun observeTrashedTasks(): Flow<List<Task>> =
         taskDao.observeTrashedTasks().map { entities -> entities.map { it.toDomain() } }
