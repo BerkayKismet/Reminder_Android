@@ -80,6 +80,8 @@ import com.example.lifeos.ui.screens.SharedListsScreen
 import com.example.lifeos.ui.screens.UserMessageEffect
 import com.example.lifeos.ui.settings.SettingsUserAction
 import com.example.lifeos.ui.backup.BackupUserAction
+import com.example.lifeos.ui.backup.DeviceCheckViewModel
+import com.example.lifeos.ui.screens.DeviceCheckSection
 import com.example.lifeos.ui.backup.BackupImportUiState
 import com.example.lifeos.ui.backup.VersionedBackupUiState
 import com.example.lifeos.ui.focus.FocusUiState
@@ -432,6 +434,8 @@ fun ReminderNavHost(
             )
         }
         entry<BackupRoute> {
+            val deviceCheckViewModel: DeviceCheckViewModel = hiltViewModel()
+            val deviceCheck by deviceCheckViewModel.uiState.collectAsStateWithLifecycle()
             BackupScreen(
                 onBack = dropUnlessResumed {
                     onBackupAction(BackupUserAction.CancelBackupRestore)
@@ -457,6 +461,21 @@ fun ReminderNavHost(
                 lastSyncAtEpochMillis = uiState.preferences.lastG1SyncAtEpochMillis,
                 lastSyncErrorAtEpochMillis = uiState.preferences.lastSyncErrorAtEpochMillis,
                 onOpenStorage = dropUnlessResumed { navigator.navigate(StorageRoute) },
+                deviceCheckContent = {
+                    DeviceCheckSection(
+                        state = deviceCheck,
+                        onOpen = deviceCheckViewModel::open,
+                        onRefresh = deviceCheckViewModel::refresh,
+                        onClose = deviceCheckViewModel::close,
+                        onVersionedFolderPicked = {
+                            onBackupAction(BackupUserAction.SetVersionedBackupFolder(it))
+                        },
+                        onSyncFolderPicked = {
+                            onSettingsAction(SettingsUserAction.SetSyncFolderUri(it.toString()))
+                        },
+                        onOpenAppSettings = dropUnlessResumed { navigator.navigate(SettingsRoute) },
+                    )
+                },
                 syncContent = {
                     DataSyncSection(
                         preferences = uiState.preferences,
@@ -556,6 +575,18 @@ fun ReminderNavHost(
                 },
                 onOpenNote = openLinkedRecord,
                 initialRecordId = key.recordId,
+                onSetDate = { id, kind, date, days, onResult ->
+                    onCatalogAction(CatalogUserAction.SetAssetDate(id, kind, date, days, onResult))
+                },
+                sharedLists = catalog.sharedLists,
+                onCreateCareTasks = { id, templates, listId, newListName, onResult ->
+                    onCatalogAction(
+                        CatalogUserAction.CreateCareTasks(id, templates, listId, newListName, onResult),
+                    )
+                },
+                onMaintenanceChange = { id, change, onResult ->
+                    onCatalogAction(CatalogUserAction.UpdateMaintenance(id, change, onResult))
+                },
                 onBack = dropUnlessResumed { navigator.goBack() },
                 onUpsertAsset = { onCatalogAction(CatalogUserAction.UpsertAsset(it)) },
                 onArchiveAsset = { onCatalogAction(CatalogUserAction.ArchiveAsset(it)) },
@@ -573,6 +604,12 @@ fun ReminderNavHost(
                 packageViewModel = hiltViewModel(),
                 sharedLists = catalog.sharedLists,
                 linkedTasksBySharedListId = taskLinks.bySharedListId,
+                onCompleteBy = { id, member ->
+                    onAction(TaskUserAction.UpdateTaskCompletion(id, isCompleted = true, completedBy = member))
+                },
+                onSetCompletionMember = { id, member ->
+                    onCatalogAction(CatalogUserAction.SetSharedCompletionMember(id, member))
+                },
                 onShoppingComplete = { id, checked ->
                     onAction(TaskUserAction.UpdateTaskCompletion(id, checked))
                 },
@@ -734,6 +771,16 @@ fun ReminderNavHost(
                 },
                 onSaveTask = { onAction(TaskUserAction.UpdateTask(it)) },
                 recordTools = {
+                    val documentAssetId = currentRecord?.assetId
+                    if (currentRecord?.assetDateKind != null && documentAssetId != null) {
+                        TextButton(onClick = {
+                            navigator.popEditorIfPresent()
+                            onAction(TaskUserAction.HideTaskEditor)
+                            navigator.navigate(AssetsRoute(documentAssetId))
+                        }) {
+                            Text(stringResource(R.string.asset_open_documents))
+                        }
+                    }
                     if (currentRecord != null) {
                         NoteLinkTools(
                             currentRecord, noteLinks, targets, uiState.activeTasks, noteLinkModel,

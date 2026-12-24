@@ -15,6 +15,7 @@ internal object SharedListPackageJson {
     private const val REVISION_VERSION = 2
     private const val ASSIGNMENT_VERSION = 3
     private const val SHOPPING_VERSION = 4
+    private const val COMPLETION_VERSION = 5
 
     fun encode(snapshot: SharedListPackage): ByteArray {
         val versions = snapshot.revisions
@@ -30,6 +31,7 @@ internal object SharedListPackageJson {
             .put("format", FORMAT)
             .put("version", when {
                 versions == null -> LEGACY_VERSION
+                snapshot.rows.any { it.completion != null } -> COMPLETION_VERSION
                 snapshot.rows.any { it.shoppingItem != null } -> SHOPPING_VERSION
                 snapshot.rows.any { it.assignment != null } -> ASSIGNMENT_VERSION
                 else -> REVISION_VERSION
@@ -67,11 +69,12 @@ internal object SharedListPackageJson {
             require(keys.size == 5 && reader.peek() == JsonToken.END_DOCUMENT)
             val values = when (version) {
                 LEGACY_VERSION -> checkNotNull(rows)
-                REVISION_VERSION, ASSIGNMENT_VERSION, SHOPPING_VERSION -> checkNotNull(revisions).mapNotNull { it.row }
+                REVISION_VERSION, ASSIGNMENT_VERSION, SHOPPING_VERSION, COMPLETION_VERSION -> checkNotNull(revisions).mapNotNull { it.row }
                 else -> error("Unsupported shared list version")
             }
-            require(version in setOf(ASSIGNMENT_VERSION, SHOPPING_VERSION) || values.none { it.assignment != null })
-            require(version == SHOPPING_VERSION || values.none { it.shoppingItem != null })
+            require(version in setOf(ASSIGNMENT_VERSION, SHOPPING_VERSION, COMPLETION_VERSION) || values.none { it.assignment != null })
+            require(version in setOf(SHOPPING_VERSION, COMPLETION_VERSION) || values.none { it.shoppingItem != null })
+            require(version == COMPLETION_VERSION || values.none { it.completion != null })
             SharedListPackage(checkNotNull(packageId), checkNotNull(displayName), values, revisions)
         }
     }

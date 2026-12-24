@@ -6,7 +6,7 @@ package com.example.lifeos.domain.model
  */
 data class FamilyBoard(
     val openItems: List<FamilyBoardItem> = emptyList(),
-    /** Son tamamlanan ortak işler (en yeni createdAt üstte; completedAt yok). */
+    /** Son tamamlanan ortak işler; tamamlanma zamanı bilinmeyenlerde oluşturulma zamanı kullanılır. */
     val recentCompleted: List<FamilyBoardItem> = emptyList(),
     /** Liste bazında açık/tamam sayıları ve en son eklenen başlık. */
     val listActivities: List<SharedListActivity> = emptyList(),
@@ -23,6 +23,8 @@ data class SharedListActivity(
     val completedCount: Int,
     val latestTitle: String? = null,
     val latestCreatedAt: Long? = null,
+    /** Listede tamamlanma zamanı en yeni olan iş. */
+    val lastDone: Task? = null,
 ) {
     val totalCount: Int get() = openCount + completedCount
 }

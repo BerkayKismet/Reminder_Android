@@ -2,6 +2,7 @@ package com.example.lifeos.domain.usecase
 
 import com.example.lifeos.domain.model.ProjectTaskColumn
 import com.example.lifeos.domain.model.RepeatType
+import com.example.lifeos.domain.model.SharedCompletion
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.repository.TaskRepository
 import java.time.LocalDate
@@ -36,11 +37,12 @@ class ToggleTaskCompletionUseCase @Inject constructor(
         isCompleted: Boolean,
         forceBlocked: Boolean = false,
         completedOn: LocalDate = LocalDate.now(),
+        completedBy: String? = null,
     ): ToggleCompletionResult = taskRepository.withTaskTransaction {
         val existing = taskRepository.getTaskById(taskId)
             ?: return@withTaskTransaction ToggleCompletionResult(task = null, isCompleted = isCompleted)
 
-        changeCompletion(existing, isCompleted, forceBlocked, completedOn)
+        changeCompletion(existing, isCompleted, forceBlocked, completedOn, completedBy)
     }
 
     suspend fun moveProjectTask(
@@ -76,6 +78,7 @@ class ToggleTaskCompletionUseCase @Inject constructor(
         isCompleted: Boolean,
         forceBlocked: Boolean,
         completedOn: LocalDate,
+        completedBy: String? = null,
     ): ToggleCompletionResult {
         if (isCompleted && !forceBlocked) {
             val blockers = taskRepository.openPrerequisites(existing)
@@ -92,7 +95,7 @@ class ToggleTaskCompletionUseCase @Inject constructor(
                 subtasks = existing.subtasks.map { it.copy(isCompleted = isCompleted) },
             )
         }
-        return taskRepository.persistCompletion(existing, updated, completedOn)
+        return taskRepository.persistCompletion(existing, updated, completedOn, completedBy)
     }
 }
 
@@ -101,6 +104,7 @@ internal suspend fun TaskRepository.persistCompletion(
     existing: Task,
     updated: Task,
     completedOn: LocalDate,
+    completedBy: String? = null,
 ): ToggleCompletionResult {
     val options = existing.repeatOptions
     val previousSuccessor = options.completionSuccessorId
@@ -117,41 +121,18 @@ internal suspend fun TaskRepository.persistCompletion(
             }
             removedSuccessorId = next.id
         }
-    } else if (!existing.isCompleted && updated.isCompleted &&
-        existing.isRepeating && existing.repeatType == RepeatType.AFTER_COMPLETION &&
-        existing.date != null && !existing.isInTrash && !existing.isArchived && !existing.isSkipped
-    ) {
-        val nextDate = completedOn.plusDays(existing.repeatInterval.coerceAtLeast(1).toLong())
-        val remaining = options.totalOccurrences?.minus(1)
-        if (remaining != 0 && (options.endDate == null || nextDate <= options.endDate)) {
-            successor = insertTask(
-                existing.copy(
-                    id = 0,
-                    icsEventKey = null,
-                    decisionNote = null,
-                    decisionSourceId = null,
-                    workPartSourceId = null,
-                    mutedPlanningSuggestion = null,
-                    date = nextDate,
-                    deadlineDate = null,
-                    createdAt = System.currentTimeMillis(),
-                    manualOrder = nextManualOrder(nextDate),
-                    loggedMinutes = 0,
-                    rescheduleCount = 0,
-                    repeatOptions = options.withoutTemplateSchedule().copy(
-                        totalOccurrences = remaining,
-                        completionSuccessorId = null,
-                    ),
-                    seriesId = null,
-                    subtasks = existing.subtasks.map {
-                        it.copy(id = UUID.randomUUID().toString(), isCompleted = false)
-                    },
-                ),
-            )
+    } else if (!existing.isCompleted && updated.isCompleted) {
+        completionSuccessor(existing, completedOn)?.let { next ->
+            successor = insertTask(next.copy(manualOrder = nextManualOrder(next.date)))
             check(successor.id > 0)
         }
     }
     val saved = updated.copy(
+        sharedCompletion = when {
+            !updated.isCompleted || updated.sharedListId == null -> null
+            existing.isCompleted -> existing.sharedCompletion
+            else -> SharedCompletion.of(System.currentTimeMillis(), completedBy)
+        },
         repeatOptions = options.copy(
             completionSuccessorId = if (updated.isCompleted) successor?.id ?: previousSuccessor else null,
         ),
@@ -162,5 +143,40 @@ internal suspend fun TaskRepository.persistCompletion(
         isCompleted = saved.isCompleted,
         successor = successor,
         removedSuccessorId = removedSuccessorId,
+    )
+}
+
+/** Tamamlanınca tekrarlayan işin sıradaki kaydı; tekrar bitmişse null. Sırayı çağıran belirler. */
+internal fun completionSuccessor(existing: Task, completedOn: LocalDate): Task? {
+    if (!existing.isRepeating || existing.repeatType != RepeatType.AFTER_COMPLETION || existing.date == null ||
+        existing.isInTrash || existing.isArchived || existing.isSkipped
+    ) return null
+    val options = existing.repeatOptions
+    val nextDate = completedOn.plusDays(existing.repeatInterval.coerceAtLeast(1).toLong())
+    val remaining = options.totalOccurrences?.minus(1)
+    if (remaining == 0 || options.endDate != null && nextDate > options.endDate) return null
+    return existing.copy(
+        id = 0,
+        isCompleted = false,
+        icsEventKey = null,
+        decisionNote = null,
+        decisionSourceId = null,
+        workPartSourceId = null,
+        mutedPlanningSuggestion = null,
+        date = nextDate,
+        deadlineDate = null,
+        createdAt = System.currentTimeMillis(),
+        loggedMinutes = 0,
+        sharedCompletion = null,
+        sharedRowReceivedAt = null,
+        rescheduleCount = 0,
+        repeatOptions = options.withoutTemplateSchedule().copy(
+            totalOccurrences = remaining,
+            completionSuccessorId = null,
+        ),
+        seriesId = null,
+        subtasks = existing.subtasks.map {
+            it.copy(id = UUID.randomUUID().toString(), isCompleted = false)
+        },
     )
 }

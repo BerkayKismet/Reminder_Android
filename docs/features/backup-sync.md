@@ -20,6 +20,23 @@
 - **Bağlantıyı onar** (S8): SAF klasör izni kalkınca veya WebDAV erişimi kesilince son başarılı işlem ile hata zamanı ayrı görünür. Klasörü yeniden seçince veya hedefi kontrol edince erişim tekrar doğrulanır.
 - **Android Auto Backup** kuralları (Room + DataStore; sync secrets hariç)
 
+## Yedekten seçili kayıtları kurtarma
+
+- **Veri yönetimi**’nde bir yedeği denetledikten sonra **Seçili kayıtları kurtar** ile proje, yaşam öğesi, kişi ve varlıkları arayıp seçebilirsin. Şifreli ve sürümlü yedekler aynı akışı kullanır.
+- Proje, yedekteki görevleriyle gelir. Yedekte çöp kutusunda olan görevler alınmaz. Tekrarlayan kayıt serisiyle, alışkanlık geçmişiyle kurtarılır. Seçilen kayıtların ekleri de eklenir. İçeriği yedekte okunamayan eklerin sayısı onaydan önce görünür.
+- Cihazda aynı kimlikte kayıt varsa iki kaydın adı birlikte gösterilir. **Ayrı kopya oluştur** seçilen kayıtları yeni kimlikle ekler. **Cihazdaki kaydı koru** yalnız eksik kayıtları ekler. İki seçenek de mevcut kayıtları değiştirmez.
+- Onay anında kayıtlar yeniden karşılaştırılır. Önizlemeden sonra sonuç değiştiyse hiçbir şey yazılmaz ve güncel sonuç gösterilir. Hata olursa seçim korunur ve yeniden denenebilir.
+- Cihazda karşılığı bulunmayan kişi, varlık, proje ve görev bağlantıları kaldırılır. Kurtarılan görev, paylaşılan listeye kendiliğinden eklenmez.
+- Günlük, hedef, gider, yer, rutin ve paylaşılan listeler tek tek seçilemez. Bunlar tam geri yüklemeyle gelir.
+
+## Cihaz değişiminde eksikler
+
+- Tam geri yükleme veya onaylı eşitleme kopyası alma sonrasında **Veri yönetimi**’nin başında **Bu cihazda eksikler** kartı açılır. Kart, **Kapat** dediğin ana kadar kalır. Daha sonra **Bu cihazı denetle** ile yeniden açabilirsin. Android Auto Backup ile gelen verilerde de bu düğmeyi kullan.
+- Kart, bekleyen kayıtların ihtiyaç duyduğu bildirim, tam zamanlı alarm, konum ve Bluetooth izinlerini gösterir. Takvim ve Health Connect yalnız bu entegrasyonlar açıksa denetlenir. Bağlamlı hatırlatmalar Ayarlar’da kapalıysa ayrıca belirtilir.
+- Erişimi kaybolan yedek veya eşitleme klasörü kartın içinden yeniden seçilir. JSON yedeği klasör seçimlerini ve parolaları taşımaz.
+- İleri tarihli alarmı olan kayıtların sayısı ve ilk beşi görünür. Özel kayıtların başlığı gizlenir. Ayarlardan dönünce veya **Yeniden denetle** ile alarmlar yeniden kurulur.
+- Eksik erişim yerel kayıtları görüntülemeyi ve düzenlemeyi engellemez.
+
 ## Depolama, gizlilik ve tercihler
 
 - **Depolama yönetimi** (S9): ekler boyuta ve bağlı kayda göre listelenir. Temizlik öncesi silinecek kullanılmayan dosyalar görünür; kullanımda olan ekler otomatik silinmez. Veri yönetimi ve aramadan açılır.

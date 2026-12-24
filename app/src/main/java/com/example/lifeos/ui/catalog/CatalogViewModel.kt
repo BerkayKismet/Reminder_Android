@@ -184,11 +184,29 @@ class CatalogViewModel @Inject constructor(
             is CatalogUserAction.UpsertAsset -> launchWrite {
                 catalogWrites.upsertAsset(action.asset)
             }
+            is CatalogUserAction.SetAssetDate -> launchWrite {
+                val outcome = catalogWrites.setAssetDate(action)
+                action.onResult(outcome.message != TaskUserMessage.TaskUpdateFailed)
+                outcome
+            }
+            is CatalogUserAction.UpdateMaintenance -> launchWrite {
+                val outcome = catalogWrites.updateMaintenance(action.assetId, action.change)
+                action.onResult(outcome.message != TaskUserMessage.TaskUpdateFailed)
+                outcome
+            }
             is CatalogUserAction.ArchiveAsset -> launchWrite {
                 catalogWrites.archiveAsset(action.assetId)
             }
             is CatalogUserAction.CreateMaintenanceReminder -> launchWrite {
                 catalogWrites.createMaintenanceReminder(action.assetId)
+            }
+            is CatalogUserAction.CreateCareTasks -> launchWrite {
+                val outcome = catalogWrites.createCareTasks(action)
+                action.onResult(outcome.message != TaskUserMessage.TaskAddFailed)
+                outcome
+            }
+            is CatalogUserAction.SetSharedCompletionMember -> launchWrite {
+                catalogWrites.setSharedCompletionMember(action.taskId, action.member)
             }
             is CatalogUserAction.CreateBillReminder -> launchWrite {
                 catalogWrites.createBillReminder(action.title, action.assetId)

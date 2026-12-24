@@ -4,22 +4,22 @@ Kapsamlı kişisel yaşam işletim sistemi. Görev, alışkanlık, etkinlik, hat
 
 Kısa ad (launcher): **LifeOS**. Paket: `com.example.lifeos`.
 
-**Room 38** · **JSON yedek v52** · [Veri geçişleri ve G1 eşitleme](docs/data-backup-sync.md)
+**Room 41** · **JSON yedek v55** · [Veri geçişleri ve G1 eşitleme](docs/data-backup-sync.md)
 
 ## Özellikler
 
 | Konu | Kapsam |
 | --- | --- |
-| [Kayıt, arama ve düzenleme](docs/features/tasks.md) | Görevler, hızlı ekleme, gelen kutusunu sırayla işleme (AH-F), Türkçe arama soruları ve plan taşıma komutları, etiketler, taslaklar, çöp kutusu ve erişilebilir görev işlemleri |
+| [Kayıt, arama ve düzenleme](docs/features/tasks.md) | Görevler, hızlı ekleme, gelen kutusunu sırayla işleme (AH-F), Türkçe arama soruları ve plan taşıma komutları, etiketler, taslaklar, çöp kutusu, görev adıyla duyurulan işlem menüsü, erişilebilir alt görev onayları ve büyük yazıda kaydırılabilir görev formu |
 | [Plan ve takvim](docs/features/planning.md) | Tekrarlar, haftalık uygunluk ve tarih istisnaları (AH-D), çakışan işleri yeniden yerleştirme (AH-E), haftalık yük, çalışma parçaları ve kalan süre (X-B, X-F), ICS ve cihaz takvimi |
 | [Bugün, odak ve alışkanlıklar](docs/features/focus.md) | Karşılama, odak seçimi (X-A), odakla uyumlu Şimdi ne? önerisi (AH-A), alışkanlık takvimi, miktar takibi ve tarih aralığıyla ara verme (X-E), sayaç, kişisel rutinler (X-D), akşam kapanışında yarının hazırlıkları (AH-H), kayıtlı yere göre dışarı çıkma hazırlığı (AH-I), Bugün bölüm sırası (AF-A) ve kısayollar |
 | [Projeler, hedefler ve notlar](docs/features/projects.md) | Önkoşullar, kararlar, haftalık değerlendirme ve hedefe zaman ayırma (AH-G), tarihli günlük arşivi, kişisel soru şablonu (Y-A), not defterleri ve seçili Markdown aktarımı (Y-B), çift yönlü not bağlantıları ve satırlardan iş oluşturma (Y-C), not ve günlük sürüm geçmişi (Y-D), sesli not (Y-E), kayıt içinden görsel ve PDF eklerini önizleme (Y-F), belge kırpma ve cihazda çıkarılan metinde arama (Y-G), kişi, proje ve varlık kartlarında konu geçmişi (Y-H) |
-| [İnsanlar, varlıklar, finans ve sağlık](docs/features/areas.md) | Kişi kartlarında özel günler, gizli hediye fikirleri, görüşme geçmişi, verilen sözler ve ödünç eşyalar (Z-A ve Z-B), aile panosunda sorumlu atama, haftalık sıra, tek haftalık devir, önizlemeli liste dosyaları, satır uzlaştırma ve paylaşımı durdurma (Z-C, Z-D, Z-E ve Z-G), reyonlu alışveriş ve seçili ürünlerle yeni liste (Z-F), aile takviminde seçili meşgul saatlerden ortak boşluk (Z-H), oda ve kutuya göre ev envanteri ve yazdırılabilir QR etiketleri (AA-A), giderler, ilaçlar ve Health Connect |
+| [İnsanlar, varlıklar, finans ve sağlık](docs/features/areas.md) | Kişi kartlarında özel günler, gizli hediye fikirleri, görüşme geçmişi, verilen sözler ve ödünç eşyalar (Z-A ve Z-B), aile panosunda sorumlu atama, haftalık sıra, tek haftalık devir, önizlemeli liste dosyaları, satır uzlaştırma ve paylaşımı durdurma (Z-C, Z-D, Z-E ve Z-G), reyonlu alışveriş ve seçili ürünlerle yeni liste (Z-F), aile takviminde seçili meşgul saatlerden ortak boşluk (Z-H), oda ve kutuya göre ev envanteri ve yazdırılabilir QR etiketleri (AA-A), iade, garanti ve belge yenileme uyarıları (AA-B), tarih ve kilometreye göre bakım defteri (AA-C), evcil hayvan ve bitki bakımını ortak listede yapanıyla izleme (AA-D), giderler, ilaçlar ve Health Connect |
 | [Bildirimler, yerler ve widget](docs/features/notifications.md) | Konum, sessiz saatler, günlük özet, Glance ve App Functions |
-| [Veri, yedek ve eşitleme](docs/features/backup-sync.md) | Geri yükleme, G1, depolama, gizlilik ve uygulama kilidi |
+| [Veri, yedek ve eşitleme](docs/features/backup-sync.md) | Geri yükleme, yedekten seçili kayıtları ekleriyle kurtarma (AG-C), cihaz değişiminde eksik izin, klasör ve alarm denetimi (AG-D), G1, depolama, gizlilik ve uygulama kilidi |
 
 Çekirdek, H–P ve Q (Q1–Q5) tamamlandı. S1–S3, S5–S10, T1–T11, X2–X3 ve X-A–X-C eklendi.
-Room 11’den 38’e kadar ardışık geçişler yerel veriyi korur.
+Room 11’den 40’a kadar ardışık geçişler yerel veriyi korur.
 
 [Açık paketler ve öncelikler](docs/YASAM_ISLETIM_SISTEMI_PLAN.md#öncelikler) · [Proje kuralları ve teknik rehberler](AGENTS.md)
 

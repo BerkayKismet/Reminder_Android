@@ -38,4 +38,6 @@ data class AssetEntity(
     val boxName: String? = null,
     val serialNumber: String? = null,
     val boxLabelId: String? = null,
+    val purchaseDate: LocalDate? = null,
+    val maintenanceJson: String? = null,
 )

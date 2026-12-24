@@ -52,14 +52,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.lifeos.R
+import com.example.lifeos.domain.CareTemplate
 import com.example.lifeos.domain.InventoryBoxLabel
+import com.example.lifeos.domain.model.SharedList
 import com.example.lifeos.domain.searchInventory
 import com.example.lifeos.platform.attachment.InventoryQr
 import kotlinx.coroutines.launch
 import com.example.lifeos.domain.model.Attachment
 import com.example.lifeos.domain.model.Asset
+import com.example.lifeos.domain.model.AssetDateKind
 import com.example.lifeos.domain.model.AssetType
 import com.example.lifeos.domain.model.Task
+import com.example.lifeos.domain.usecase.MaintenanceChange
 import com.example.lifeos.ui.components.EmptyState
 import java.time.LocalDate
 
@@ -79,7 +83,11 @@ fun AssetsScreen(
     linkedAttachments: (Long) -> List<Attachment> = { emptyList() },
     onOpenNote: (Task) -> Unit = onOpenTask,
     onAddPhoto: (Long, Uri) -> Unit,
+    onSetDate: (Long, AssetDateKind, LocalDate?, List<Int>, (Boolean) -> Unit) -> Unit,
     topicHistory: (@Composable (Long, (Task) -> Unit) -> Unit)? = null,
+    onMaintenanceChange: (Long, MaintenanceChange, (Boolean) -> Unit) -> Unit,
+    sharedLists: List<SharedList>,
+    onCreateCareTasks: (Long, List<CareTemplate>, Long?, String, (Boolean) -> Unit) -> Unit,
 ) {
     var editing by remember { mutableStateOf<Asset?>(null) }
     var isAdding by remember { mutableStateOf(value = false) }
@@ -280,11 +288,34 @@ fun AssetsScreen(
                     asset.roomName?.let { Text(stringResource(R.string.inventory_room_value, it)) }
                     asset.boxName?.let { Text(stringResource(R.string.inventory_box_value, it)) }
                     asset.serialNumber?.let { Text(stringResource(R.string.inventory_serial_value, it)) }
+                    AssetMaintenanceSection(asset = asset) { change, onResult ->
+                        onMaintenanceChange(asset.id, change, onResult)
+                    }
+                    AssetCareSection(
+                        asset = asset,
+                        tasks = linkedTasksByAssetId[asset.id].orEmpty(),
+                        sharedLists = sharedLists,
+                    ) { templates, listId, newListName, onResult ->
+                        onCreateCareTasks(asset.id, templates, listId, newListName, onResult)
+                    }
+                    AssetDatesSection(
+                        asset = asset,
+                        tasks = linkedTasksByAssetId[asset.id].orEmpty().filter { it.assetDateKind != null },
+                        onSetDate = { kind, date, days, onResult ->
+                            onSetDate(asset.id, kind, date, days, onResult)
+                        },
+                    )
                     TextButton(onClick = {
                         photoAssetId = asset.id
                         photos.launch(arrayOf("image/*"))
                     }) {
                         Text(stringResource(R.string.inventory_add_photo))
+                    }
+                    TextButton(onClick = {
+                        photoAssetId = asset.id
+                        photos.launch(arrayOf("application/pdf", "image/*"))
+                    }) {
+                        Text(stringResource(R.string.asset_add_document))
                     }
                     topicHistory?.invoke(asset.id) {
                         detailAssetId = null
@@ -440,6 +471,8 @@ private fun UpsertAssetDialog(
     var nextMaintenance by remember(initial?.id) {
         mutableStateOf(initial?.nextMaintenanceAt?.toString().orEmpty())
     }
+    var purchaseDate by rememberSaveable(initial?.id) { mutableStateOf(initial?.purchaseDate) }
+    var purchasePicker by rememberSaveable(initial?.id) { mutableStateOf(false) }
     var everyDays by remember(initial?.id) {
         mutableStateOf(initial?.maintenanceEveryDays?.toString().orEmpty())
     }
@@ -498,6 +531,19 @@ private fun UpsertAssetDialog(
                         )
                     }
                 }
+                FlowRow {
+                    TextButton(onClick = { purchasePicker = true }) {
+                        Text(
+                            purchaseDate?.let { stringResource(R.string.asset_purchase_date_value, it.toString()) }
+                                ?: stringResource(R.string.asset_purchase_date_pick),
+                        )
+                    }
+                    if (purchaseDate != null) {
+                        TextButton(onClick = { purchaseDate = null }) {
+                            Text(stringResource(R.string.asset_purchase_date_clear))
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = nextMaintenance,
                     onValueChange = { nextMaintenance = it },
@@ -537,6 +583,7 @@ private fun UpsertAssetDialog(
                             serialNumber = serial,
                             notes = notes.trim().takeIf { it.isNotEmpty() },
                             nextMaintenanceAt = parsedDate,
+                            purchaseDate = purchaseDate,
                             maintenanceEveryDays = everyDays.toIntOrNull()?.takeIf { it > 0 },
                         ),
                     )
@@ -552,6 +599,16 @@ private fun UpsertAssetDialog(
             }
         },
     )
+    if (purchasePicker) {
+        PlanAvailabilityDatePicker(
+            date = purchaseDate ?: LocalDate.now(),
+            onDateChange = {
+                purchaseDate = it
+                purchasePicker = false
+            },
+            onClose = { purchasePicker = false },
+        )
+    }
 }
 
 @Composable

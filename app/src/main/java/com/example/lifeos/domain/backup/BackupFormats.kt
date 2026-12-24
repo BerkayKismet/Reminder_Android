@@ -15,7 +15,7 @@ object BackupFormats {
      * v31: optional context reminder schedule and cooldown (V-D).
      * v32: optional one-time fallback for location reminders (V-E).
      */
-    const val VERSION = 52
+    const val VERSION = 55
 
     const val MIME_TYPE = "application/json"
     const val DEFAULT_FILE_NAME = "yasam-isletim-sistemi-backup.json"

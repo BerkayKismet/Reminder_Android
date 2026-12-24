@@ -1,18 +1,25 @@
 package com.example.lifeos
 
+import android.app.UiAutomation
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -23,6 +30,7 @@ import com.example.lifeos.ui.components.TaskList
 import com.example.lifeos.ui.screens.AddTaskScreen
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,6 +55,7 @@ class TaskAccessibilityFlowTest {
         var order = emptyList<Long>()
         var completion: Pair<Long, Boolean>? = null
         var postponedTask: Long? = null
+        var subtaskCompletion: Triple<Long, String, Boolean>? = null
 
         compose.setContent {
             MaterialTheme {
@@ -56,6 +65,9 @@ class TaskAccessibilityFlowTest {
                     onTaskDeleted = {},
                     onTaskDeletedCompletely = {},
                     onTaskPostponeThisEvening = { postponedTask = it.id },
+                    onSubTaskCompleted = { taskId, subtaskId, checked ->
+                        subtaskCompletion = Triple(taskId, subtaskId, checked)
+                    },
                     reorderEnabled = true,
                     onReorder = { order = it },
                     showHeader = false,
@@ -65,28 +77,69 @@ class TaskAccessibilityFlowTest {
             }
         }
 
+        val summary = "Açık · 3 Oca 2099 · 2 alt görevden 1 tanesi tamamlandı"
         compose.onNode(SemanticsMatcher.expectValue(
             SemanticsProperties.StateDescription,
-            "Açık · 3 Oca 2099 · 2 alt görevden 1 tanesi tamamlandı",
+            summary,
         )).assertIsDisplayed()
-        val actions = context.getString(R.string.task_actions)
-        val menus = compose.onAllNodes(
-            SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(actions)),
-        )
-        menus[0].performClick()
-        compose.onNodeWithText(context.getString(R.string.notification_complete)).performClick()
+        assertTaskSummaryOnAccessibilityFocus(task.title, summary)
+        compose.onNodeWithContentDescription("Sunum tamamlanma durumu").assertIsOff()
+        compose.onNodeWithText("Taslak").assertIsOn()
+        compose.onNodeWithText("Son kontrol").assertIsOff().performSemanticsAction(SemanticsActions.OnClick)
+        compose.runOnIdle {
+            assertEquals(Triple(task.id, task.subtasks[1].id, true), subtaskCompletion)
+        }
+
+        val presentationMenu = compose.onNodeWithContentDescription("Sunum için işlemler")
+        compose.onNodeWithContentDescription("Alışveriş için işlemler").assertIsDisplayed()
+        presentationMenu.performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText(context.getString(R.string.notification_complete)).performSemanticsAction(SemanticsActions.OnClick)
         compose.runOnIdle { assertEquals(1L to true, completion) }
 
-        menus[0].performClick()
-        compose.onNodeWithText(context.getString(R.string.reschedule_this_evening)).performClick()
+        presentationMenu.performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText(context.getString(R.string.reschedule_this_evening)).performSemanticsAction(SemanticsActions.OnClick)
         compose.runOnIdle { assertEquals(1L, postponedTask) }
 
-        menus[0].performClick()
-        compose.onNodeWithText(context.getString(R.string.task_move_down)).performClick()
+        presentationMenu.performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText(context.getString(R.string.task_move_down)).performSemanticsAction(SemanticsActions.OnClick)
         compose.runOnIdle { assertEquals(listOf(2L, 1L), order) }
-        menus[1].performClick()
-        compose.onNodeWithText(context.getString(R.string.task_move_up)).performClick()
+        presentationMenu.performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText(context.getString(R.string.task_move_up)).performSemanticsAction(SemanticsActions.OnClick)
         compose.runOnIdle { assertEquals(listOf(1L, 2L), order) }
+    }
+
+    private fun assertTaskSummaryOnAccessibilityFocus(title: String, summary: String) {
+        val automation = InstrumentationRegistry.getInstrumentation().getUiAutomation(
+            UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES,
+        )
+        val nodes = checkNotNull(automation.rootInActiveWindow).descendants().toList()
+        val node = checkNotNull(nodes.firstOrNull { it.stateDescription?.toString() == summary }) {
+            nodes.joinToString("\n") { "${it.text} | ${it.contentDescription} | ${it.stateDescription}" }
+        }
+        assertTrue(node.descendants().any {
+            it.text?.toString() == title || it.contentDescription?.toString() == title
+        })
+        if (node.isAccessibilityFocused) {
+            node.performAction(AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS)
+        }
+        val focusEvent = automation.executeAndWaitForEvent(
+            {
+                assertTrue(node.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS))
+            },
+            { event ->
+                event.eventType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED &&
+                    event.source?.stateDescription?.toString() == summary
+            },
+            5_000,
+        )
+        assertEquals(summary, focusEvent.source?.stateDescription?.toString())
+    }
+
+    private fun AccessibilityNodeInfo.descendants(): Sequence<AccessibilityNodeInfo> = sequence {
+        yield(this@descendants)
+        for (index in 0 until childCount) {
+            getChild(index)?.let { yieldAll(it.descendants()) }
+        }
     }
 
     @Test

@@ -32,7 +32,7 @@ class ArchiveAssetUseCaseTest {
         )
         val useCase = ArchiveAssetUseCase(assets, tasks)
 
-        assertTrue(useCase(assetId))
+        assertTrue(useCase(assetId)!!.isEmpty())
 
         assertTrue(assets.getAssetById(assetId)!!.isArchived)
         assertNull(tasks.getTaskById(linked.id)?.assetId)

@@ -258,7 +258,13 @@ internal fun UserMessageEffect(
                             message.count,
                             message.count,
                         )
+                        is TaskUserMessage.BackupRecoverySuccess -> resources.getString(
+                            R.string.backup_recovery_success,
+                            message.records,
+                            message.attachments,
+                        )
                         TaskUserMessage.BackupFailed -> backupFailed
+    TaskUserMessage.DeviceCheckFailed -> resources.getString(R.string.device_check_failed)
                         TaskUserMessage.FocusSaveFailed -> focusSaveFailed
                         TaskUserMessage.TodayFocusSaveFailed -> resources.getString(R.string.today_focus_save_failed)
                         is TaskUserMessage.FocusTimeLogged -> {

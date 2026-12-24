@@ -68,6 +68,7 @@ fun BackupScreen(
     onCancelRestore: () -> Unit = {},
     onOpenStorage: () -> Unit = {},
     syncContent: @Composable () -> Unit = {},
+    deviceCheckContent: @Composable () -> Unit = {},
 ) {
     val resources = LocalResources.current
     val backupStatus = BackupStatusLabels.backupScreenStatus(
@@ -366,6 +367,15 @@ fun BackupScreen(
         )
     }
 
+    importState.recovery?.let { recovery ->
+        BackupRecoveryDialog(
+            state = recovery,
+            busy = importState.busy,
+            onAction = onVersionedBackupAction,
+            onDismiss = onCancelRestore,
+        )
+    }
+
     importState.preview?.let { preview ->
         val date = preview.exportedAtEpochMillis?.let { DateFormat.getDateTimeInstance().format(Date(it)) }
         AlertDialog(
@@ -414,12 +424,18 @@ fun BackupScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = onConfirmRestore) {
+                TextButton(onClick = onConfirmRestore, enabled = !importState.busy) {
                     Text(stringResource(R.string.backup_restore_confirm))
                 }
             },
             dismissButton = {
                 Column {
+                    TextButton(
+                        onClick = { onVersionedBackupAction(BackupUserAction.StartRecordRecovery) },
+                        enabled = !importState.busy,
+                    ) {
+                        Text(stringResource(R.string.backup_recovery_start))
+                    }
                     TextButton(
                         onClick = {
                             onCancelRestore()
@@ -465,6 +481,7 @@ fun BackupScreen(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            deviceCheckContent()
             Text(
                 text = stringResource(R.string.backup_message),
                 style = MaterialTheme.typography.bodyMedium,

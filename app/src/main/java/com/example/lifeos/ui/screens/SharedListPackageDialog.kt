@@ -158,7 +158,8 @@ private fun rowLabel(row: SharedListPackage.Row?): String {
         if (row.isCompleted) R.string.shared_list_package_row_done else R.string.shared_list_package_row_open,
         product,
     )
-    val assignment = row.assignment ?: return title
+    val done = row.completion?.by?.let { stringResource(R.string.shared_completion_preview, it) }
+    val assignment = row.assignment ?: return listOfNotNull(title, done).joinToString("\n")
     val details = if (assignment.startWeek == null) {
         stringResource(R.string.family_assignment_member, assignment.assigneeOn(LocalDate.now()))
     } else {
@@ -172,5 +173,5 @@ private fun rowLabel(row: SharedListPackage.Row?): String {
             R.string.family_assignment_preview_handoff, handoff.week.toString(), handoff.member,
         )
     }
-    return "$title\n$details"
+    return listOfNotNull(title, details, done).joinToString("\n")
 }

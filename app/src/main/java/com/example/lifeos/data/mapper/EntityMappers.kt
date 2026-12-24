@@ -21,6 +21,7 @@ import com.example.lifeos.domain.model.Category
 import com.example.lifeos.domain.model.ExpenseLog
 import com.example.lifeos.domain.model.Goal
 import com.example.lifeos.domain.model.HabitCompletion
+import com.example.lifeos.domain.model.AssetDateKind
 import com.example.lifeos.domain.model.JournalEntry
 import com.example.lifeos.domain.model.Person
 import com.example.lifeos.domain.model.PersonCommitmentKind
@@ -36,9 +37,11 @@ fun TaskEntity.toDomain(): Task {
         textRevisions = TextRevisionJson.decode(textRevisionsJson),
         decisionNote = DecisionNoteJson.decode(decisionNoteJson),
         personCommitment = PersonCommitmentKind.fromStorage(personCommitment),
+        assetDateKind = AssetDateKind.fromStorage(assetDateKind),
         shoppingItem = shoppingItemJson?.let(ShoppingItemJson::decode),
         sharedAssignment = sharedAssignmentJson?.let(SharedTaskAssignmentJson::decode),
         sharedRowReceivedAt = sharedRowReceivedAt,
+        sharedCompletion = sharedCompletionJson?.let(SharedCompletionJson::decode),
         decisionSourceId = decisionSourceId,
         workPartSourceId = workPartSourceId,
         mutedPlanningSuggestion = mutedPlanningSuggestion,
@@ -110,9 +113,11 @@ fun Task.toEntity(): TaskEntity {
         textRevisionsJson = TextRevisionJson.encode(textRevisions).toString(),
         decisionNoteJson = DecisionNoteJson.encode(decisionNote),
         personCommitment = personCommitment?.name,
+        assetDateKind = assetDateKind?.name,
         shoppingItemJson = shoppingItem?.let { ShoppingItemJson.encode(it).toString() },
         sharedAssignmentJson = sharedAssignment?.let { SharedTaskAssignmentJson.encode(it).toString() },
         sharedRowReceivedAt = sharedRowReceivedAt,
+        sharedCompletionJson = sharedCompletion?.let { SharedCompletionJson.encode(it).toString() },
         decisionSourceId = decisionSourceId,
         workPartSourceId = workPartSourceId,
         mutedPlanningSuggestion = mutedPlanningSuggestion,
@@ -258,6 +263,7 @@ fun AssetEntity.toDomain(): Asset = Asset(
     notes = notes?.trim()?.takeIf { it.isNotEmpty() },
     nextMaintenanceAt = nextMaintenanceAt,
     maintenanceEveryDays = maintenanceEveryDays?.takeIf { it > 0 },
+    maintenance = AssetMaintenanceJson.decode(maintenanceJson?.let { org.json.JSONObject(it) }),
     categoryId = categoryId,
     createdAt = createdAt,
     isArchived = isArchived,
@@ -265,6 +271,7 @@ fun AssetEntity.toDomain(): Asset = Asset(
     boxName = boxName,
     serialNumber = serialNumber,
     boxLabelId = boxLabelId,
+    purchaseDate = purchaseDate,
 )
 
 fun Asset.toEntity(): AssetEntity = AssetEntity(
@@ -274,6 +281,7 @@ fun Asset.toEntity(): AssetEntity = AssetEntity(
     notes = notes?.trim()?.takeIf { it.isNotEmpty() },
     nextMaintenanceAt = nextMaintenanceAt,
     maintenanceEveryDays = maintenanceEveryDays?.takeIf { it > 0 },
+    maintenanceJson = AssetMaintenanceJson.encode(maintenance)?.toString(),
     categoryId = categoryId,
     createdAt = createdAt,
     isArchived = isArchived,
@@ -281,6 +289,7 @@ fun Asset.toEntity(): AssetEntity = AssetEntity(
     boxName = boxName,
     serialNumber = serialNumber,
     boxLabelId = boxLabelId,
+    purchaseDate = purchaseDate,
 )
 
 fun SharedListEntity.toDomain(): SharedList = SharedList(

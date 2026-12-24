@@ -15,6 +15,7 @@ object MaintenanceDueCalculator {
         lookaheadDays: Long = LOOKAHEAD_DAYS,
     ): Boolean {
         if (asset.isArchived) return false
+        if (asset.maintenance.isKmReached) return true
         val next = asset.nextMaintenanceAt ?: return false
         val horizon = today.plusDays(lookaheadDays)
         return !next.isAfter(horizon)

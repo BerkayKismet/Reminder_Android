@@ -39,7 +39,27 @@ sealed interface CatalogUserAction {
 
     data class UpsertAsset(val asset: Asset) : CatalogUserAction
     data class ArchiveAsset(val assetId: Long) : CatalogUserAction
+    data class SetAssetDate(
+        val assetId: Long,
+        val kind: com.example.lifeos.domain.model.AssetDateKind,
+        val date: LocalDate?,
+        val daysBefore: List<Int>,
+        val onResult: (Boolean) -> Unit,
+    ) : CatalogUserAction
     data class CreateMaintenanceReminder(val assetId: Long) : CatalogUserAction
+    data class UpdateMaintenance(
+        val assetId: Long,
+        val change: com.example.lifeos.domain.usecase.MaintenanceChange,
+        val onResult: (Boolean) -> Unit,
+    ) : CatalogUserAction
+    data class CreateCareTasks(
+        val assetId: Long,
+        val templates: List<com.example.lifeos.domain.CareTemplate>,
+        val sharedListId: Long?,
+        val newListName: String,
+        val onResult: (Boolean) -> Unit,
+    ) : CatalogUserAction
+    data class SetSharedCompletionMember(val taskId: Long, val member: String) : CatalogUserAction
     data class CreateBillReminder(
         val title: String,
         val assetId: Long? = null,

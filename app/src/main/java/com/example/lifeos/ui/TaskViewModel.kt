@@ -568,6 +568,7 @@ class TaskViewModel @Inject constructor(
                     taskId = action.taskId,
                     isCompleted = action.isCompleted,
                     forceBlocked = action.forceBlocked,
+                    completedBy = action.completedBy,
                 )
             }
             is TaskUserAction.LogFocusMinutes -> launchWrite {

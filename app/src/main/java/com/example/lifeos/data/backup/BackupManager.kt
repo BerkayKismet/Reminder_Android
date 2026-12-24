@@ -26,6 +26,7 @@ import com.example.lifeos.domain.repository.AssetRepository
 import com.example.lifeos.domain.repository.AttachmentRepository
 import com.example.lifeos.domain.repository.BackupRepository
 import com.example.lifeos.domain.repository.CategoryRepository
+import com.example.lifeos.domain.repository.DeviceReadinessRepository
 import com.example.lifeos.domain.repository.ExpenseRepository
 import com.example.lifeos.domain.repository.GoalRepository
 import com.example.lifeos.domain.repository.HabitRepository
@@ -75,6 +76,7 @@ class BackupManager @Inject constructor(
     private val applyIcsImport: ApplyIcsImportUseCase,
     private val notificationCoordinator: TaskNotificationCoordinator,
     private val widgetRefresher: WidgetRefresher,
+    private val deviceReadinessRepository: DeviceReadinessRepository,
 ) : BackupRepository {
 
     private val snapshotMutex = Mutex()
@@ -318,6 +320,7 @@ class BackupManager @Inject constructor(
         }
 
         withContext(NonCancellable) {
+            deviceReadinessRepository.setCheckPending(true)
             alarmScheduler.clearAfterRestore(previousTaskIds)
             alarmScheduler.rescheduleTasks(taskRepository.getSchedulableTasks(today.minusDays(2)))
             alarmScheduler.rescheduleLocationFallbacks(taskRepository.getSchedulableContextReminders())
@@ -326,7 +329,7 @@ class BackupManager @Inject constructor(
         snapshot.tasks.size
     }
 
-    private class BackupSnapshot(root: JSONObject) {
+    internal class BackupSnapshot(root: JSONObject) {
         val version: Int = root.optInt("version", 1).also { version ->
             require(version in 1..BackupFormats.VERSION) { "Desteklenmeyen yedek sürümü: $version" }
         }

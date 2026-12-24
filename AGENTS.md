@@ -3,6 +3,7 @@
 ## Çalışma biçimi
 
 - Düzenlemeden önce çalışma ağacı farklarını incele, kullanıcı değişikliklerini koru. İlgili sembol, çağıran kod ve testlerle başla. Belgelerde ilgili bölümü oku, değişmeyen içeriği tekrar okuma. Gerektikçe bağlamı genişlet.
+- Büyük dosyaları bütün okuma; önce sembol ara, yalnız ilgili satır aralığını oku. Birden çok dosyanın tam içeriğini tek komutta dökme.
 - Mevcut giriş noktalarını ve uygun bileşen, use case ve adaptörleri kullan. Farkı görevle sınırla.
 - Farkı incele, `git diff --check` çalıştır. Yalnız belge değiştiyse ayrıca değişen bağlantıları kontrol et.
 - Yeni veya değişen davranışın testlerini ekle ya da güncelle. Yalnız ilgili testleri çalıştır. Tam JVM paketi, filtresiz cihaz testleri, tüm emülatör testleri (filtreli dahil) ve lint için açık kullanıcı isteği gerekir.

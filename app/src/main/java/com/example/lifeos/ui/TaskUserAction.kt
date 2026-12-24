@@ -172,6 +172,7 @@ sealed interface TaskUserAction {
         val taskId: Long,
         val isCompleted: Boolean,
         val forceBlocked: Boolean = false,
+        val completedBy: String? = null,
     ) : TaskUserAction
     /** X2: odak oturumu süresini göreve işle. */
     data class LogFocusMinutes(

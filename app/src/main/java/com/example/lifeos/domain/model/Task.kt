@@ -114,6 +114,10 @@ data class Task(
     val sharedAssignment: SharedTaskAssignment? = null,
     val sharedRowReceivedAt: Long? = null,
     val shoppingItem: ShoppingItem? = null,
+    /** Varlığın iade, garanti veya yenileme hatırlatması. */
+    val assetDateKind: AssetDateKind? = null,
+    /** Ortak listedeki işi kimin ne zaman tamamladığı. */
+    val sharedCompletion: SharedCompletion? = null,
 ) {
     fun missesDeadline(today: LocalDate): Boolean {
         val deadline = deadlineDate ?: return false

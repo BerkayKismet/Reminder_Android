@@ -11,8 +11,10 @@ import com.example.lifeos.domain.model.ContextTriggerType
 import com.example.lifeos.domain.model.HabitUnit
 import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.data.mapper.SharedCompletionJson
 import com.example.lifeos.data.mapper.SharedTaskAssignmentJson
 import com.example.lifeos.data.mapper.ShoppingItemJson
+import com.example.lifeos.domain.model.AssetDateKind
 import com.example.lifeos.domain.model.PersonCommitmentKind
 import com.example.lifeos.domain.model.RepeatType
 import com.example.lifeos.domain.model.SubTask
@@ -43,10 +45,13 @@ internal object BackupTaskJson {
                         decisionNote = obj.optJSONObject("decisionNote")?.let(DecisionNoteJson::fromJson),
                         decisionSourceId = obj.optLong("decisionSourceId").takeIf { it > 0 },
                         personCommitment = PersonCommitmentKind.fromStorage(obj.optString("personCommitment")),
+                        assetDateKind = AssetDateKind.fromStorage(obj.optString("assetDateKind")),
                         shoppingItem = obj.optJSONObject("shoppingItem")?.let(ShoppingItemJson::decode),
                         sharedAssignment = obj.optJSONObject("sharedAssignment")
                             ?.let { SharedTaskAssignmentJson.decode(it.toString()) },
                         sharedRowReceivedAt = obj.optLong("sharedRowReceivedAt").takeIf { it > 0 },
+                        sharedCompletion = obj.optJSONObject("sharedCompletion")
+                            ?.let { SharedCompletionJson.decode(it.toString()) },
                         workPartSourceId = obj.optLong("workPartSourceId").takeIf { it > 0 },
                         mutedPlanningSuggestion = obj.optString("mutedPlanningSuggestion").takeIf { it.isNotBlank() },
                         isCompleted = obj.optBoolean("isCompleted", false),
@@ -175,9 +180,11 @@ internal object BackupTaskJson {
             .put("decisionSourceId", task.decisionSourceId)
             .put("workPartSourceId", task.workPartSourceId)
             .put("personCommitment", task.personCommitment?.name)
+            .put("assetDateKind", task.assetDateKind?.name)
             .put("shoppingItem", task.shoppingItem?.let(ShoppingItemJson::encode))
             .put("sharedAssignment", task.sharedAssignment?.let(SharedTaskAssignmentJson::encode))
             .put("sharedRowReceivedAt", task.sharedRowReceivedAt)
+            .put("sharedCompletion", task.sharedCompletion?.let(SharedCompletionJson::encode))
             .put("mutedPlanningSuggestion", task.mutedPlanningSuggestion)
             .put("hasNotification", task.hasNotification)
             .put(

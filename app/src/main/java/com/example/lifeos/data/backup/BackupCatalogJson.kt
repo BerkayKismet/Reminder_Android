@@ -5,6 +5,7 @@ import com.example.lifeos.data.mapper.PersonContactJson
 import com.example.lifeos.data.mapper.PersonDetailsJson
 import com.example.lifeos.domain.InventoryBoxLabel
 import com.example.lifeos.domain.model.Asset
+import com.example.lifeos.data.mapper.AssetMaintenanceJson
 import com.example.lifeos.domain.model.AssetType
 import com.example.lifeos.domain.model.Category
 import com.example.lifeos.domain.model.Goal
@@ -115,6 +116,8 @@ internal object BackupCatalogJson {
                         ),
                         notes = obj.optString("notes").trim().takeIf { it.isNotEmpty() },
                         nextMaintenanceAt = obj.optLocalDate("nextMaintenanceAt"),
+                        purchaseDate = obj.optLocalDate("purchaseDate"),
+                        maintenance = AssetMaintenanceJson.decode(obj.optJSONObject("maintenance")),
                         maintenanceEveryDays = obj.optIntOrNull("maintenanceEveryDays")
                             ?.takeIf { it > 0 },
                         categoryId = if (obj.isNull("categoryId")) {
@@ -364,5 +367,7 @@ internal object BackupCatalogJson {
             .put("boxName", asset.boxName)
             .put("serialNumber", asset.serialNumber)
             .put("boxLabelId", asset.boxLabelId)
+            .put("purchaseDate", asset.purchaseDate?.toString())
+            .put("maintenance", AssetMaintenanceJson.encode(asset.maintenance))
     }
 }

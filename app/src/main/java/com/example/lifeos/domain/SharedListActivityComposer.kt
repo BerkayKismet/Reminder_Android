@@ -42,7 +42,7 @@ object SharedListActivityComposer {
             visible[list.id].orEmpty()
                 .filter { it.isCompleted && !it.isArchived }
                 .map { task -> FamilyBoardItem(task = task, sharedList = list) }
-        }.sortedByDescending { it.task.createdAt }
+        }.sortedByDescending { it.task.sharedCompletion?.at ?: it.task.createdAt }
             .take(maxRecentCompleted.coerceAtLeast(0))
 
         val listActivities = activeLists.map { list ->
@@ -56,6 +56,8 @@ object SharedListActivityComposer {
                 completedCount = completed,
                 latestTitle = latest?.title,
                 latestCreatedAt = latest?.createdAt,
+                lastDone = linked.filter { it.isCompleted && it.sharedCompletion != null }
+                    .maxByOrNull { it.sharedCompletion?.at ?: 0L },
             )
         }.sortedBy { byId.getValue(it.sharedListId).displayName.lowercase() }
 

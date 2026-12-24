@@ -378,12 +378,14 @@ class TaskWrites @Inject constructor(
         taskId: Long,
         isCompleted: Boolean,
         forceBlocked: Boolean,
+        completedBy: String? = null,
     ): TaskWriteOutcome {
         val before = if (isCompleted) taskRepository.getTaskById(taskId) else null
         val result = toggleTaskCompletionUseCase(
             taskId = taskId,
             isCompleted = isCompleted,
             forceBlocked = forceBlocked,
+            completedBy = completedBy,
         )
         return completionOutcome(before, result, isCompleted)
     }

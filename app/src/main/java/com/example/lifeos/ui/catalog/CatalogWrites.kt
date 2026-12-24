@@ -18,8 +18,13 @@ import com.example.lifeos.domain.usecase.ArchiveProjectUseCase
 import com.example.lifeos.domain.usecase.ArchiveSharedListUseCase
 import com.example.lifeos.domain.usecase.ContactsMergeCandidate
 import com.example.lifeos.domain.usecase.CreateBillReminderUseCase
+import com.example.lifeos.domain.usecase.CreateCareTasksUseCase
+import com.example.lifeos.domain.usecase.SetSharedCompletionMemberUseCase
 import com.example.lifeos.domain.usecase.CreateMaintenanceReminderUseCase
+import com.example.lifeos.domain.usecase.MaintenanceChange
+import com.example.lifeos.domain.usecase.UpdateAssetMaintenanceUseCase
 import com.example.lifeos.domain.usecase.CreatePersonCommitmentUseCase
+import com.example.lifeos.domain.usecase.SetAssetDateUseCase
 import com.example.lifeos.domain.usecase.CreateSharedListFromTemplateParams
 import com.example.lifeos.domain.usecase.CreateSharedListFromTemplateUseCase
 import com.example.lifeos.domain.usecase.ImportContactsUseCase
@@ -94,7 +99,11 @@ class CatalogWrites @Inject constructor(
     private val placeCoordinateSaver: PlaceCoordinateSaver,
     private val sessionRefresh: SessionRefresh,
     private val createPersonCommitmentUseCase: CreatePersonCommitmentUseCase,
+    private val setAssetDateUseCase: SetAssetDateUseCase,
     private val taskSchedule: TaskScheduleCommands,
+    private val updateAssetMaintenanceUseCase: UpdateAssetMaintenanceUseCase,
+    private val createCareTasksUseCase: CreateCareTasksUseCase,
+    private val setSharedCompletionMemberUseCase: SetSharedCompletionMemberUseCase,
 ) {
 
     suspend fun addCategory(name: String): CatalogWriteOutcome {
@@ -235,15 +244,77 @@ class CatalogWrites @Inject constructor(
     suspend fun upsertAsset(asset: Asset): CatalogWriteOutcome {
         if (asset.id == 0L) {
             assetRepository.insertAsset(asset)
-        } else {
-            assetRepository.updateAsset(asset)
+            return CatalogWriteOutcome()
+        }
+        val stored = assetRepository.getAssetById(asset.id)
+        if (stored?.maintenance?.isActive == true) {
+            return updateMaintenance(asset.id, MaintenanceChange.EditAsset(asset))
+        }
+        assetRepository.updateAsset(stored?.let { asset.copy(maintenance = it.maintenance) } ?: asset)
+        return CatalogWriteOutcome()
+    }
+
+    suspend fun updateMaintenance(assetId: Long, change: MaintenanceChange): CatalogWriteOutcome {
+        val result = try {
+            updateAssetMaintenanceUseCase(assetId, change)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        } ?: return CatalogWriteOutcome(message = TaskUserMessage.TaskUpdateFailed)
+
+        sessionRefresh.request(SessionRefreshKind.TASKS)
+        val message = try {
+            taskSchedule.cancelAll(result.cancelledIds)
+            val task = result.scheduled
+            if (task == null) {
+                TaskUserMessage.TaskUpdated
+            } else {
+                taskSchedule.messageFor(taskSchedule.scheduleAll(listOf(task)), TaskUserMessage.TaskUpdated)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            TaskUserMessage.TaskUpdatedAlarmSyncFailed
+        }
+        return CatalogWriteOutcome(message = message)
+    }
+
+    suspend fun archiveAsset(assetId: Long): CatalogWriteOutcome {
+        val removed = archiveAssetUseCase(assetId).orEmpty()
+        if (removed.isNotEmpty()) {
+            taskSchedule.cancelAll(removed)
+            sessionRefresh.request(SessionRefreshKind.TASKS)
         }
         return CatalogWriteOutcome()
     }
 
-    suspend fun archiveAsset(assetId: Long): CatalogWriteOutcome {
-        archiveAssetUseCase(assetId)
-        return CatalogWriteOutcome()
+    suspend fun setAssetDate(action: CatalogUserAction.SetAssetDate): CatalogWriteOutcome {
+        val result = try {
+            setAssetDateUseCase(action.assetId, action.kind, action.date, action.daysBefore)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        } ?: return CatalogWriteOutcome(message = TaskUserMessage.TaskUpdateFailed)
+
+        sessionRefresh.request(SessionRefreshKind.TASKS)
+        val message = try {
+            taskSchedule.cancelAll(result.removedIds)
+            val task = result.task
+            if (task == null) {
+                TaskUserMessage.TaskUpdated
+            } else {
+                // Eski tarihin alarmı ve ertelemesi yenisi kurulmadan önce kapatılır.
+                taskSchedule.cancel(task.id)
+                taskSchedule.messageFor(taskSchedule.scheduleAll(listOf(task)), TaskUserMessage.TaskUpdated)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            TaskUserMessage.TaskUpdatedAlarmSyncFailed
+        }
+        return CatalogWriteOutcome(message = message)
     }
 
     suspend fun createSharedList(
@@ -407,6 +478,10 @@ class CatalogWrites @Inject constructor(
     }
 
     suspend fun createMaintenanceReminder(assetId: Long): CatalogWriteOutcome {
+        // Defteri olan varlıkta ikinci bir iş açılmaz.
+        if (assetRepository.getAssetById(assetId)?.maintenance?.isActive == true) {
+            return updateMaintenance(assetId, MaintenanceChange.OpenNow)
+        }
         return runCatching {
             val result = createMaintenanceReminderUseCase(assetId) ?: return@runCatching null
             if (result.task.hasNotification) {
@@ -427,6 +502,37 @@ class CatalogWrites @Inject constructor(
         ) {
             CatalogWriteOutcome(message = TaskUserMessage.MaintenanceReminderFailed)
         }
+    }
+
+    suspend fun createCareTasks(action: CatalogUserAction.CreateCareTasks): CatalogWriteOutcome {
+        val tasks = try {
+            createCareTasksUseCase(action.assetId, action.templates, action.sharedListId, action.newListName)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        } ?: return CatalogWriteOutcome(message = TaskUserMessage.TaskAddFailed)
+
+        sessionRefresh.request(SessionRefreshKind.TASKS)
+        val message = try {
+            taskSchedule.messageFor(taskSchedule.scheduleAll(tasks), TaskUserMessage.TaskAdded)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            TaskUserMessage.TaskUpdatedAlarmSyncFailed
+        }
+        return CatalogWriteOutcome(message = message)
+    }
+
+    suspend fun setSharedCompletionMember(taskId: Long, member: String): CatalogWriteOutcome {
+        val saved = try {
+            setSharedCompletionMemberUseCase(taskId, member)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+        return CatalogWriteOutcome(message = TaskUserMessage.TaskUpdateFailed.takeUnless { saved })
     }
 
     suspend fun createBillReminder(title: String, assetId: Long?): CatalogWriteOutcome {

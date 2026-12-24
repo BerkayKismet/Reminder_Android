@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -81,6 +82,8 @@ fun SharedListsScreen(
     onRenewInvite: (Long) -> Unit,
     onOpenTask: (Task) -> Unit,
     onShoppingComplete: (Long, Boolean) -> Unit,
+    onCompleteBy: (Long, String) -> Unit,
+    onSetCompletionMember: (Long, String) -> Unit,
     modifier: Modifier = Modifier,
     syncOptInEnabled: Boolean = false,
     lastG1SyncAtEpochMillis: Long? = null,
@@ -93,6 +96,7 @@ fun SharedListsScreen(
     var shoppingListId by rememberSaveable { mutableStateOf<Long?>(null) }
     var assignmentTaskId by rememberSaveable { mutableStateOf<Long?>(null) }
     var memberFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var completionTaskId by rememberSaveable { mutableStateOf<Long?>(null) }
     var today by remember { mutableStateOf(LocalDate.now()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -200,6 +204,7 @@ fun SharedListsScreen(
                     syncOptInEnabled = syncOptInEnabled,
                     lastG1SyncAtEpochMillis = lastG1SyncAtEpochMillis,
                     onOpenTask = onOpenTask,
+                    onRecordDoer = { completionTaskId = it.task.id },
                 )
                 Box(
                     modifier = Modifier
@@ -236,6 +241,7 @@ fun SharedListsScreen(
                         syncOptInEnabled = syncOptInEnabled,
                         lastG1SyncAtEpochMillis = lastG1SyncAtEpochMillis,
                         onOpenTask = onOpenTask,
+                        onRecordDoer = { completionTaskId = it.task.id },
                     )
                 }
                 items(sharedLists, key = SharedList::id) { list ->
@@ -269,6 +275,27 @@ fun SharedListsScreen(
             FamilyCalendarDialog(list = list, onDismiss = { calendarListId = null })
         }
     }
+
+    (familyBoard.openItems + familyBoard.recentCompleted)
+        .firstOrNull { it.task.id == completionTaskId }
+        ?.let { item ->
+            val knownMembers = linkedTasksBySharedListId[item.sharedList.id].orEmpty()
+                .filter { SharedListPackage.isShareableTask(it) }
+                .flatMap { it.sharedAssignment?.members.orEmpty() + listOfNotNull(it.sharedCompletion?.by) }
+                .distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
+            SharedCompletionDialog(
+                taskTitle = item.task.title,
+                initialMember = item.task.sharedCompletion?.by
+                    ?: item.task.sharedAssignment?.assigneeOn(today).orEmpty(),
+                knownMembers = knownMembers,
+                onDismiss = { completionTaskId = null },
+                onConfirm = { member ->
+                    completionTaskId = null
+                    if (item.task.isCompleted) onSetCompletionMember(item.task.id, member)
+                    else onCompleteBy(item.task.id, member)
+                },
+            )
+        }
 
     editingAssignment?.let { item ->
         FamilyAssignmentDialog(
@@ -378,6 +405,7 @@ private fun FamilyBoardSection(
     syncOptInEnabled: Boolean,
     lastG1SyncAtEpochMillis: Long?,
     onOpenTask: (Task) -> Unit,
+    onRecordDoer: (FamilyBoardItem) -> Unit,
 ) {
     val syncStatusText = when {
         !syncOptInEnabled -> stringResource(R.string.family_board_sync_off)
@@ -443,7 +471,7 @@ private fun FamilyBoardSection(
             )
         } else {
             familyBoard.openItems.forEach { item ->
-                FamilyBoardTask(item, today, onOpenTask, onAssign)
+                FamilyBoardTask(item, today, onOpenTask, onAssign, onRecordDoer)
             }
         }
         Text(
@@ -460,7 +488,7 @@ private fun FamilyBoardSection(
             )
         } else {
             familyBoard.recentCompleted.forEach { item ->
-                FamilyBoardTask(item, today, onOpenTask, onAssign = null)
+                FamilyBoardTask(item, today, onOpenTask, onAssign = null, onRecordDoer)
             }
         }
     }
@@ -472,6 +500,7 @@ private fun FamilyBoardTask(
     today: LocalDate,
     onOpenTask: (Task) -> Unit,
     onAssign: ((FamilyBoardItem) -> Unit)?,
+    onRecordDoer: (FamilyBoardItem) -> Unit,
 ) {
     val task = item.task
     val assignment = task.sharedAssignment
@@ -499,10 +528,36 @@ private fun FamilyBoardTask(
                 style = MaterialTheme.typography.bodySmall,
             )
         }
-        if (onAssign != null) {
-            TextButton(onClick = { onAssign(item) }) { Text(stringResource(R.string.family_assignment_edit)) }
+        if (task.isCompleted) {
+            Text(completionLabel(task), style = MaterialTheme.typography.bodySmall)
+        }
+        FlowRow {
+            TextButton(onClick = { onRecordDoer(item) }) {
+                Text(
+                    stringResource(
+                        when {
+                            !task.isCompleted -> R.string.shared_completion_done
+                            task.sharedCompletion?.by == null -> R.string.shared_completion_add_member
+                            else -> R.string.shared_completion_edit_member
+                        },
+                    ),
+                )
+            }
+            if (onAssign != null) {
+                TextButton(onClick = { onAssign(item) }) { Text(stringResource(R.string.family_assignment_edit)) }
+            }
         }
     }
+}
+
+@Composable
+private fun completionLabel(task: Task): String {
+    val completion = task.sharedCompletion ?: return stringResource(R.string.shared_completion_unknown)
+    return stringResource(
+        R.string.shared_completion_by,
+        completion.by ?: stringResource(R.string.shared_completion_unknown),
+        BackupStatusLabels.formatBackupDate(completion.at),
+    )
 }
 
 @Composable
@@ -570,6 +625,12 @@ private fun SharedListRow(
                             text = stringResource(R.string.shared_list_activity_latest, latest),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    activity?.lastDone?.let { done ->
+                        Text(
+                            text = stringResource(R.string.shared_completion_last, done.title, completionLabel(done)),
+                            style = MaterialTheme.typography.bodySmall,
                         )
                     }
                     if (list.sharingPaused) {

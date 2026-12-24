@@ -20,6 +20,7 @@ import com.example.lifeos.data.local.TaskDatabase
 import com.example.lifeos.data.local.entity.CategoryEntity
 import com.example.lifeos.data.local.entity.SharedListEntity
 import com.example.lifeos.data.mapper.SharedListAccessJson
+import com.example.lifeos.data.mapper.SharedCompletionJson
 import com.example.lifeos.data.mapper.SharedListRevisionJson
 import com.example.lifeos.data.mapper.SharedTaskAssignmentJson
 import com.example.lifeos.data.mapper.ShoppingItemJson
@@ -43,6 +44,10 @@ import com.example.lifeos.domain.repository.SharedListPackageRepository
 import com.example.lifeos.domain.repository.SharedListPreviewChangedException
 import com.example.lifeos.domain.usecase.CreateSharedListUseCase
 import com.example.lifeos.domain.usecase.RenewSharedListInviteUseCase
+import com.example.lifeos.domain.usecase.completionSuccessor
+import com.example.lifeos.domain.model.SharedCompletion
+import java.time.LocalDate
+import java.time.ZoneId
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Duration
 import javax.inject.Inject
@@ -280,9 +285,28 @@ class SafSharedListPackageRepository @Inject constructor(
                         shoppingItemJson = row.shoppingItem?.let { ShoppingItemJson.encode(it).toString() },
                         sharedAssignmentJson = row.assignment?.let { SharedTaskAssignmentJson.encode(it).toString() },
                         sharedRowReceivedAt = receivedAt,
+                        sharedCompletionJson = row.completion?.let { SharedCompletionJson.encode(it).toString() },
                     )
-                    tasks.updateTask(edited)
-                    updated.add(edited.toDomain())
+                    // Başka cihazdan gelen tamamlanma da sıradaki bakım işini açar.
+                    val current = task.toDomain()
+                    val next = if (!current.isCompleted && row.isCompleted &&
+                        current.repeatOptions.completionSuccessorId == null
+                    ) {
+                        completionSuccessor(current, completionDate(row.completion, receivedAt))
+                    } else {
+                        null
+                    }
+                    var saved = edited.toDomain()
+                    if (next != null) {
+                        val successor = next.copy(manualOrder = nextOrder++)
+                        val successorId = tasks.insertTask(successor.toEntity())
+                        saved = saved.copy(
+                            repeatOptions = saved.repeatOptions.copy(completionSuccessorId = successorId),
+                        )
+                        updated.add(successor.copy(id = successorId))
+                    }
+                    tasks.updateTask(saved.toEntity())
+                    updated.add(saved)
                     task.id
                 }
                 else -> insertRow(local.listId, local.displayName, row, nextOrder++, receivedAt)
@@ -296,6 +320,9 @@ class SafSharedListPackageRepository @Inject constructor(
         saveTracking(local.listId, packageId, revisions)
         SharedListMergeResult(deleted, updated)
     }
+
+    private fun completionDate(completion: SharedCompletion?, receivedAt: Long): LocalDate =
+        Instant.ofEpochMilli(completion?.at ?: receivedAt).atZone(ZoneId.systemDefault()).toLocalDate()
 
     private suspend fun readCurrent(listId: Long): SharedListLocalSnapshot {
         val list = lists.getSharedListById(listId)?.takeUnless { it.isArchived }
@@ -347,6 +374,7 @@ class SafSharedListPackageRepository @Inject constructor(
                 sharedListId = listId,
                 sharedAssignment = row.assignment,
                 shoppingItem = row.shoppingItem,
+                sharedCompletion = row.completion,
                 sharedRowReceivedAt = receivedAt,
                 manualOrder = order,
                 gtdStatus = GtdStatus.NEXT,

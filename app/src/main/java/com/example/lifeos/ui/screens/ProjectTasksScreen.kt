@@ -325,7 +325,7 @@ private fun ProjectTaskCard(
             if (column != null) {
                 Box {
                     IconButton(onClick = { showActions = true }) {
-                        Icon(Icons.Default.MoreVert, stringResource(R.string.project_task_actions, task.title))
+                        Icon(Icons.Default.MoreVert, stringResource(R.string.task_actions, task.title))
                     }
                     DropdownMenu(expanded = showActions, onDismissRequest = { showActions = false }) {
                         if (column == ProjectTaskColumn.WAITING) {

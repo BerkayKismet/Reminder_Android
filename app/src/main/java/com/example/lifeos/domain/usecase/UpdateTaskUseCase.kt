@@ -241,6 +241,7 @@ class UpdateTaskUseCase @Inject constructor(
             shoppingItem = params.existing.shoppingItem.takeIf { keepAssignment },
             sharedAssignment = params.existing.sharedAssignment.takeIf { keepAssignment },
             sharedRowReceivedAt = params.existing.sharedRowReceivedAt.takeIf { keepAssignment },
+            sharedCompletion = params.existing.sharedCompletion.takeIf { keepAssignment },
             projectId = params.projectId,
             gtdStatus = params.gtdStatus,
             blockedByTaskId = params.blockedByTaskId,

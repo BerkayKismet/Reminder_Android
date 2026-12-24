@@ -2,8 +2,11 @@ package com.example.lifeos.di
 
 import com.example.lifeos.data.attachment.ContentResolverAttachmentReader
 import com.example.lifeos.data.backup.BackupManager
+import com.example.lifeos.data.backup.DefaultBackupRecoveryRepository
 import com.example.lifeos.data.calendar.CalendarContractDeviceCalendarGateway
 import com.example.lifeos.data.contacts.ContactsContractGateway
+import com.example.lifeos.data.device.DefaultDeviceReadinessRepository
+import com.example.lifeos.domain.repository.DeviceReadinessRepository
 import com.example.lifeos.data.preferences.DefaultEditorDraftRepository
 import com.example.lifeos.data.preferences.DefaultLifeReviewProgressRepository
 import com.example.lifeos.data.preferences.DefaultTodayFocusRepository
@@ -45,6 +48,7 @@ import com.example.lifeos.domain.health.HealthConnectGateway
 import com.example.lifeos.domain.ocr.ReceiptTextRecognizer
 import com.example.lifeos.domain.repository.AssetRepository
 import com.example.lifeos.domain.repository.AttachmentRepository
+import com.example.lifeos.domain.repository.BackupRecoveryRepository
 import com.example.lifeos.domain.repository.BackupRepository
 import com.example.lifeos.domain.repository.CategoryRepository
 import com.example.lifeos.domain.repository.EditorDraftRepository
@@ -246,6 +250,18 @@ abstract class RepositoryModule {
     abstract fun bindBackupRepository(
         impl: BackupManager
     ): BackupRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindBackupRecoveryRepository(
+        impl: DefaultBackupRecoveryRepository
+    ): BackupRecoveryRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindDeviceReadinessRepository(
+        impl: DefaultDeviceReadinessRepository
+    ): DeviceReadinessRepository
 
     @Binds
     @Singleton

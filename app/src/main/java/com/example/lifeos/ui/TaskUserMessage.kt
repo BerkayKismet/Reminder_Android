@@ -55,7 +55,9 @@ sealed interface TaskUserMessage {
     data object IcsExportSuccess : TaskUserMessage
     data class IcsImportSuccess(val count: Int) : TaskUserMessage
     data class BackupImportSuccess(val count: Int) : TaskUserMessage
+    data class BackupRecoverySuccess(val records: Int, val attachments: Int) : TaskUserMessage
     data object BackupFailed : TaskUserMessage
+    data object DeviceCheckFailed : TaskUserMessage
     data object FocusSaveFailed : TaskUserMessage
     data object TodayFocusSaveFailed : TaskUserMessage
     /** X2: oturum süresi göreve işlendi. */
