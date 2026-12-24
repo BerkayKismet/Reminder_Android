@@ -1,11 +1,10 @@
 package com.example.lifeos.ui
 
+import com.example.lifeos.domain.TaskFilters
 import com.example.lifeos.domain.model.SavedPlaceKeys
 import com.example.lifeos.domain.model.SubTask
 import com.example.lifeos.domain.model.Task
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalTime
@@ -35,9 +34,11 @@ class TaskUiStateTest {
                     isStarred = true,
                 ),
             ),
-            selectedCategoryFilter = setOf(1L),
-            showStarredOnly = true,
-            hideCompleted = true,
+            filters = TaskFilters(
+                categoryIds = setOf(1L),
+                starredOnly = true,
+                hideCompleted = true,
+            ),
             searchQuery = "milk",
         )
 
@@ -72,27 +73,14 @@ class TaskUiStateTest {
     }
 
     @Test
-    fun clearedNarrowingFilters_keepsSearchQueryAndDropsCriteria() {
-        val state = TaskUiState(
-            searchQuery = "cagri",
-            selectedCategoryFilter = setOf(1L),
-            selectedTagFilter = setOf("iş"),
-            selectedProjectFilter = 9L,
-            showStarredOnly = true,
-            hideCompleted = true,
-            placeKeyFilter = "home",
-            maxEstimatedMinutesFilter = 15,
-            activeSavedViewId = "v1",
-        )
+    fun hasNarrowingFilters_ignoresSearchQuery() {
+        val searchOnly = TaskUiState(searchQuery = "cagri")
 
-        assertTrue(state.hasNarrowingFilters)
-        val cleared = state.clearedNarrowingFilters()
-        assertEquals("cagri", cleared.searchQuery)
-        assertFalse(cleared.hasNarrowingFilters)
-        assertTrue(cleared.selectedCategoryFilter.isEmpty())
-        assertTrue(cleared.selectedTagFilter.isEmpty())
-        assertEquals(null, cleared.selectedProjectFilter)
-        assertEquals(null, cleared.activeSavedViewId)
+        assertEquals(false, searchOnly.hasNarrowingFilters)
+        assertEquals(
+            true,
+            searchOnly.copy(filters = TaskFilters(projectId = 9L)).hasNarrowingFilters,
+        )
     }
 
     @Test
@@ -156,7 +144,7 @@ class TaskUiStateTest {
         )
         assertEquals(listOf(1L), stateHidden.filteredTasks.map { it.id })
 
-        val stateArchive = stateHidden.copy(showArchivedOnly = true)
+        val stateArchive = stateHidden.copy(filters = TaskFilters(archivedOnly = true))
         assertEquals(listOf(2L), stateArchive.filteredTasks.map { it.id })
     }
 
@@ -194,9 +182,11 @@ class TaskUiStateTest {
                     estimatedMinutes = 15,
                 ),
             ),
-            placeKeyFilter = SavedPlaceKeys.HOME,
-            maxEstimatedMinutesFilter = 15,
-            hideCompleted = true,
+            filters = TaskFilters(
+                placeKey = SavedPlaceKeys.HOME,
+                maxEstimatedMinutes = 15,
+                hideCompleted = true,
+            ),
         )
 
         assertEquals(listOf(1L, 5L), state.filteredTasks.map { it.id })
@@ -213,7 +203,7 @@ class TaskUiStateTest {
                 task(id = 20, title = "Late A", categoryId = 1, date = date.minusDays(1)),
                 task(id = 21, title = "Late B", categoryId = 2, date = date.minusDays(2)),
             ),
-            selectedCategoryFilter = setOf(1L),
+            filters = TaskFilters(categoryIds = setOf(1L)),
         )
 
         assertEquals(listOf(10L), state.filteredUpcomingTasks.map { it.id })

@@ -44,38 +44,7 @@ object DatabaseModule {
             // Şema yükseltme/düşürmede migration yoksa DB yeniden oluşturulur.
             // Not: fallbackToDestructiveMigrationOnDowngrade() çağırma — requireMigration'ı
             // tekrar true yapıp upgrade fallback'ini iptal eder (Room 2.8).
-            .addMigrations(
-                TaskDatabase.MIGRATION_11_12,
-                TaskDatabase.MIGRATION_12_13,
-                TaskDatabase.MIGRATION_13_14,
-                TaskDatabase.MIGRATION_14_15,
-                TaskDatabase.MIGRATION_15_16,
-                TaskDatabase.MIGRATION_16_17,
-                TaskDatabase.MIGRATION_17_18,
-                TaskDatabase.MIGRATION_18_19,
-                TaskDatabase.MIGRATION_19_20,
-                TaskDatabase.MIGRATION_20_21,
-                TaskDatabase.MIGRATION_21_22,
-                TaskDatabase.MIGRATION_22_23,
-                TaskDatabase.MIGRATION_23_24,
-                TaskDatabase.MIGRATION_24_25,
-                TaskDatabase.MIGRATION_25_26,
-                TaskDatabase.MIGRATION_26_27,
-                TaskDatabase.MIGRATION_27_28,
-                TaskDatabase.MIGRATION_28_29,
-                TaskDatabase.MIGRATION_29_30,
-                TaskDatabase.MIGRATION_30_31,
-                TaskDatabase.MIGRATION_31_32,
-                TaskDatabase.MIGRATION_32_33,
-                TaskDatabase.MIGRATION_33_34,
-                TaskDatabase.MIGRATION_34_35,
-                TaskDatabase.MIGRATION_35_36,
-                TaskDatabase.MIGRATION_36_37,
-                TaskDatabase.MIGRATION_37_38,
-                TaskDatabase.MIGRATION_38_39,
-                TaskDatabase.MIGRATION_39_40,
-                TaskDatabase.MIGRATION_40_41,
-            )
+            .addMigrations(*TaskDatabase.MIGRATIONS)
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
     }

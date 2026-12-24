@@ -4,6 +4,8 @@
 
 - Düzenlemeden önce çalışma ağacı farklarını incele, kullanıcı değişikliklerini koru. İlgili sembol, çağıran kod ve testlerle başla. Belgelerde ilgili bölümü oku, değişmeyen içeriği tekrar okuma. Gerektikçe bağlamı genişlet.
 - Büyük dosyaları bütün okuma; önce sembol ara, yalnız ilgili satır aralığını oku. Birden çok dosyanın tam içeriğini tek komutta dökme.
+- `strings.xml` dosyasında anahtar veya metinle ara, yeni metni ilgili grubun yanına ekle. Plan dosyasında paket kodunu ara, yalnız o kutuyu ve gereken bölümleri oku.
+- Gradle’ı `--console=plain -q` ile çalıştır. Hatada önce ilk hatayı ve ilgili satırları incele. Aynı dosyadaki düzenlemeleri tek çağrıda topla.
 - Mevcut giriş noktalarını ve uygun bileşen, use case ve adaptörleri kullan. Farkı görevle sınırla.
 - Farkı incele, `git diff --check` çalıştır. Yalnız belge değiştiyse ayrıca değişen bağlantıları kontrol et.
 - Yeni veya değişen davranışın testlerini ekle ya da güncelle. Yalnız ilgili testleri çalıştır. Tam JVM paketi, filtresiz cihaz testleri, tüm emülatör testleri (filtreli dahil) ve lint için açık kullanıcı isteği gerekir.
@@ -29,7 +31,7 @@
 
 - [Ürün, özellik dizini, kurulum ve izinler](README.md) · [Plan ve paket seçimi](docs/YASAM_ISLETIM_SISTEMI_PLAN.md)
 - [Ekran, ViewModel, navigasyon, erişilebilirlik](docs/compose-navigation.md)
-- [Domain, Room, kalıcı veri, yedek, geri yükleme, G1](docs/data-backup-sync.md)
+- [Domain, Room, kalıcı veri, yedek, geri yükleme, G1](docs/data-backup-sync.md) · [Şema geçmişi, yalnız eski sürüm veya alan ararken](docs/history/schema-changes.md)
 - [Bildirim, alarm, izin, sistem bileşeni, Glance](docs/notifications-permissions-widgets.md)
 - [Hilt, Gradle, Baseline Profile, test ve lint](docs/build-and-testing.md)
 - Paket, SDK ve bağımlılıklar için [uygulama Gradle dosyası](app/build.gradle.kts) ve [sürüm kataloğu](gradle/libs.versions.toml)

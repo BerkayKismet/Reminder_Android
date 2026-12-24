@@ -4,9 +4,9 @@ import com.example.lifeos.domain.DailyCapacityCalculator
 
 import com.example.lifeos.domain.SavedViewRules
 import com.example.lifeos.domain.SearchTextRules
+import com.example.lifeos.domain.TaskFilters
 import com.example.lifeos.domain.TaskTagRules
 import com.example.lifeos.domain.WeeklyInsight
-import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.HealthHabitContext
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.SavedView
@@ -48,20 +48,9 @@ data class TaskUiState(
     val taskDates: Set<LocalDate> = emptySet(),
     /** Takvimde etkinlik günleri — TASK marker’ından ayrı nokta. */
     val eventDates: Set<LocalDate> = emptySet(),
-    val selectedCategoryFilter: Set<Long> = emptySet(),
-    /** T6: seçilen etiketler birlikte (AND) süzülür. */
-    val selectedTagFilter: Set<String> = emptySet(),
+    val filters: TaskFilters = TaskFilters(),
     val availableTags: List<String> = emptyList(),
-    val selectedProjectFilter: Long? = null,
-    val gtdStatusFilter: GtdStatus? = null,
-    val showStarredOnly: Boolean = false,
-    val showArchivedOnly: Boolean = false,
     val sortOrder: TaskSortOrder = TaskSortOrder.DEFAULT,
-    val hideCompleted: Boolean = false,
-    /** T7: yer anahtarı (ör. home). */
-    val placeKeyFilter: String? = null,
-    /** T7: tahmini süre üst sınırı (dakika). */
-    val maxEstimatedMinutesFilter: Int? = null,
     /** T7: adlandırılmış sabit filtreler. */
     val savedViews: List<SavedView> = emptyList(),
     val activeSavedViewId: String? = null,
@@ -69,7 +58,6 @@ data class TaskUiState(
     val lifeReview: LifeReviewState = LifeReviewState(),
     /** Tamamlanmaya çalışılan görev engellenmiş; kullanıcı onayı bekleniyor. */
     val pendingBlockedCompletion: Pair<Task, List<Task>>? = null,
-    val itemKindFilter: LifeItemKind? = null,
     val homeTab: HomeTab = HomeTab.TODAY,
     val planPane: PlanPane = PlanPane.CALENDAR,
     val todayHub: TodayHub = TodayHub(),
@@ -117,33 +105,7 @@ data class TaskUiState(
 
     /** T9: alan/etiket/yer vb. daraltan filtreler açık mı (arama metni hariç). */
     val hasNarrowingFilters: Boolean
-        get() = SavedViewRules.hasCriteria(
-            categoryIds = selectedCategoryFilter,
-            tags = selectedTagFilter,
-            projectId = selectedProjectFilter,
-            gtdStatus = gtdStatusFilter,
-            showStarredOnly = showStarredOnly,
-            showArchivedOnly = showArchivedOnly,
-            openOnly = hideCompleted,
-            placeKey = placeKeyFilter,
-            maxEstimatedMinutes = maxEstimatedMinutesFilter,
-            itemKind = itemKindFilter,
-        )
-
-    /** T9: daraltan filtreleri tek hamlede kaldır; arama sorgusu kalır. */
-    fun clearedNarrowingFilters(): TaskUiState = copy(
-        selectedCategoryFilter = emptySet(),
-        selectedTagFilter = emptySet(),
-        selectedProjectFilter = null,
-        gtdStatusFilter = null,
-        showStarredOnly = false,
-        showArchivedOnly = false,
-        hideCompleted = false,
-        placeKeyFilter = null,
-        maxEstimatedMinutesFilter = null,
-        itemKindFilter = null,
-        activeSavedViewId = null,
-    )
+        get() = filters.isActive
 
     private fun applyFiltersAndSort(source: List<Task>): List<Task> {
         var filtered = source.filter {
@@ -151,40 +113,40 @@ data class TaskUiState(
                 it.kind != LifeItemKind.NOTE &&
                 it.kind != LifeItemKind.REMINDER
         }
-        filtered = if (showArchivedOnly) {
+        filtered = if (filters.archivedOnly) {
             filtered.filter { it.isArchived }
         } else {
             filtered.filterNot { it.isArchived }
         }
-        if (selectedCategoryFilter.isNotEmpty()) {
-            filtered = filtered.filter { selectedCategoryFilter.contains(it.categoryId) }
+        if (filters.categoryIds.isNotEmpty()) {
+            filtered = filtered.filter { it.categoryId in filters.categoryIds }
         }
-        if (selectedTagFilter.isNotEmpty()) {
+        if (filters.tags.isNotEmpty()) {
             filtered = filtered.filter {
-                TaskTagRules.matchesAll(it.tags, selectedTagFilter)
+                TaskTagRules.matchesAll(it.tags, filters.tags)
             }
         }
-        selectedProjectFilter?.let { projectId ->
+        filters.projectId?.let { projectId ->
             filtered = filtered.filter { it.projectId == projectId }
         }
-        gtdStatusFilter?.let { status ->
+        filters.gtdStatus?.let { status ->
             filtered = filtered.filter { it.gtdStatus == status }
         }
-        itemKindFilter?.let { kind ->
+        filters.itemKind?.let { kind ->
             filtered = filtered.filter { it.kind == kind }
         }
-        if (showStarredOnly) {
+        if (filters.starredOnly) {
             filtered = filtered.filter { it.isStarred }
         }
-        if (hideCompleted) {
+        if (filters.hideCompleted) {
             filtered = filtered.filter { !it.isCompleted }
         }
-        SavedViewRules.normalizePlaceKey(placeKeyFilter)?.let { required ->
+        SavedViewRules.normalizePlaceKey(filters.placeKey)?.let { required ->
             filtered = filtered.filter {
                 SavedViewRules.normalizePlaceKey(it.placeKey) == required
             }
         }
-        SavedViewRules.normalizeMaxMinutes(maxEstimatedMinutesFilter)?.let { max ->
+        SavedViewRules.normalizeMaxMinutes(filters.maxEstimatedMinutes)?.let { max ->
             filtered = filtered.filter { task ->
                 val minutes = task.estimatedMinutes?.takeIf { it > 0 } ?: return@filter false
                 minutes <= max

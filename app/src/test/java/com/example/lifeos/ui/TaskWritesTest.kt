@@ -4,6 +4,10 @@ import com.example.lifeos.domain.FakePersonRepository
 import com.example.lifeos.domain.FakeTaskRepository
 import com.example.lifeos.domain.FakeUserPreferencesRepository
 import com.example.lifeos.domain.MultilineAddMode
+import com.example.lifeos.domain.ShareCaptureInput
+import com.example.lifeos.domain.ShareStreamRef
+import com.example.lifeos.domain.model.HabitPause
+import com.example.lifeos.domain.usecase.HabitAmountEdit
 import com.example.lifeos.domain.attachment.AttachmentBytes
 import com.example.lifeos.domain.attachment.ContentAttachmentReader
 import com.example.lifeos.domain.model.Attachment
@@ -389,7 +393,7 @@ class TaskWritesTest {
 
     @Test
     fun rescheduleMany_movesDateAndExitsSelection() = runBlocking {
-        val (tasks, writes, schedule) = harness()
+        val (tasks, _, schedule, _, _, bulkWrites) = harness()
         val first = tasks.insertTask(
             Task(title = "A", date = date, categoryId = 1L, hasNotification = true),
         )
@@ -398,7 +402,7 @@ class TaskWritesTest {
         )
         val target = date.plusDays(3)
 
-        val outcome = writes.rescheduleMany(setOf(first.id, second.id), target)
+        val outcome = bulkWrites.rescheduleMany(setOf(first.id, second.id), target)
 
         assertTrue(outcome.message is TaskUserMessage.BulkEditMoved)
         assertTrue(outcome.exitSelection)
@@ -410,7 +414,7 @@ class TaskWritesTest {
 
     @Test
     fun rescheduleMany_partialFailure_retainsFailedIds() = runBlocking {
-        val (tasks, writes, _) = harness()
+        val (tasks, _, _, _, _, bulkWrites) = harness()
         val ok = tasks.insertTask(
             Task(title = "Ok", date = date, categoryId = 1L),
         )
@@ -424,7 +428,7 @@ class TaskWritesTest {
         )
         val target = date.plusDays(1)
 
-        val outcome = writes.rescheduleMany(setOf(ok.id, habit.id), target)
+        val outcome = bulkWrites.rescheduleMany(setOf(ok.id, habit.id), target)
 
         assertTrue(outcome.message is TaskUserMessage.BulkEditPartial)
         assertEquals(setOf(habit.id), outcome.retainSelectionIds)
@@ -435,12 +439,12 @@ class TaskWritesTest {
 
     @Test
     fun moveSelectedToCategory_updatesAndExits() = runBlocking {
-        val (tasks, writes, _) = harness()
+        val (tasks, _, _, _, _, bulkWrites) = harness()
         val task = tasks.insertTask(
             Task(title = "Alan", date = date, categoryId = 1L),
         )
 
-        val outcome = writes.moveSelectedToCategory(setOf(task.id), categoryId = 2L)
+        val outcome = bulkWrites.moveSelectedToCategory(setOf(task.id), categoryId = 2L)
 
         assertTrue(outcome.message is TaskUserMessage.BulkEditMoved)
         assertTrue(outcome.exitSelection)
@@ -449,16 +453,16 @@ class TaskWritesTest {
 
     @Test
     fun moveSelectedToProject_setsAndClears() = runBlocking {
-        val (tasks, writes, _) = harness()
+        val (tasks, _, _, _, _, bulkWrites) = harness()
         val task = tasks.insertTask(
             Task(title = "Proje", date = date, categoryId = 1L, projectId = null),
         )
 
-        val linked = writes.moveSelectedToProject(setOf(task.id), projectId = 7L)
+        val linked = bulkWrites.moveSelectedToProject(setOf(task.id), projectId = 7L)
         assertTrue(linked.message is TaskUserMessage.BulkEditMoved)
         assertEquals(7L, tasks.getTaskById(task.id)?.projectId)
 
-        val cleared = writes.moveSelectedToProject(setOf(task.id), projectId = null)
+        val cleared = bulkWrites.moveSelectedToProject(setOf(task.id), projectId = null)
         assertTrue(cleared.message is TaskUserMessage.BulkEditMoved)
         assertEquals(null, tasks.getTaskById(task.id)?.projectId)
     }
@@ -475,9 +479,9 @@ class TaskWritesTest {
         val a = failingRepo.insertTask(Task(title = "Ok", date = date, categoryId = 1L))
         val b = failingRepo.insertTask(Task(title = "Fail", date = date, categoryId = 1L))
         failIds += b.id
-        val writes = harness(failingRepo).writes
+        val bulkWrites = harness(failingRepo).bulkWrites
 
-        val partial = writes.moveSelectedToCategory(
+        val partial = bulkWrites.moveSelectedToCategory(
             ids = setOf(a.id, b.id),
             categoryId = 2L,
         )
@@ -490,7 +494,7 @@ class TaskWritesTest {
 
     @Test
     fun setSelectedArchived_cancelsAlarmsAndExitsSelection() = runBlocking {
-        val (tasks, writes, schedule) = harness()
+        val (tasks, _, schedule, _, _, bulkWrites) = harness()
         val task = tasks.insertTask(
             Task(
                 title = "Archive",
@@ -500,7 +504,7 @@ class TaskWritesTest {
             ),
         )
 
-        val outcome = writes.setSelectedArchived(setOf(task.id), archived = true)
+        val outcome = bulkWrites.setSelectedArchived(setOf(task.id), archived = true)
 
         assertEquals(TaskUserMessage.TasksArchived, outcome.message)
         assertTrue(outcome.exitSelection)
@@ -510,12 +514,12 @@ class TaskWritesTest {
 
     @Test
     fun deleteSelected_supportsUndoAndExitSelection() = runBlocking {
-        val (tasks, writes, schedule) = harness()
+        val (tasks, writes, schedule, _, _, bulkWrites) = harness()
         val task = tasks.insertTask(
             Task(title = "Bulk", date = date, categoryId = 1L),
         )
 
-        val outcome = writes.deleteSelected(setOf(task.id), knownTasks = listOf(task))
+        val outcome = bulkWrites.deleteSelected(setOf(task.id), knownTasks = listOf(task))
 
         assertTrue(outcome.exitSelection)
         assertTrue(outcome.message is TaskUserMessage.TaskDeleted)
@@ -610,7 +614,6 @@ class TaskWritesTest {
             deleteTaskUseCase = DeleteTaskUseCase(failingTasks, FakeGoalRepository()),
             toggleTaskCompletionUseCase = ToggleTaskCompletionUseCase(failingTasks),
             toggleSubTaskUseCase = ToggleSubTaskUseCase(failingTasks),
-            toggleHabitCompletionUseCase = ToggleHabitCompletionUseCase(failingTasks, habits),
             promoteNoteToTaskUseCase = PromoteNoteToTaskUseCase(failingTasks),
             applyRoutineTemplateUseCase = ApplyRoutineTemplateUseCase(
                 addTaskUseCase = AddTaskUseCase(failingTasks, ensure),
@@ -621,19 +624,12 @@ class TaskWritesTest {
             copyTaskUseCase = CopyTaskUseCase(failingTasks),
             rescheduleTaskDateUseCase = RescheduleTaskDateUseCase(failingTasks),
             addAttachmentUseCase = AddAttachmentUseCase(emptyAttachments),
-            attachmentRepository = emptyAttachments,
             userPreferencesRepository = FakeUserPreferencesRepository(
                 UserPreferences(defaultCategoryId = 1L),
             ),
             taskTemplateRepository = FakeTaskTemplateRepository(),
-            contentAttachmentReader = object : ContentAttachmentReader {
-                override suspend fun read(
-                    uri: String,
-                    mimeType: String?,
-                    displayName: String?,
-                ): AttachmentBytes? = null
-            },
             schedule = schedule,
+            undoStore = TaskUndoStore(),
         )
 
         val outcome = writes.update(
@@ -825,10 +821,116 @@ class TaskWritesTest {
         assertEquals(listOf(waiting.id), schedule.cancelled)
     }
 
+    @Test
+    fun deleteSelected_multipleThenUndo_restoresEveryRecord() = runBlocking {
+        val (tasks, writes, schedule, _, _, bulkWrites) = harness()
+        val first = tasks.insertTask(Task(title = "A", date = date, categoryId = 1L, hasNotification = true))
+        val second = tasks.insertTask(Task(title = "B", date = date, categoryId = 1L, hasNotification = true))
+
+        val outcome = bulkWrites.deleteSelected(setOf(first.id, second.id), knownTasks = listOf(first))
+
+        assertEquals(TaskUserMessage.TaskDeleted(2), outcome.message)
+        assertTrue(tasks.getTaskById(first.id)!!.isInTrash)
+        assertTrue(tasks.getTaskById(second.id)!!.isInTrash)
+
+        assertEquals(TaskUserMessage.TaskRestored, writes.undo().message)
+        assertFalse(tasks.getTaskById(first.id)!!.isInTrash)
+        assertFalse(tasks.getTaskById(second.id)!!.isInTrash)
+        assertEquals(listOf(first.id, second.id), schedule.rescheduled.map { it.id })
+    }
+
+    @Test
+    fun completeSelected_skipsBlockedAndReportsIt() = runBlocking {
+        val (tasks, _, _, _, _, bulkWrites) = harness()
+        val blocker = tasks.insertTask(Task(title = "Onay", categoryId = 1))
+        val blocked = tasks.insertTask(Task(title = "Teklif", categoryId = 1, blockedByTaskId = blocker.id))
+        val open = tasks.insertTask(Task(title = "Dosya", categoryId = 1))
+
+        val outcome = bulkWrites.completeSelected(setOf(blocked.id, open.id))
+
+        assertTrue(outcome.exitSelection)
+        assertEquals(blocked to listOf(blocker), outcome.blockedCompletion)
+        assertFalse(tasks.getTaskById(blocked.id)!!.isCompleted)
+        assertTrue(tasks.getTaskById(open.id)!!.isCompleted)
+    }
+
+    @Test
+    fun toggleHabit_cancelsTodaysAlarmAndRestoresItWhenUndone() = runBlocking {
+        val (tasks, _, schedule, habitWrites) = harness()
+        val habit = tasks.insertTask(
+            Task(title = "Su", categoryId = 1, kind = LifeItemKind.HABIT, hasNotification = true),
+        )
+
+        habitWrites.toggleHabit(habit.id, LocalDate.now())
+        assertEquals(listOf(habit.id), schedule.cancelled)
+        assertTrue(schedule.scheduled.isEmpty())
+
+        habitWrites.toggleHabit(habit.id, LocalDate.now())
+        assertEquals(listOf(habit.id), schedule.scheduled.map { it.id })
+    }
+
+    @Test
+    fun editHabitAmount_reachingTargetCancelsTodaysAlarm() = runBlocking {
+        val (tasks, _, schedule, habitWrites) = harness()
+        val habit = tasks.insertTask(
+            Task(
+                title = "Su",
+                categoryId = 1,
+                kind = LifeItemKind.HABIT,
+                hasNotification = true,
+                habitTargetPerDay = 2,
+            ),
+        )
+
+        val outcome = habitWrites.editHabitAmount(habit.id, LocalDate.now(), HabitAmountEdit.Add(2))
+
+        assertTrue(outcome.refreshStats)
+        assertEquals(listOf(habit.id), schedule.cancelled)
+    }
+
+    @Test
+    fun setHabitPause_alarmFailureKeepsPauseAndReportsIt() = runBlocking {
+        val (tasks, _, schedule, habitWrites) = harness()
+        val habit = tasks.insertTask(
+            Task(title = "Su", categoryId = 1, kind = LifeItemKind.HABIT, hasNotification = true),
+        )
+        val pause = HabitPause(LocalDate.now().plusDays(1), LocalDate.now().plusDays(2))
+        schedule.throwOnSchedule = true
+
+        val outcome = habitWrites.setHabitPause(habit.id, pause)
+
+        assertEquals(TaskUserMessage.TaskUpdatedAlarmSyncFailed, outcome.message)
+        assertEquals(listOf(pause), tasks.getTaskById(habit.id)?.habitPauses)
+    }
+
+    @Test
+    fun stageIncomingShare_dropsUnreadableAndKeepsText() = runBlocking {
+        val (_, _, _, _, attachmentWrites) = harness()
+
+        val result = attachmentWrites.stageIncomingShare(
+            ShareCaptureInput(subject = "Fatura", streams = listOf(ShareStreamRef("content://x"))),
+        )
+
+        assertEquals("Fatura", result?.draft?.title)
+        assertTrue(result!!.draft.stagedAttachments.isEmpty())
+        assertTrue(result.droppedUnreadable)
+    }
+
+    @Test
+    fun saveVoiceNote_rejectsRecordThatIsNotANote() = runBlocking {
+        val (tasks, _, _, _, attachmentWrites) = harness()
+        val task = tasks.insertTask(Task(title = "Görev", categoryId = 1))
+
+        assertFalse(attachmentWrites.saveVoiceNote(task.id, "ses.m4a", byteArrayOf(1)))
+    }
+
     private data class Harness(
         val tasks: FakeTaskRepository,
         val writes: TaskWrites,
         val schedule: FakeTaskScheduleCommands,
+        val habitWrites: HabitWrites,
+        val attachmentWrites: AttachmentWrites,
+        val bulkWrites: BulkTaskWrites,
     )
 
     private fun harness(tasks: FakeTaskRepository = FakeTaskRepository()): Harness {
@@ -844,6 +946,7 @@ class TaskWritesTest {
         val ensure = EnsureRepeatingTasksUseCase(tasks)
         val addTask = AddTaskUseCase(tasks, ensure)
         val emptyAttachments = EmptyAttachmentRepository()
+        val undoStore = TaskUndoStore()
         val writes = TaskWrites(
             taskRepository = tasks,
             categoryRepository = categories,
@@ -854,7 +957,6 @@ class TaskWritesTest {
             deleteTaskUseCase = DeleteTaskUseCase(tasks, FakeGoalRepository()),
             toggleTaskCompletionUseCase = ToggleTaskCompletionUseCase(tasks),
             toggleSubTaskUseCase = ToggleSubTaskUseCase(tasks),
-            toggleHabitCompletionUseCase = ToggleHabitCompletionUseCase(tasks, habits),
             promoteNoteToTaskUseCase = PromoteNoteToTaskUseCase(tasks),
             applyRoutineTemplateUseCase = ApplyRoutineTemplateUseCase(
                 addTaskUseCase = addTask,
@@ -865,9 +967,16 @@ class TaskWritesTest {
             copyTaskUseCase = CopyTaskUseCase(tasks),
             rescheduleTaskDateUseCase = RescheduleTaskDateUseCase(tasks),
             addAttachmentUseCase = AddAttachmentUseCase(emptyAttachments),
-            attachmentRepository = emptyAttachments,
             userPreferencesRepository = preferences,
             taskTemplateRepository = FakeTaskTemplateRepository(),
+            schedule = schedule,
+            undoStore = undoStore,
+        )
+        val habitWrites = HabitWrites(tasks, ToggleHabitCompletionUseCase(tasks, habits), schedule)
+        val attachmentWrites = AttachmentWrites(
+            taskRepository = tasks,
+            addAttachmentUseCase = AddAttachmentUseCase(emptyAttachments),
+            attachmentRepository = emptyAttachments,
             contentAttachmentReader = object : ContentAttachmentReader {
                 override suspend fun read(
                     uri: String,
@@ -875,9 +984,17 @@ class TaskWritesTest {
                     displayName: String?,
                 ): AttachmentBytes? = null
             },
-            schedule = schedule,
         )
-        return Harness(tasks, writes, schedule)
+        val bulkWrites = BulkTaskWrites(
+            taskRepository = tasks,
+            categoryRepository = categories,
+            toggleTaskCompletionUseCase = ToggleTaskCompletionUseCase(tasks),
+            rescheduleTaskDateUseCase = RescheduleTaskDateUseCase(tasks),
+            deleteTaskUseCase = DeleteTaskUseCase(tasks, FakeGoalRepository()),
+            schedule = schedule,
+            undoStore = undoStore,
+        )
+        return Harness(tasks, writes, schedule, habitWrites, attachmentWrites, bulkWrites)
     }
 
     private class FakeTaskScheduleCommands : TaskScheduleCommands {

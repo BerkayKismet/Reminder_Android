@@ -3,15 +3,10 @@ package com.example.lifeos.ui
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.lifeos.domain.LifeReviewComposer
-import com.example.lifeos.domain.LifeReviewItem
-import com.example.lifeos.domain.SavedViewRules
-import com.example.lifeos.domain.ShareCaptureInput
+import com.example.lifeos.domain.TaskFilters
 import com.example.lifeos.domain.TaskTagRules
 import com.example.lifeos.domain.TodayFocusRules
 import com.example.lifeos.domain.DailyCapacityCalculator
-import com.example.lifeos.domain.DayRecoveryPlanner
-import com.example.lifeos.domain.WeeklyDistributionPlanner
 import com.example.lifeos.domain.WeeklyInsight
 import com.example.lifeos.domain.EditorDraftRules
 import com.example.lifeos.domain.eventSpans
@@ -19,9 +14,9 @@ import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.HealthHabitContext
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.SavedView
-import com.example.lifeos.domain.model.Project
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.model.TaskEditorDraft
+import com.example.lifeos.domain.model.TaskReminderStatus
 import com.example.lifeos.domain.model.TaskStats
 import com.example.lifeos.domain.model.TaskTemplate
 import com.example.lifeos.domain.model.TodayHub
@@ -57,20 +52,13 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -79,90 +67,54 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class TaskViewModel @Inject constructor(
     private val taskRepository: TaskRepository,
-    private val projectRepository: ProjectRepository,
+    projectRepository: ProjectRepository,
     private val ensureRepeatingTasks: EnsureRepeatingTasksUseCase,
     private val getTaskStatsUseCase: GetTaskStatsUseCase,
     private val getTodayHubUseCase: GetTodayHubUseCase,
     private val todayFocusRepository: TodayFocusRepository,
     private val getWeeklyInsightUseCase: GetWeeklyInsightUseCase,
-    private val attachmentRepository: AttachmentRepository,
+    attachmentRepository: AttachmentRepository,
     private val userPreferencesRepository: UserPreferencesRepository,
     taskTemplateRepository: TaskTemplateRepository,
     private val sessionRefresh: SessionRefresh,
     private val getHealthHabitContextUseCase: GetHealthHabitContextUseCase,
     private val schedule: TaskScheduleSync,
     private val taskWrites: TaskWrites,
+    private val habitWrites: HabitWrites,
+    private val attachmentWrites: AttachmentWrites,
+    private val bulkWrites: BulkTaskWrites,
     private val processInboxTask: ProcessInboxTaskUseCase,
     private val planTaskWork: PlanTaskWorkUseCase,
     private val saveDecisionNote: SaveDecisionNoteUseCase,
     private val deleteTaskUseCase: DeleteTaskUseCase,
     private val mergeTaskTagsUseCase: MergeTaskTagsUseCase,
     private val editorDraftRepository: EditorDraftRepository,
-    private val lifeReviewProgressRepository: LifeReviewProgressRepository,
-    private val weeklyGoalPlanning: WeeklyGoalPlanningUseCase,
+    lifeReviewProgressRepository: LifeReviewProgressRepository,
+    weeklyGoalPlanning: WeeklyGoalPlanningUseCase,
     private val savedViewRepository: SavedViewRepository,
-    private val weeklyDistributionRepository: WeeklyDistributionRepository,
+    weeklyDistributionRepository: WeeklyDistributionRepository,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
-    val reminderTaskId = savedStateHandle.getStateFlow<Long?>("reminderTaskId", null)
-    val reminderStatus = reminderTaskId.flatMapLatest { id ->
-        flow {
-            val task = id?.let { taskRepository.getTaskById(it) }
-            emit(id to null)
-            if (task != null) emitAll(schedule.observeReminder(task).map { id to it })
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
-    private val _reminderError = MutableStateFlow<AlarmScheduleResult?>(null)
-    val reminderError: StateFlow<AlarmScheduleResult?> = _reminderError
-    private val _reminderSaving = MutableStateFlow(false)
-    val reminderSaving: StateFlow<Boolean> = _reminderSaving
-
-    private fun setReminder(millis: Long) {
-        val id = reminderTaskId.value ?: return
-        if (!_reminderSaving.compareAndSet(expect = false, update = true)) return
-        viewModelScope.launch {
-            try {
-                val task = taskRepository.getTaskById(id)
-                val result = if (task == null) {
-                    AlarmScheduleResult.Skipped
-                } else {
-                    schedule.scheduleOneTimeReminder(task, millis)
-                }
-                if (reminderTaskId.value == id) {
-                    _reminderError.value = result.takeUnless { it == AlarmScheduleResult.Scheduled }
-                }
-            } finally {
-                _reminderSaving.value = false
-            }
-        }
-    }
-
-    private fun setReminderDialog(taskId: Long?) {
-        _reminderError.value = null
-        savedStateHandle["reminderTaskId"] = taskId
-    }
+    private val reminder = TaskReminderController(
+        taskRepository = taskRepository,
+        savedStateHandle = savedStateHandle,
+        scope = viewModelScope,
+        observeReminder = schedule::observeReminder,
+        scheduleReminder = schedule::scheduleOneTimeReminder,
+    )
+    val reminderTaskId: StateFlow<Long?> = reminder.taskId
+    val reminderStatus: StateFlow<Pair<Long?, TaskReminderStatus?>?> = reminder.status
+    val reminderError: StateFlow<AlarmScheduleResult?> = reminder.error
+    val reminderSaving: StateFlow<Boolean> = reminder.saving
 
     private data class UiControls(
-        val selectedCategoryFilter: Set<Long> = emptySet(),
-        val selectedTagFilter: Set<String> = emptySet(),
-        val showStarredOnly: Boolean = false,
-        val showArchivedOnly: Boolean = false,
+        val filters: TaskFilters = TaskFilters(),
         val sortOrder: TaskSortOrder = TaskSortOrder.DEFAULT,
-        val hideCompleted: Boolean = false,
-        val placeKeyFilter: String? = null,
-        val maxEstimatedMinutesFilter: Int? = null,
         val activeSavedViewId: String? = null,
         val searchQuery: String = "",
-        val selectedProjectFilter: Long? = null,
-        val gtdStatusFilter: GtdStatus? = null,
-        val lifeReview: LifeReviewState = LifeReviewState(),
         val pendingBlockedCompletion: Pair<Task, List<Task>>? = null,
-        val itemKindFilter: LifeItemKind? = null,
         val homeTab: HomeTab = HomeTab.TODAY,
-        val selectionMode: Boolean = false,
-        val selectedTaskIds: Set<Long> = emptySet(),
         val stats: TaskStats = TaskStats(),
         val weeklyInsight: WeeklyInsight = WeeklyInsight(
             completedCount = 0,
@@ -174,8 +126,6 @@ class TaskViewModel @Inject constructor(
         val pendingOpenJournal: Boolean = false,
         val pendingOpenFocusTaskId: Long? = null,
         val userMessage: TaskUserMessage? = null,
-        val weeklyDistribution: WeeklyDistributionState? = null,
-        val dayRecovery: DayRecoveryState? = null,
         val inboxWrite: InboxWriteState = InboxWriteState(),
         val planDailyCapacityMinutes: Int = DailyCapacityCalculator.DEFAULT_AVAILABLE_MINUTES,
     )
@@ -187,15 +137,48 @@ class TaskViewModel @Inject constructor(
                 ?: DailyCapacityCalculator.DEFAULT_AVAILABLE_MINUTES,
         ),
     )
-    private val editor = MutableStateFlow(TaskEditorState())
-    val editorState: StateFlow<TaskEditorState> = editor
-        .flatMapLatest { state ->
-            val taskId = state.editingTask?.id ?: return@flatMapLatest flowOf(state)
-            attachmentRepository.observeForTask(taskId)
-                .map { state.copy(attachmentsForEditingTask = it) }
-                .onStart { emit(state) }
-        }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, TaskEditorState())
+    private val editor = TaskEditorController(
+        taskRepository = taskRepository,
+        editorDraftRepository = editorDraftRepository,
+        userPreferencesRepository = userPreferencesRepository,
+        scope = viewModelScope,
+        observeAttachments = attachmentRepository::observeForTask,
+        stageIncomingShare = attachmentWrites::stageIncomingShare,
+        showUserMessage = ::showUserMessage,
+        returnToLifeReview = ::openLifeReview,
+    )
+    val editorState: StateFlow<TaskEditorState> = editor.state
+    private val lifeReview = LifeReviewController(
+        taskRepository = taskRepository,
+        projectRepository = projectRepository,
+        progressRepository = lifeReviewProgressRepository,
+        userPreferencesRepository = userPreferencesRepository,
+        getWeeklyInsight = getWeeklyInsightUseCase,
+        weeklyGoalPlanning = weeklyGoalPlanning,
+        scope = viewModelScope,
+        openItemEditor = editor::openLifeReviewItem,
+        onInsightLoaded = { insight -> controls.update { it.copy(weeklyInsight = insight) } },
+        showUserMessage = ::showUserMessage,
+        applyWriteOutcome = ::applyWriteOutcome,
+    )
+    private val weeklyDistribution = WeeklyDistributionController(
+        taskRepository = taskRepository,
+        userPreferencesRepository = userPreferencesRepository,
+        distributionRepository = weeklyDistributionRepository,
+        scope = viewModelScope,
+        dailyCapacityMinutes = { controls.value.planDailyCapacityMinutes },
+        onApplied = { applyWriteOutcome(taskWrites.weeklyDistributionApplied(it)) },
+    )
+    private val dayRecovery = DayRecoveryController(
+        taskRepository = taskRepository,
+        todayFocusRepository = todayFocusRepository,
+        userPreferencesRepository = userPreferencesRepository,
+        distributionRepository = weeklyDistributionRepository,
+        scope = viewModelScope,
+        dailyCapacityMinutes = { controls.value.planDailyCapacityMinutes },
+        onApplied = { applyWriteOutcome(taskWrites.dayRecoveryApplied(it)) },
+    )
+    private val selection = TaskSelectionController()
     private val agendaAnchorDate = MutableStateFlow(LocalDate.now())
     private val healthHabitContext = MutableStateFlow(HealthHabitContext())
 
@@ -254,14 +237,35 @@ class TaskViewModel @Inject constructor(
         )
     }
 
-    val uiState: StateFlow<TaskUiState> = combine(
+    private data class ControlFeed(
+        val controls: UiControls,
+        val lifeReview: LifeReviewState,
+        val weeklyDistribution: WeeklyDistributionState?,
+        val dayRecovery: DayRecoveryState?,
+        val selection: TaskSelectionState,
+    )
+
+    private val controlFeed = combine(
         controls,
+        lifeReview.state,
+        weeklyDistribution.state,
+        dayRecovery.state,
+        selection.state,
+        ::ControlFeed,
+    )
+
+    val uiState: StateFlow<TaskUiState> = combine(
+        controlFeed,
         taskFeed,
         healthHabitContext,
         plan.state,
         editorDraftRepository.taskDraft,
     ) { ctrl, feed, health, planState, taskDraft ->
-        ctrl.toUiState(
+        ctrl.controls.toUiState(
+            lifeReview = ctrl.lifeReview,
+            weeklyDistribution = ctrl.weeklyDistribution,
+            dayRecovery = ctrl.dayRecovery,
+            selection = ctrl.selection,
             lists = feed.lists,
             plan = planState,
             todayHub = feed.hub,
@@ -304,6 +308,10 @@ class TaskViewModel @Inject constructor(
     }
 
     private fun UiControls.toUiState(
+        lifeReview: LifeReviewState,
+        weeklyDistribution: WeeklyDistributionState?,
+        dayRecovery: DayRecoveryState?,
+        selection: TaskSelectionState,
         lists: TaskPlanLists,
         plan: TaskPlanUiState,
         todayHub: TodayHub,
@@ -326,29 +334,20 @@ class TaskViewModel @Inject constructor(
         activeTasks = activeTasks,
         taskDates = plan.taskDates,
         eventDates = plan.eventDates,
-        selectedCategoryFilter = selectedCategoryFilter,
-        selectedTagFilter = selectedTagFilter,
+        filters = filters,
         availableTags = TaskTagRules.catalog(activeTasks),
-        selectedProjectFilter = selectedProjectFilter,
-        gtdStatusFilter = gtdStatusFilter,
-        showStarredOnly = showStarredOnly,
-        showArchivedOnly = showArchivedOnly,
         sortOrder = sortOrder,
-        hideCompleted = hideCompleted,
-        placeKeyFilter = placeKeyFilter,
-        maxEstimatedMinutesFilter = maxEstimatedMinutesFilter,
         savedViews = savedViews,
         activeSavedViewId = activeSavedViewId,
         searchQuery = searchQuery,
         lifeReview = lifeReview,
         pendingBlockedCompletion = pendingBlockedCompletion,
-        itemKindFilter = itemKindFilter,
         homeTab = homeTab,
         planPane = plan.pane,
         todayHub = todayHub,
         todayFocus = todayFocus,
-        selectionMode = selectionMode,
-        selectedTaskIds = selectedTaskIds,
+        selectionMode = selection.selectionMode,
+        selectedTaskIds = selection.selectedTaskIds,
         preferences = preferences,
         templates = templates,
         stats = stats,
@@ -366,7 +365,7 @@ class TaskViewModel @Inject constructor(
     )
 
     suspend fun saveVoiceNote(taskId: Long, displayName: String, bytes: ByteArray): Boolean =
-        taskWrites.saveVoiceNote(taskId, displayName, bytes)
+        attachmentWrites.saveVoiceNote(taskId, displayName, bytes)
 
     fun onAction(action: TaskUserAction) {
         when (action) {
@@ -409,9 +408,9 @@ class TaskViewModel @Inject constructor(
                 exactAlarmsAllowed = action.exactAlarmsAllowed,
             )
             is TaskUserAction.OpenTaskFromNotification -> openTaskFromNotification(action.taskId)
-            is TaskUserAction.OpenReminder -> setReminderDialog(action.taskId)
-            is TaskUserAction.SetReminder -> setReminder(action.timeMillis)
-            TaskUserAction.CloseReminder -> setReminderDialog(null)
+            is TaskUserAction.OpenReminder -> reminder.setReminderDialog(action.taskId)
+            is TaskUserAction.SetReminder -> reminder.setReminder(action.timeMillis)
+            TaskUserAction.CloseReminder -> reminder.setReminderDialog(null)
             is TaskUserAction.MonthChanged -> plan.showMonth(action.yearMonth)
             is TaskUserAction.SelectDate -> selectDate(action.date)
             is TaskUserAction.SetHomeTab -> setHomeTab(action.tab)
@@ -419,38 +418,24 @@ class TaskViewModel @Inject constructor(
             is TaskUserAction.SearchQueryChanged -> onSearchQueryChanged(action.query)
             TaskUserAction.ClearNarrowingFilters -> clearNarrowingFilters()
             TaskUserAction.OpenLifeReview -> openLifeReview()
-            TaskUserAction.CloseLifeReview -> updateLifeReview {
-                if (busy) this else copy(review = null, saveFailed = false, sessionGoalId = null)
-            }
-            is TaskUserAction.OpenGoalSession -> updateLifeReview {
-                if (busy) this else copy(sessionGoalId = action.goalId, sessionSaveFailed = false)
-            }
-            TaskUserAction.CloseGoalSession -> updateLifeReview {
-                if (busy) this else copy(sessionGoalId = null, sessionSaveFailed = false)
-            }
-            is TaskUserAction.ScheduleGoalSession -> scheduleGoalSession(action.start)
-            TaskUserAction.StartLifeReviewQueue -> updateLifeReview { copy(isReviewing = true) }
-            TaskUserAction.ShowLifeReviewReport -> updateLifeReview { copy(isReviewing = false) }
-            TaskUserAction.EditLifeReviewItem -> editLifeReviewItem()
-            is TaskUserAction.AdvanceLifeReview -> advanceLifeReview(action.key)
-            TaskUserAction.FinishLifeReview -> advanceLifeReview(key = null)
+            TaskUserAction.CloseLifeReview -> lifeReview.closeLifeReview()
+            is TaskUserAction.OpenGoalSession -> lifeReview.openGoalSession(action.goalId)
+            TaskUserAction.CloseGoalSession -> lifeReview.closeGoalSession()
+            is TaskUserAction.ScheduleGoalSession -> lifeReview.scheduleGoalSession(action.start)
+            TaskUserAction.StartLifeReviewQueue -> lifeReview.setReviewing(true)
+            TaskUserAction.ShowLifeReviewReport -> lifeReview.setReviewing(false)
+            TaskUserAction.EditLifeReviewItem -> lifeReview.editLifeReviewItem()
+            is TaskUserAction.AdvanceLifeReview -> lifeReview.advanceLifeReview(action.key)
+            TaskUserAction.FinishLifeReview -> lifeReview.advanceLifeReview(key = null)
             is TaskUserAction.ToggleCategoryFilter -> toggleCategoryFilter(action.categoryId)
             TaskUserAction.ClearCategoryFilter -> clearCategoryFilter()
             is TaskUserAction.ToggleTagFilter -> toggleTagFilter(action.tag)
             TaskUserAction.ClearTagFilter -> clearTagFilter()
             is TaskUserAction.MergeTags -> mergeTags(action.from, action.into)
-            is TaskUserAction.SetProjectFilter -> controls.update {
-                it.copy(
-                    selectedProjectFilter = action.projectId,
-                    activeSavedViewId = null,
-                )
-            }
-            is TaskUserAction.SetGtdStatusFilter -> controls.update {
-                it.copy(
-                    gtdStatusFilter = action.status,
-                    activeSavedViewId = null,
-                )
-            }
+            is TaskUserAction.SetProjectFilter ->
+                updateFilters { copy(projectId = action.projectId) }
+            is TaskUserAction.SetGtdStatusFilter ->
+                updateFilters { copy(gtdStatus = action.status) }
             TaskUserAction.ToggleStarredFilter -> toggleStarredFilter()
             TaskUserAction.ToggleArchivedFilter -> toggleArchivedFilter()
             is TaskUserAction.SetSortOrder -> setSortOrder(action.order)
@@ -466,27 +451,27 @@ class TaskViewModel @Inject constructor(
                 it.copy(activeSavedViewId = null)
             }
             is TaskUserAction.SaveDecisionNote -> saveDecisionNoteFromEditor(action)
-            TaskUserAction.ShowTaskEditor -> showTaskEditor()
+            TaskUserAction.ShowTaskEditor -> editor.showTaskEditor()
             is TaskUserAction.ShowProjectWaitingEditor -> viewModelScope.launch {
-                openProjectTaskEditor(action.project, GtdStatus.WAITING)
+                editor.openProjectTaskEditor(action.project, GtdStatus.WAITING)
             }
-            is TaskUserAction.CaptureIncomingShare -> captureIncomingShare(action.input)
-            is TaskUserAction.ExpandQuickAdd -> showTaskEditor(action.draft)
-            is TaskUserAction.ShowTaskEditorForKind -> showTaskEditorForKind(action.kind)
-            is TaskUserAction.ShowEditTaskDialog -> showEditTaskDialog(action.task)
-            TaskUserAction.HideTaskEditor -> hideTaskEditor()
-            is TaskUserAction.SaveTaskDraft -> saveTaskDraft(action.draft)
-            TaskUserAction.DiscardTaskDraft -> discardTaskDraft()
-            TaskUserAction.ResumeTaskDraft -> resumeTaskDraft()
+            is TaskUserAction.CaptureIncomingShare -> editor.captureIncomingShare(action.input)
+            is TaskUserAction.ExpandQuickAdd -> editor.showTaskEditor(action.draft)
+            is TaskUserAction.ShowTaskEditorForKind -> editor.showTaskEditorForKind(action.kind)
+            is TaskUserAction.ShowEditTaskDialog -> editor.showEditTaskDialog(action.task)
+            TaskUserAction.HideTaskEditor -> editor.hideTaskEditor()
+            is TaskUserAction.SaveTaskDraft -> editor.saveTaskDraft(action.draft)
+            TaskUserAction.DiscardTaskDraft -> editor.discardTaskDraft()
+            TaskUserAction.ResumeTaskDraft -> editor.resumeTaskDraft()
             is TaskUserAction.ToggleHabitCompletion -> launchWrite {
-                taskWrites.toggleHabit(action.habitId, agendaAnchorDate.value)
+                habitWrites.toggleHabit(action.habitId, agendaAnchorDate.value)
             }
             is TaskUserAction.SetHabitPause -> launchTaskPlanning(action.onResult) {
-                taskWrites.setHabitPause(action.habitId, action.pause)
+                habitWrites.setHabitPause(action.habitId, action.pause)
             }
             is TaskUserAction.EditHabitAmount -> launchWrite {
                 val outcome = try {
-                    taskWrites.editHabitAmount(action.habitId, action.date, action.edit)
+                    habitWrites.editHabitAmount(action.habitId, action.date, action.edit)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
@@ -507,7 +492,7 @@ class TaskViewModel @Inject constructor(
                 )
             }
             is TaskUserAction.AddTask -> launchWrite {
-                val staged = editor.value.shareCaptureDraft?.stagedAttachments.orEmpty()
+                val staged = editor.current.shareCaptureDraft?.stagedAttachments.orEmpty()
                 taskWrites.add(
                     form = action.form,
                     date = action.form.date,
@@ -517,7 +502,7 @@ class TaskViewModel @Inject constructor(
                 }
             }
             is TaskUserAction.UpdateTask -> {
-                val existing = editor.value.editingTask ?: return
+                val existing = editor.current.editingTask ?: return
                 launchWrite {
                     taskWrites.update(action.form, existing).also {
                         if (it.closeEditor) editorDraftRepository.clearTaskDraft()
@@ -651,232 +636,97 @@ class TaskViewModel @Inject constructor(
                     controls.update { it.copy(planDailyCapacityMinutes = action.minutes) }
                 }
             }
-            TaskUserAction.OpenWeeklyDistribution -> controls.update {
-                it.copy(weeklyDistribution = it.weeklyDistribution ?: WeeklyDistributionState())
-            }
-            TaskUserAction.CloseWeeklyDistribution -> controls.update {
-                if (it.weeklyDistribution?.busy == true) it else it.copy(weeklyDistribution = null)
-            }
-            TaskUserAction.EditWeeklyDistribution -> controls.update {
-                if (it.weeklyDistribution?.busy == false) {
-                    it.copy(weeklyDistribution = WeeklyDistributionState())
-                } else it
-            }
-            is TaskUserAction.PreviewWeeklyDistribution -> previewWeeklyDistribution(action.selectedIds)
-            TaskUserAction.ApplyWeeklyDistribution -> applyWeeklyDistribution()
-            is TaskUserAction.OpenDayRecovery -> {
-                if (controls.value.dayRecovery == null && action.date >= LocalDate.now()) {
-                    setDayRecovery(DayRecoveryState(action.date))
-                    refreshDayRecovery()
-                }
-            }
-            TaskUserAction.CloseDayRecovery -> controls.update {
-                if (it.dayRecovery?.busy == true) it else it.copy(dayRecovery = null)
-            }
-            is TaskUserAction.ToggleDayRecoveryTask -> toggleDayRecoveryTask(action.taskId)
-            TaskUserAction.RefreshDayRecovery -> refreshDayRecovery()
-            TaskUserAction.ApplyDayRecovery -> applyDayRecovery()
+            TaskUserAction.OpenWeeklyDistribution -> weeklyDistribution.openWeeklyDistribution()
+            TaskUserAction.CloseWeeklyDistribution -> weeklyDistribution.closeWeeklyDistribution()
+            TaskUserAction.EditWeeklyDistribution -> weeklyDistribution.editWeeklyDistribution()
+            is TaskUserAction.PreviewWeeklyDistribution ->
+                weeklyDistribution.previewWeeklyDistribution(action.selectedIds)
+            TaskUserAction.ApplyWeeklyDistribution -> weeklyDistribution.applyWeeklyDistribution()
+            is TaskUserAction.OpenDayRecovery -> dayRecovery.openDayRecovery(action.date)
+            TaskUserAction.CloseDayRecovery -> dayRecovery.closeDayRecovery()
+            is TaskUserAction.ToggleDayRecoveryTask -> dayRecovery.toggleDayRecoveryTask(action.taskId)
+            TaskUserAction.RefreshDayRecovery -> dayRecovery.refreshDayRecovery()
+            TaskUserAction.ApplyDayRecovery -> dayRecovery.applyDayRecovery()
             TaskUserAction.RescheduleOverdueToToday -> launchWrite {
                 val today = agendaAnchorDate.value
-                taskWrites.rescheduleMany(
+                bulkWrites.rescheduleMany(
                     ids = uiState.value.todayHub.overdueTasks.map { (id) -> id },
                     targetDate = today,
                 )
             }
             TaskUserAction.RescheduleOverdueToTomorrow -> launchWrite {
                 val tomorrow = agendaAnchorDate.value.plusDays(1)
-                taskWrites.rescheduleMany(
+                bulkWrites.rescheduleMany(
                     ids = uiState.value.todayHub.overdueTasks.map { (id) -> id },
                     targetDate = tomorrow,
                 )
             }
             TaskUserAction.RescheduleSelectedToToday -> launchWrite {
-                taskWrites.rescheduleMany(
-                    ids = controls.value.selectedTaskIds,
+                bulkWrites.rescheduleMany(
+                    ids = selection.selectedTaskIds,
                     targetDate = agendaAnchorDate.value,
                 )
             }
             TaskUserAction.RescheduleSelectedToTomorrow -> launchWrite {
-                taskWrites.rescheduleMany(
-                    ids = controls.value.selectedTaskIds,
+                bulkWrites.rescheduleMany(
+                    ids = selection.selectedTaskIds,
                     targetDate = agendaAnchorDate.value.plusDays(1),
                 )
             }
             TaskUserAction.RescheduleSelectedToThisEvening -> launchWrite {
-                taskWrites.rescheduleManyThisEvening(controls.value.selectedTaskIds)
+                bulkWrites.rescheduleManyThisEvening(selection.selectedTaskIds)
             }
             is TaskUserAction.MoveSelectedToDate -> launchWrite {
-                taskWrites.rescheduleMany(
-                    ids = controls.value.selectedTaskIds,
+                bulkWrites.rescheduleMany(
+                    ids = selection.selectedTaskIds,
                     targetDate = action.targetDate,
                 )
             }
             is TaskUserAction.MoveSelectedToCategory -> launchWrite {
-                taskWrites.moveSelectedToCategory(
-                    ids = controls.value.selectedTaskIds,
+                bulkWrites.moveSelectedToCategory(
+                    ids = selection.selectedTaskIds,
                     categoryId = action.categoryId,
                 )
             }
             is TaskUserAction.MoveSelectedToProject -> launchWrite {
-                taskWrites.moveSelectedToProject(
-                    ids = controls.value.selectedTaskIds,
+                bulkWrites.moveSelectedToProject(
+                    ids = selection.selectedTaskIds,
                     projectId = action.projectId,
                 )
             }
-            is TaskUserAction.EnterSelectionMode -> enterSelectionMode(action.taskId)
-            TaskUserAction.ExitSelectionMode -> exitSelectionMode()
-            is TaskUserAction.ToggleTaskSelection -> toggleTaskSelection(action.taskId)
-            TaskUserAction.SelectAllVisibleTasks -> selectAllVisibleTasks()
-            TaskUserAction.ClearTaskSelection -> clearTaskSelection()
+            is TaskUserAction.EnterSelectionMode -> selection.enterSelectionMode(action.taskId)
+            TaskUserAction.ExitSelectionMode -> selection.exitSelectionMode()
+            is TaskUserAction.ToggleTaskSelection -> selection.toggleTaskSelection(action.taskId)
+            TaskUserAction.SelectAllVisibleTasks -> selection.selectAllVisibleTasks(uiState.value)
+            TaskUserAction.ClearTaskSelection -> selection.clearTaskSelection()
             TaskUserAction.CompleteSelectedTasks -> launchWrite {
-                taskWrites.completeSelected(controls.value.selectedTaskIds)
+                bulkWrites.completeSelected(selection.selectedTaskIds)
             }
             is TaskUserAction.SetNoteArchived -> launchWrite {
-                taskWrites.setSelectedArchived(setOf(action.id), archived = action.archived)
+                bulkWrites.setSelectedArchived(setOf(action.id), archived = action.archived)
             }
             TaskUserAction.ArchiveSelectedTasks -> launchWrite {
-                taskWrites.setSelectedArchived(controls.value.selectedTaskIds, archived = true)
+                bulkWrites.setSelectedArchived(selection.selectedTaskIds, archived = true)
             }
             TaskUserAction.UnarchiveSelectedTasks -> launchWrite {
-                taskWrites.setSelectedArchived(controls.value.selectedTaskIds, archived = false)
+                bulkWrites.setSelectedArchived(selection.selectedTaskIds, archived = false)
             }
             TaskUserAction.DeleteSelectedTasks -> launchWrite {
                 val state = uiState.value
-                taskWrites.deleteSelected(
-                    ids = controls.value.selectedTaskIds,
+                bulkWrites.deleteSelected(
+                    ids = selection.selectedTaskIds,
                     knownTasks = state.tasksForSelectedDate +
                         state.upcomingTasks +
                         state.overdueTasks,
                 )
             }
             is TaskUserAction.AddAttachmentFromUri -> launchWrite {
-                taskWrites.addAttachment(action)
+                attachmentWrites.addAttachment(action)
             }
             is TaskUserAction.DeleteAttachment -> launchWrite {
-                taskWrites.deleteAttachment(action.attachmentId)
+                attachmentWrites.deleteAttachment(action.attachmentId)
             }
         }
-    }
-
-    private fun setDayRecovery(state: DayRecoveryState?) {
-        controls.update { it.copy(dayRecovery = state) }
-    }
-
-    private fun toggleDayRecoveryTask(id: Long) {
-        val state = controls.value.dayRecovery ?: return
-        val candidate = state.preview?.candidates?.firstOrNull { it.task.id == id } ?: return
-        if (state.busy || candidate.pinned || candidate.prerequisites.isNotEmpty()) return
-        val selected = if (id in state.selectedIds) state.selectedIds - id else state.selectedIds + id
-        setDayRecovery(state.copy(selectedIds = selected))
-    }
-
-    private fun refreshDayRecovery() {
-        val state = controls.value.dayRecovery ?: return
-        if (state.busy) return
-        setDayRecovery(state.copy(busy = true, failed = false))
-        viewModelScope.launch {
-            try {
-                val tasks = taskRepository.getAllTasks()
-                val pins = todayFocusRepository.observePinnedIds(state.date).first().toSet()
-                val availability = userPreferencesRepository.preferencesFlow.first().workAvailability
-                val capacity = controls.value.planDailyCapacityMinutes
-                val preview = withContext(Dispatchers.Default) {
-                    DayRecoveryPlanner.preview(tasks, state.date, state.selectedIds, pins, LocalDateTime.now(), capacity, availability)
-                }
-                setDayRecovery(state.copy(preview = preview, stale = false, failed = false))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                setDayRecovery(state.copy(failed = true))
-            }
-        }
-    }
-
-    private fun applyDayRecovery() {
-        val currentControls = controls.value
-        val state = currentControls.dayRecovery ?: return
-        val preview = state.preview ?: return
-        if (state.busy || state.stale || preview.placements.isEmpty() || preview.selectedIds != state.selectedIds) return
-        if (preview.dailyCapacityMinutes != currentControls.planDailyCapacityMinutes) {
-            setDayRecovery(state.copy(stale = true))
-            return
-        }
-        setDayRecovery(state.copy(busy = true, failed = false))
-        viewModelScope.launch {
-            val updated = try {
-                weeklyDistributionRepository.applyDayRecovery(preview)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                setDayRecovery(state.copy(failed = true))
-                return@launch
-            }
-            if (updated == null) {
-                setDayRecovery(state.copy(stale = true, failed = false))
-            } else {
-                setDayRecovery(null)
-                applyWriteOutcome(taskWrites.dayRecoveryApplied(updated))
-            }
-        }
-    }
-
-    private fun previewWeeklyDistribution(ids: Set<Long>) {
-        val state = controls.value.weeklyDistribution ?: return
-        if (state.busy || ids.isEmpty()) return
-        setWeeklyDistribution(WeeklyDistributionState(busy = true))
-        viewModelScope.launch {
-            try {
-                val tasks = taskRepository.getAllTasks()
-                val now = LocalDateTime.now()
-                val stillEligible = tasks.count {
-                    it.id in ids && WeeklyDistributionPlanner.canDistribute(it, now.toLocalDate())
-                }
-                if (stillEligible != ids.size) {
-                    setWeeklyDistribution(WeeklyDistributionState(error = WeeklyDistributionState.Error.STALE))
-                } else {
-                    val preview = WeeklyDistributionPlanner.preview(
-                        tasks, ids, now, controls.value.planDailyCapacityMinutes,
-                        userPreferencesRepository.preferencesFlow.first().workAvailability,
-                    )
-                    setWeeklyDistribution(WeeklyDistributionState(preview = preview))
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                setWeeklyDistribution(WeeklyDistributionState(error = WeeklyDistributionState.Error.RETRY))
-            }
-        }
-    }
-
-    private fun applyWeeklyDistribution() {
-        val state = controls.value.weeklyDistribution ?: return
-        val preview = state.preview ?: return
-        if (state.busy || preview.placements.isEmpty()) return
-        if (preview.dailyCapacityMinutes != controls.value.planDailyCapacityMinutes) {
-            setWeeklyDistribution(WeeklyDistributionState(error = WeeklyDistributionState.Error.STALE))
-            return
-        }
-        setWeeklyDistribution(state.copy(busy = true, error = null))
-        viewModelScope.launch {
-            val updated = try {
-                weeklyDistributionRepository.apply(preview)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                setWeeklyDistribution(state.copy(error = WeeklyDistributionState.Error.RETRY))
-                return@launch
-            }
-            if (updated == null) {
-                setWeeklyDistribution(WeeklyDistributionState(error = WeeklyDistributionState.Error.STALE))
-            } else {
-                setWeeklyDistribution(null)
-                applyWriteOutcome(taskWrites.weeklyDistributionApplied(updated))
-            }
-        }
-    }
-
-    private fun setWeeklyDistribution(state: WeeklyDistributionState?) {
-        controls.update { it.copy(weeklyDistribution = state) }
     }
 
     private fun saveDecisionNoteFromEditor(action: TaskUserAction.SaveDecisionNote) {
@@ -967,14 +817,8 @@ class TaskViewModel @Inject constructor(
         if (outcome.forceManualSort) {
             controls.update { it.copy(sortOrder = TaskSortOrder.MANUAL) }
         }
-        val retainIds = outcome.retainSelectionIds
-        when {
-            retainIds != null -> controls.update {
-                it.copy(selectionMode = true, selectedTaskIds = retainIds)
-            }
-            outcome.exitSelection -> exitSelectionMode()
-        }
-        if (outcome.closeEditor) hideTaskEditor(resetPreferredKind = false)
+        selection.applyWriteOutcome(outcome)
+        if (outcome.closeEditor) editor.hideTaskEditor(resetPreferredKind = false)
         outcome.selectDate?.let(::selectDate)
         if (outcome.reloadDates) {
             plan.refreshDates()
@@ -996,13 +840,8 @@ class TaskViewModel @Inject constructor(
 
     private fun selectDate(date: LocalDate) {
         plan.selectDate(date)
-        controls.update {
-            it.copy(
-                homeTab = HomeTab.CALENDAR,
-                selectionMode = false,
-                selectedTaskIds = emptySet(),
-            )
-        }
+        selection.exitSelectionMode()
+        controls.update { it.copy(homeTab = HomeTab.CALENDAR) }
         viewModelScope.launch {
             runCatching {
                 val created = ensureRepeatingTasks(date)
@@ -1060,100 +899,39 @@ class TaskViewModel @Inject constructor(
                 plan.selectDate(taskDate)
             }
             controls.update { it.copy(homeTab = HomeTab.CALENDAR) }
-            editor.update {
-                it.copy(
-                    showTaskEditor = true,
-                    editingTask = task,
-                )
-            }
+            editor.showTaskFromNotification(task)
         }
     }
 
     private fun setHomeTab(tab: HomeTab) {
-        controls.update {
-            it.copy(
-                homeTab = tab,
-                selectionMode = false,
-                selectedTaskIds = emptySet(),
-            )
-        }
+        selection.exitSelectionMode()
+        controls.update { it.copy(homeTab = tab) }
     }
 
     private fun onSearchQueryChanged(query: String) {
         controls.update { it.copy(searchQuery = query) }
     }
 
+    private fun updateFilters(transform: TaskFilters.() -> TaskFilters) {
+        controls.update {
+            it.copy(filters = it.filters.transform(), activeSavedViewId = null)
+        }
+    }
+
     /** T9: daraltan filtreleri tek hamlede kaldır; arama sorgusu kalır. */
-    private fun clearNarrowingFilters() {
-        controls.update {
-            it.copy(
-                selectedCategoryFilter = emptySet(),
-                selectedTagFilter = emptySet(),
-                selectedProjectFilter = null,
-                gtdStatusFilter = null,
-                showStarredOnly = false,
-                showArchivedOnly = false,
-                hideCompleted = false,
-                placeKeyFilter = null,
-                maxEstimatedMinutesFilter = null,
-                itemKindFilter = null,
-                activeSavedViewId = null,
-            )
-        }
-    }
+    private fun clearNarrowingFilters() = updateFilters { TaskFilters() }
 
-    private fun toggleCategoryFilter(categoryId: Long) {
-        controls.update { state ->
-            val next = if (state.selectedCategoryFilter.contains(categoryId)) {
-                state.selectedCategoryFilter - categoryId
-            } else {
-                state.selectedCategoryFilter + categoryId
-            }
-            state.copy(
-                selectedCategoryFilter = next,
-                activeSavedViewId = null,
-            )
-        }
-    }
+    private fun toggleCategoryFilter(categoryId: Long) =
+        updateFilters { toggleCategory(categoryId) }
 
-    private fun clearCategoryFilter() {
-        controls.update {
-            it.copy(
-                selectedCategoryFilter = emptySet(),
-                activeSavedViewId = null,
-            )
-        }
-    }
+    private fun clearCategoryFilter() = updateFilters { copy(categoryIds = emptySet()) }
 
     private fun toggleTagFilter(tag: String) {
-        val key = TaskTagRules.identityKey(tag)
-        if (key.isEmpty()) return
-        controls.update { state ->
-            val existing = state.selectedTagFilter.find {
-                TaskTagRules.identityKey(it) == key
-            }
-            val next = if (existing != null) {
-                state.selectedTagFilter - existing
-            } else {
-                state.selectedTagFilter + (
-                    TaskTagRules.normalizeDisplay(tag) ?: tag
-                )
-            }
-            state.copy(
-                selectedTagFilter = next,
-                activeSavedViewId = null,
-            )
-        }
+        if (TaskTagRules.identityKey(tag).isEmpty()) return
+        updateFilters { toggleTag(tag) }
     }
 
-    private fun clearTagFilter() {
-        controls.update {
-            it.copy(
-                selectedTagFilter = emptySet(),
-                activeSavedViewId = null,
-            )
-        }
-    }
+    private fun clearTagFilter() = updateFilters { copy(tags = emptySet()) }
 
     private fun mergeTags(from: String, into: String) {
         viewModelScope.launch {
@@ -1164,15 +942,8 @@ class TaskViewModel @Inject constructor(
                 showUserMessage(TaskUserMessage.TagsMergeFailed)
                 return@launch
             }
-            controls.update { state ->
-                val nextFilter = state.selectedTagFilter.map { tag ->
-                    if (TaskTagRules.identityKey(tag) == TaskTagRules.identityKey(from)) {
-                        result.into
-                    } else {
-                        tag
-                    }
-                }.let(TaskTagRules::normalizeList).toSet()
-                state.copy(selectedTagFilter = nextFilter)
+            controls.update {
+                it.copy(filters = it.filters.renameTag(from = from, into = result.into))
             }
             showUserMessage(
                 TaskUserMessage.TagsMerged(
@@ -1183,97 +954,29 @@ class TaskViewModel @Inject constructor(
         }
     }
 
-    private fun toggleStarredFilter() {
-        controls.update {
-            it.copy(
-                showStarredOnly = !it.showStarredOnly,
-                activeSavedViewId = null,
-            )
-        }
-    }
+    private fun toggleStarredFilter() = updateFilters { copy(starredOnly = !starredOnly) }
 
-    private fun toggleArchivedFilter() {
-        controls.update {
-            it.copy(
-                showArchivedOnly = !it.showArchivedOnly,
-                activeSavedViewId = null,
-            )
-        }
-    }
+    private fun toggleArchivedFilter() = updateFilters { copy(archivedOnly = !archivedOnly) }
 
     private fun setSortOrder(order: TaskSortOrder) {
         controls.update { it.copy(sortOrder = order) }
     }
 
-    private fun toggleHideCompleted() {
-        controls.update {
-            it.copy(
-                hideCompleted = !it.hideCompleted,
-                activeSavedViewId = null,
-            )
-        }
-    }
+    private fun toggleHideCompleted() =
+        updateFilters { copy(hideCompleted = !hideCompleted) }
 
-    private fun setItemKindFilter(kind: LifeItemKind?) {
-        controls.update {
-            it.copy(
-                itemKindFilter = kind,
-                activeSavedViewId = null,
-            )
-        }
-    }
+    private fun setItemKindFilter(kind: LifeItemKind?) =
+        updateFilters { copy(itemKind = kind) }
 
-    private fun setPlaceKeyFilter(placeKey: String?) {
-        val normalized = SavedViewRules.normalizePlaceKey(placeKey)
-        controls.update { state ->
-            val next = if (
-                SavedViewRules.normalizePlaceKey(state.placeKeyFilter) == normalized
-            ) {
-                null
-            } else {
-                normalized
-            }
-            state.copy(
-                placeKeyFilter = next,
-                activeSavedViewId = null,
-            )
-        }
-    }
+    private fun setPlaceKeyFilter(placeKey: String?) =
+        updateFilters { togglePlaceKey(placeKey) }
 
-    private fun setMaxEstimatedMinutesFilter(minutes: Int?) {
-        val normalized = SavedViewRules.normalizeMaxMinutes(minutes)
-        controls.update { state ->
-            val next = if (
-                SavedViewRules.normalizeMaxMinutes(state.maxEstimatedMinutesFilter) ==
-                normalized
-            ) {
-                null
-            } else {
-                normalized
-            }
-            state.copy(
-                maxEstimatedMinutesFilter = next,
-                activeSavedViewId = null,
-            )
-        }
-    }
+    private fun setMaxEstimatedMinutesFilter(minutes: Int?) =
+        updateFilters { toggleMaxEstimatedMinutes(minutes) }
 
     private fun saveCurrentView(name: String) {
         viewModelScope.launch {
-            val state = controls.value
-            val view = SavedViewRules.capture(
-                name = name,
-                categoryIds = state.selectedCategoryFilter,
-                tags = state.selectedTagFilter,
-                projectId = state.selectedProjectFilter,
-                gtdStatus = state.gtdStatusFilter,
-                showStarredOnly = state.showStarredOnly,
-                showArchivedOnly = state.showArchivedOnly,
-                openOnly = state.hideCompleted,
-                placeKey = state.placeKeyFilter,
-                maxEstimatedMinutes = state.maxEstimatedMinutesFilter,
-                itemKind = state.itemKindFilter,
-            )
+            val view = controls.value.filters.toSavedView(name)
             if (view == null) {
                 showUserMessage(TaskUserMessage.SavedViewSaveFailed)
                 return@launch
@@ -1294,16 +997,7 @@ class TaskViewModel @Inject constructor(
     private fun applySavedView(view: SavedView) {
         controls.update {
             it.copy(
-                selectedCategoryFilter = view.categoryIds,
-                selectedTagFilter = view.tags,
-                selectedProjectFilter = view.projectId,
-                gtdStatusFilter = view.gtdStatus,
-                showStarredOnly = view.showStarredOnly,
-                showArchivedOnly = view.showArchivedOnly,
-                hideCompleted = view.openOnly,
-                placeKeyFilter = view.placeKey,
-                maxEstimatedMinutesFilter = view.maxEstimatedMinutes,
-                itemKindFilter = view.itemKind,
+                filters = TaskFilters.from(view),
                 activeSavedViewId = view.id,
             )
         }
@@ -1328,127 +1022,14 @@ class TaskViewModel @Inject constructor(
     }
 
     private fun openLifeReview() {
-        if (controls.value.lifeReview.busy) return
-        updateLifeReview { copy(busy = true, saveFailed = false) }
-        viewModelScope.launch {
-            try {
-                val now = LocalDateTime.now()
-                val today = now.toLocalDate()
-                val insight = getWeeklyInsightUseCase(today)
-                val tasks = taskRepository.getAllTasks()
-                val projects = projectRepository.getAllProjects()
-                val review = LifeReviewComposer.compose(insight, tasks, projects, today)
-                val goalPlans = weeklyGoalPlanning(
-                    projects, tasks, now, userPreferencesRepository.preferencesFlow.first().workAvailability,
-                )
-                val reviewedKeys = lifeReviewProgressRepository.reviewedKeys()
-                controls.update {
-                    it.copy(
-                        weeklyInsight = insight,
-                        lifeReview = it.lifeReview.copy(
-                            review = review,
-                            reviewedKeys = reviewedKeys,
-                            goalPlans = goalPlans,
-                            isReviewing = it.lifeReview.isReviewing || reviewedKeys.isNotEmpty(),
-                        ),
-                    )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                showUserMessage(TaskUserMessage.LifeReviewLoadFailed)
-            } finally {
-                updateLifeReview { copy(busy = false) }
-            }
-        }
-    }
-
-    private fun scheduleGoalSession(start: LocalDateTime) {
-        val state = controls.value.lifeReview
-        val goalId = state.sessionGoalId ?: return
-        if (state.busy) return
-        updateLifeReview { copy(busy = true, sessionSaveFailed = false) }
-        viewModelScope.launch {
-            try {
-                val availability = userPreferencesRepository.preferencesFlow.first().workAvailability
-                val result = weeklyGoalPlanning.schedule(goalId, start, availability)
-                updateLifeReview {
-                    copy(
-                        goalPlans = result.plans,
-                        sessionGoalId = if (result.saved) null else goalId,
-                        sessionSaveFailed = !result.saved,
-                    )
-                }
-                if (result.saved) applyWriteOutcome(
-                    TaskWriteOutcome(reloadDates = true, refreshStats = true, refreshWidget = true),
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                updateLifeReview { copy(sessionSaveFailed = true) }
-            } finally {
-                updateLifeReview { copy(busy = false) }
-            }
-        }
-    }
-
-    private fun updateLifeReview(transform: LifeReviewState.() -> LifeReviewState) {
-        controls.update { it.copy(lifeReview = it.lifeReview.transform()) }
-    }
-
-    private fun editLifeReviewItem() {
-        val state = controls.value.lifeReview
-        if (state.busy) return
-        val item = state.review?.nextItem(state.reviewedKeys) ?: return
-        updateLifeReview { copy(busy = true, saveFailed = false) }
-        viewModelScope.launch {
-            try {
-                when (item) {
-                    is LifeReviewItem.ProjectWithoutNextStep ->
-                        openProjectTaskEditor(item.project, GtdStatus.NEXT, fromReview = true)
-                    is LifeReviewItem.RescheduledTask -> openEditTaskDialog(item.task, fromReview = true)
-                }
-                updateLifeReview { copy(review = null) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                updateLifeReview { copy(saveFailed = true) }
-            } finally {
-                updateLifeReview { copy(busy = false) }
-            }
-        }
-    }
-
-    private fun advanceLifeReview(key: String?) {
-        val state = controls.value.lifeReview
-        val review = state.review ?: return
-        if (state.busy || review.nextItem(state.reviewedKeys)?.key != key) return
-        updateLifeReview { copy(busy = true, saveFailed = false) }
-        viewModelScope.launch {
-            try {
-                if (key == null) {
-                    lifeReviewProgressRepository.clear()
-                    updateLifeReview { LifeReviewState() }
-                } else {
-                    lifeReviewProgressRepository.markReviewed(key)
-                    updateLifeReview { copy(reviewedKeys = reviewedKeys + key) }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                updateLifeReview { copy(saveFailed = true) }
-            } finally {
-                updateLifeReview { copy(busy = false) }
-            }
-        }
+        lifeReview.openLifeReview()
     }
 
     private fun requestTodayBrief() {
+        selection.exitSelectionMode()
         controls.update {
             it.copy(
                 homeTab = HomeTab.TODAY,
-                selectionMode = false,
-                selectedTaskIds = emptySet(),
                 pendingOpenToday = true,
             )
         }
@@ -1499,67 +1080,6 @@ class TaskViewModel @Inject constructor(
         }
     }
 
-    private fun enterSelectionMode(taskId: Long?) {
-        controls.update { state ->
-            val selected = taskId?.let { setOf(it) } ?: state.selectedTaskIds
-            state.copy(selectionMode = true, selectedTaskIds = selected)
-        }
-    }
-
-    private fun exitSelectionMode() {
-        controls.update { it.copy(selectionMode = false, selectedTaskIds = emptySet()) }
-    }
-
-    private fun toggleTaskSelection(taskId: Long) {
-        controls.update { state ->
-            val next = if (state.selectedTaskIds.contains(taskId)) {
-                state.selectedTaskIds - taskId
-            } else {
-                state.selectedTaskIds + taskId
-            }
-            state.copy(
-                selectionMode = true,
-                selectedTaskIds = next,
-            )
-        }
-    }
-
-    private fun selectAllVisibleTasks() {
-        val state = uiState.value
-        val visibleIds = when (state.homeTab) {
-            HomeTab.TODAY -> {
-                state.todayHub.overdueTasks.map { it.id } +
-                    state.todayHub.todayTasks.map { it.id } +
-                    state.todayHub.todayEvents.map { it.id } +
-                    state.todayHub.inboxNotes.map { it.id } +
-                    state.todayHub.contextReminders.map { it.id }
-            }
-            HomeTab.AREAS -> state.activeTasks.map { it.id }
-            HomeTab.CALENDAR -> when (state.planPane) {
-                PlanPane.CALENDAR -> state.filteredTasks.map { it.id }
-                PlanPane.WEEK -> {
-                    val planner = com.example.lifeos.domain.TimeBlockPlanner
-                    val tasks = state.filteredWeekTasks
-                    planner.weekDates(state.selectedDate).flatMap { day ->
-                        planner.blocksForDay(tasks, day).map { it.task.id } +
-                            planner.allDayEventsForDay(tasks, day).map { it.id }
-                    }
-                }
-                PlanPane.AGENDA -> {
-                    (state.filteredOverdueTasks + state.filteredUpcomingTasks).map { it.id }
-                }
-            }
-            HomeTab.MORE -> emptyList()
-        }.toSet()
-        controls.update {
-            it.copy(selectionMode = true, selectedTaskIds = visibleIds)
-        }
-    }
-
-    private fun clearTaskSelection() {
-        controls.update { it.copy(selectedTaskIds = emptySet()) }
-    }
-
     private fun refreshWidget() {
         viewModelScope.launch { schedule.refreshWidget() }
     }
@@ -1599,167 +1119,4 @@ class TaskViewModel @Inject constructor(
             }
         }
     }
-
-    private fun showTaskEditor(draft: QuickAddDraft? = null) {
-        viewModelScope.launch {
-            val restored = matchingTaskDraft(editingTaskId = null)
-                .takeIf { draft == null }
-            editor.update {
-                it.copy(
-                    showTaskEditor = true,
-                    editingTask = null,
-                    editorPreferredKind = LifeItemKind.TASK,
-                    quickAddDraft = draft,
-                    restoredDraft = restored,
-                    shareCaptureDraft = null,
-                )
-            }
-        }
-    }
-
-    private fun captureIncomingShare(input: ShareCaptureInput) {
-        viewModelScope.launch {
-            val staged = taskWrites.stageIncomingShare(input) ?: return@launch
-            editor.update {
-                it.copy(
-                    showTaskEditor = true,
-                    editingTask = null,
-                    editorPreferredKind = LifeItemKind.TASK,
-                    quickAddDraft = null,
-                    restoredDraft = null,
-                    shareCaptureDraft = staged.draft,
-                )
-            }
-            if (staged.droppedUnreadable) {
-                showUserMessage(TaskUserMessage.ShareAttachmentUnreadable)
-            }
-        }
-    }
-
-    private suspend fun openProjectTaskEditor(
-        project: Project,
-        status: GtdStatus,
-        fromReview: Boolean = false,
-    ) {
-        val draft = matchingTaskDraft(editingTaskId = null)?.takeIf {
-            it.projectId == project.id && it.gtdStatus == status
-        } ?: userPreferencesRepository.preferencesFlow.first().let { preferences ->
-            TaskEditorDraft(
-                projectId = project.id,
-                categoryId = project.categoryId,
-                gtdStatus = status,
-                notificationTime = preferences.defaultNotificationTime,
-            )
-        }
-        editor.update {
-            it.copy(
-                showTaskEditor = true,
-                openedFromLifeReview = fromReview,
-                editingTask = null,
-                editorPreferredKind = draft.kind,
-                quickAddDraft = null,
-                restoredDraft = draft,
-                shareCaptureDraft = null,
-            )
-        }
-    }
-
-    private fun showTaskEditorForKind(kind: LifeItemKind) {
-        viewModelScope.launch {
-            val restored = matchingTaskDraft(editingTaskId = null)
-            editor.update {
-                it.copy(
-                    showTaskEditor = true,
-                    editingTask = null,
-                    editorPreferredKind = kind,
-                    quickAddDraft = null,
-                    restoredDraft = restored,
-                    shareCaptureDraft = null,
-                )
-            }
-        }
-    }
-
-    private fun showEditTaskDialog(task: Task) {
-        viewModelScope.launch { openEditTaskDialog(task) }
-    }
-
-    private suspend fun openEditTaskDialog(task: Task, fromReview: Boolean = false) {
-        val restored = matchingTaskDraft(editingTaskId = task.id)
-        editor.update {
-            it.copy(
-                showTaskEditor = true,
-                openedFromLifeReview = fromReview,
-                editingTask = task,
-                editorPreferredKind = task.kind,
-                quickAddDraft = null,
-                restoredDraft = restored,
-                shareCaptureDraft = null,
-            )
-        }
-    }
-
-    private fun hideTaskEditor(resetPreferredKind: Boolean = true) {
-        val returnToReview = editor.value.openedFromLifeReview
-        editor.update {
-            it.copy(
-                showTaskEditor = false,
-                openedFromLifeReview = false,
-                editingTask = null,
-                quickAddDraft = null,
-                restoredDraft = null,
-                shareCaptureDraft = null,
-                editorPreferredKind = if (resetPreferredKind) LifeItemKind.TASK else it.editorPreferredKind,
-            )
-        }
-        if (returnToReview) openLifeReview()
-    }
-
-    private fun saveTaskDraft(draft: TaskEditorDraft) {
-        if (!EditorDraftRules.isMeaningfulTaskDraft(draft)) {
-            viewModelScope.launch { editorDraftRepository.clearTaskDraft() }
-            return
-        }
-        viewModelScope.launch {
-            editorDraftRepository.saveTaskDraft(draft)
-        }
-    }
-
-    private fun discardTaskDraft() {
-        viewModelScope.launch {
-            editorDraftRepository.clearTaskDraft()
-            editor.update { it.copy(restoredDraft = null) }
-        }
-    }
-
-    private fun resumeTaskDraft() {
-        viewModelScope.launch {
-            val draft = matchingTaskDraft(editingTaskId = null)
-                ?: matchingAnyTaskDraft()
-                ?: return@launch
-            val editing = draft.editingTaskId?.let { taskRepository.getTaskById(it) }
-            editor.update {
-                it.copy(
-                    showTaskEditor = true,
-                    editingTask = editing,
-                    editorPreferredKind = draft.kind,
-                    quickAddDraft = null,
-                    restoredDraft = draft,
-                )
-            }
-        }
-    }
-
-    private suspend fun matchingTaskDraft(editingTaskId: Long?): TaskEditorDraft? {
-        val draft = editorDraftRepository.taskDraft.first() ?: return null
-        return draft.takeIf {
-            EditorDraftRules.isMeaningfulTaskDraft(it) &&
-                EditorDraftRules.matchesTaskEditor(it, editingTaskId)
-        }
-    }
-
-    private suspend fun matchingAnyTaskDraft(): TaskEditorDraft? =
-        editorDraftRepository.taskDraft.first()?.takeIf(EditorDraftRules::isMeaningfulTaskDraft)
-
 }
-

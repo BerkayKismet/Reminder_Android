@@ -70,18 +70,7 @@ class EventSchedulePersistenceTest {
         val name = "event-migration-${UUID.randomUUID()}.db"
         val timedEvent = event.copy(allDayEventDays = null, planTime = LocalTime.of(23, 30))
         fun openDatabase() = Room.databaseBuilder(context, TaskDatabase::class.java, name)
-            .addMigrations(
-                TaskDatabase.MIGRATION_13_14,
-                TaskDatabase.MIGRATION_14_15,
-                TaskDatabase.MIGRATION_15_16,
-                TaskDatabase.MIGRATION_16_17,
-                TaskDatabase.MIGRATION_17_18,
-                TaskDatabase.MIGRATION_18_19,
-                TaskDatabase.MIGRATION_19_20,
-                TaskDatabase.MIGRATION_20_21,
-                TaskDatabase.MIGRATION_21_22,
-                TaskDatabase.MIGRATION_22_23,
-            )
+            .addMigrations(*TaskDatabase.MIGRATIONS)
             .build()
 
         try {
@@ -111,6 +100,41 @@ class EventSchedulePersistenceTest {
                 old.execSQL("ALTER TABLE tasks DROP COLUMN decisionSourceId")
                 old.execSQL("ALTER TABLE tasks DROP COLUMN workPartSourceId")
                 old.execSQL("ALTER TABLE tasks DROP COLUMN mutedPlanningSuggestion")
+                // shared_lists indeksleri, sütunlarından önce kaldırılmalı.
+                old.execSQL("DROP INDEX index_shared_lists_sharingId")
+                old.execSQL("DROP INDEX index_shared_lists_sourcePackageId")
+                old.execSQL("ALTER TABLE tasks DROP COLUMN habitUnit")
+                old.execSQL("ALTER TABLE tasks DROP COLUMN habitPauses")
+                old.execSQL("ALTER TABLE tasks DROP COLUMN notebookId")
+                old.execSQL("ALTER TABLE tasks DROP COLUMN isNotePinned")
+                old.execSQL("ALTER TABLE tasks DROP COLUMN textRevisionsJson")
+                old.execSQL("ALTER TABLE tasks DROP COLUMN personCommitment")
+                old.execSQL("ALTER TABLE tasks DROP COLUMN sharedAssignmentJson")
+                old.execSQL("ALTER TABLE tasks DROP COLUMN sharedRowReceivedAt")
+                old.execSQL("ALTER TABLE tasks DROP COLUMN shoppingItemJson")
+                old.execSQL("ALTER TABLE tasks DROP COLUMN assetDateKind")
+                old.execSQL("ALTER TABLE tasks DROP COLUMN sharedCompletionJson")
+                old.execSQL("ALTER TABLE habit_logs DROP COLUMN amounts")
+                old.execSQL("ALTER TABLE habit_logs DROP COLUMN quickAmount")
+                old.execSQL("ALTER TABLE journal_entries DROP COLUMN textRevisionsJson")
+                old.execSQL("ALTER TABLE people DROP COLUMN specialDaysJson")
+                old.execSQL("ALTER TABLE people DROP COLUMN privateGiftIdeasJson")
+                old.execSQL("ALTER TABLE people DROP COLUMN contactHistoryJson")
+                old.execSQL("ALTER TABLE attachments DROP COLUMN pageTextsJson")
+                old.execSQL("ALTER TABLE shared_lists DROP COLUMN sourcePackageId")
+                old.execSQL("ALTER TABLE shared_lists DROP COLUMN sharingId")
+                old.execSQL("ALTER TABLE shared_lists DROP COLUMN trackedRowsJson")
+                old.execSQL("ALTER TABLE shared_lists DROP COLUMN sharingPaused")
+                old.execSQL("ALTER TABLE shared_lists DROP COLUMN revokedPackageIdsJson")
+                old.execSQL("ALTER TABLE assets DROP COLUMN roomName")
+                old.execSQL("ALTER TABLE assets DROP COLUMN boxName")
+                old.execSQL("ALTER TABLE assets DROP COLUMN serialNumber")
+                old.execSQL("ALTER TABLE assets DROP COLUMN boxLabelId")
+                old.execSQL("ALTER TABLE assets DROP COLUMN purchaseDate")
+                old.execSQL("ALTER TABLE assets DROP COLUMN maintenanceJson")
+                old.execSQL("DROP TABLE personal_routines")
+                old.execSQL("DROP TABLE notebooks")
+                old.execSQL("DROP TABLE note_links")
                 old.version = 13
             } finally {
                 old.close()
