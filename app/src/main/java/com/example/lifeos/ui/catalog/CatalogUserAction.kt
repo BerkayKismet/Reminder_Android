@@ -4,6 +4,8 @@ import com.example.lifeos.domain.model.Asset
 import com.example.lifeos.domain.model.Category
 import com.example.lifeos.domain.model.Goal
 import com.example.lifeos.domain.model.Person
+import com.example.lifeos.domain.model.PersonCommitmentKind
+import java.time.LocalDate
 import com.example.lifeos.domain.model.Place
 import com.example.lifeos.domain.model.Project
 import com.example.lifeos.domain.model.SharedListTemplate
@@ -16,6 +18,20 @@ sealed interface CatalogUserAction {
     data class UpsertPerson(val person: Person) : CatalogUserAction
     data class ArchivePerson(val personId: Long) : CatalogUserAction
     data class MarkPersonContacted(val personId: Long) : CatalogUserAction
+    data class RecordPersonContact(
+        val personId: Long,
+        val date: LocalDate,
+        val note: String,
+        val onResult: (Boolean) -> Unit,
+    ) : CatalogUserAction
+    data class UndoPersonContact(val personId: Long, val contactId: String) : CatalogUserAction
+    data class CreatePersonCommitment(
+        val personId: Long,
+        val kind: PersonCommitmentKind,
+        val title: String,
+        val date: LocalDate,
+        val onResult: (Boolean) -> Unit,
+    ) : CatalogUserAction
     data object ImportContacts : CatalogUserAction
     data class UndoContactsImport(val batchId: String) : CatalogUserAction
     data class MergePeople(val keepId: Long, val discardId: Long) : CatalogUserAction
@@ -33,7 +49,7 @@ sealed interface CatalogUserAction {
         val displayName: String,
         val template: SharedListTemplate = SharedListTemplate.NONE,
     ) : CatalogUserAction
-    data class JoinSharedList(val inviteCode: String, val displayName: String) : CatalogUserAction
+    data class JoinSharedList(val inviteCode: String) : CatalogUserAction
     data class ArchiveSharedList(val sharedListId: Long) : CatalogUserAction
     data class RenewSharedListInvite(val sharedListId: Long) : CatalogUserAction
 

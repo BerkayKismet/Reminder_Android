@@ -54,7 +54,7 @@ import com.example.lifeos.data.local.entity.TaskEntity
         NotebookEntity::class,
         NoteLinkEntity::class,
     ],
-    version = 30,
+    version = 36,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -78,6 +78,51 @@ abstract class TaskDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "reminder.db"
+
+        internal val MIGRATION_35_36 = object : Migration(35, 36) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tasks ADD COLUMN sharedAssignmentJson TEXT")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN sharedRowReceivedAt INTEGER")
+            }
+        }
+
+        internal val MIGRATION_34_35 = object : Migration(34, 35) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE shared_lists ADD COLUMN sharingPaused INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE shared_lists ADD COLUMN revokedPackageIdsJson TEXT")
+            }
+        }
+
+        internal val MIGRATION_33_34 = object : Migration(33, 34) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE shared_lists ADD COLUMN sharingId TEXT")
+                db.execSQL("ALTER TABLE shared_lists ADD COLUMN trackedRowsJson TEXT")
+                db.execSQL("CREATE UNIQUE INDEX index_shared_lists_sharingId ON shared_lists(sharingId)")
+            }
+        }
+
+        internal val MIGRATION_32_33 = object : Migration(32, 33) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE shared_lists ADD COLUMN sourcePackageId TEXT")
+                db.execSQL(
+                    "CREATE UNIQUE INDEX index_shared_lists_sourcePackageId ON shared_lists(sourcePackageId)",
+                )
+            }
+        }
+
+        internal val MIGRATION_31_32 = object : Migration(31, 32) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE people ADD COLUMN contactHistoryJson TEXT")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN personCommitment TEXT")
+            }
+        }
+
+        internal val MIGRATION_30_31 = object : Migration(30, 31) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE people ADD COLUMN specialDaysJson TEXT")
+                db.execSQL("ALTER TABLE people ADD COLUMN privateGiftIdeasJson TEXT")
+            }
+        }
 
         internal val MIGRATION_29_30 = object : Migration(29, 30) {
             override fun migrate(db: SupportSQLiteDatabase) {

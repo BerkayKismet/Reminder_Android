@@ -56,9 +56,11 @@ import com.example.lifeos.R
 import com.example.lifeos.domain.model.Attachment
 import com.example.lifeos.ui.attachment.LinkedAttachmentRows
 import com.example.lifeos.domain.model.Person
+import com.example.lifeos.domain.model.annualSpecialDays
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.usecase.ContactsMergeCandidate
 import com.example.lifeos.ui.components.EmptyState
+import com.example.lifeos.ui.catalog.CatalogUserAction
 
 @Composable
 fun PeopleScreen(
@@ -70,6 +72,8 @@ fun PeopleScreen(
     onUpsertPerson: (Person) -> Unit,
     onArchivePerson: (Long) -> Unit,
     onMarkContacted: (Long) -> Unit,
+    onPersonHistoryAction: (CatalogUserAction) -> Unit,
+    onCompleteCommitment: (Long) -> Unit,
     onImportContacts: () -> Unit,
     onUndoContactsImport: (String) -> Unit,
     onMergePeople: (keepId: Long, discardId: Long) -> Unit,
@@ -216,16 +220,27 @@ fun PeopleScreen(
             editing = null
         }
     }
-    detailPersonId?.let { personId ->
+    detailPersonId?.takeIf { editing == null }?.let { personId ->
         val person = people.find { it.id == personId }
         if (person != null) {
-            val linked = linkedTasksByPersonId[personId].orEmpty()
-                .filter { !it.isArchived && !it.isCompleted }
+            val records = linkedTasksByPersonId[personId].orEmpty()
+            val linked = records.filter { it.personCommitment == null && !it.isArchived && !it.isCompleted }
             LinkedItemsDialog(
                 title = person.displayName,
                 emptyLabel = stringResource(R.string.person_linked_tasks_empty),
                 tasks = linked,
                 historyContent = {
+                    PersonHistory(
+                        person = person,
+                        commitments = records.filter { it.personCommitment != null && !it.isArchived },
+                        onAction = onPersonHistoryAction,
+                        onComplete = onCompleteCommitment,
+                        onOpenTask = {
+                            detailPersonId = null
+                            onOpenTask(it)
+                        },
+                    )
+                    PersonDetails(person, onEdit = { editing = person })
                     topicHistory?.invoke(personId) {
                         detailPersonId = null
                         onOpenNote(it)
@@ -358,6 +373,9 @@ private fun UpsertPersonDialog(
     var everyDays by remember(initial?.id) {
         mutableStateOf(initial?.preferredContactEveryDays?.toString().orEmpty())
     }
+    val initialDays = remember(initial) { initial?.annualSpecialDays().orEmpty() }
+    var specialDays by remember(initial) { mutableStateOf(initialDays) }
+    var gifts by remember(initial) { mutableStateOf(initial?.privateGiftIdeas.orEmpty()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -368,7 +386,10 @@ private fun UpsertPersonDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -396,6 +417,12 @@ private fun UpsertPersonDialog(
                     label = { Text(stringResource(R.string.person_notes_label)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                PersonDetailsFields(
+                    specialDays = specialDays,
+                    gifts = gifts,
+                    onSpecialDaysChange = { specialDays = it },
+                    onGiftsChange = { gifts = it },
+                )
             }
         },
         confirmButton = {
@@ -406,6 +433,9 @@ private fun UpsertPersonDialog(
                     onConfirm(
                         (initial ?: Person(displayName = trimmed)).copy(
                             displayName = trimmed,
+                            birthday = initial?.birthday?.takeIf { specialDays == initialDays },
+                            specialDays = if (specialDays == initialDays) initial?.specialDays.orEmpty() else specialDays,
+                            privateGiftIdeas = gifts,
                             relationLabel = relation.trim().takeIf { it.isNotEmpty() },
                             notes = notes.trim().takeIf { it.isNotEmpty() },
                             preferredContactEveryDays = everyDays.toIntOrNull()?.takeIf { it > 0 },

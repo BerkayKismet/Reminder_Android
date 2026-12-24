@@ -495,6 +495,8 @@ fun ReminderNavHost(
                 onUpsertPerson = { onCatalogAction(CatalogUserAction.UpsertPerson(it)) },
                 onArchivePerson = { onCatalogAction(CatalogUserAction.ArchivePerson(it)) },
                 onMarkContacted = { onCatalogAction(CatalogUserAction.MarkPersonContacted(it)) },
+                onPersonHistoryAction = onCatalogAction,
+                onCompleteCommitment = { onAction(TaskUserAction.UpdateTaskCompletion(it, isCompleted = true)) },
                 onImportContacts = { onCatalogAction(CatalogUserAction.ImportContacts) },
                 onUndoContactsImport = {
                     onCatalogAction(CatalogUserAction.UndoContactsImport(it))
@@ -566,6 +568,7 @@ fun ReminderNavHost(
         }
         entry<SharedListsRoute> {
             SharedListsScreen(
+                packageViewModel = hiltViewModel(),
                 sharedLists = catalog.sharedLists,
                 linkedTasksBySharedListId = taskLinks.bySharedListId,
                 familyBoard = catalog.familyBoard,
@@ -575,8 +578,8 @@ fun ReminderNavHost(
                 onCreateList = { name, template ->
                     onCatalogAction(CatalogUserAction.CreateSharedList(name, template))
                 },
-                onJoinByCode = { code, name ->
-                    onCatalogAction(CatalogUserAction.JoinSharedList(code, name))
+                onJoinByCode = { code ->
+                    onCatalogAction(CatalogUserAction.JoinSharedList(code))
                 },
                 onArchiveList = { onCatalogAction(CatalogUserAction.ArchiveSharedList(it)) },
                 onRenewInvite = {

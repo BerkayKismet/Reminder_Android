@@ -157,6 +157,19 @@ class CatalogViewModel @Inject constructor(
             is CatalogUserAction.MarkPersonContacted -> launchWrite {
                 catalogWrites.markPersonContacted(action.personId)
             }
+            is CatalogUserAction.RecordPersonContact -> launchWrite {
+                val outcome = catalogWrites.markPersonContacted(action.personId, action.date, action.note)
+                action.onResult(outcome.message == null)
+                outcome
+            }
+            is CatalogUserAction.UndoPersonContact -> launchWrite {
+                catalogWrites.undoPersonContact(action.personId, action.contactId)
+            }
+            is CatalogUserAction.CreatePersonCommitment -> launchWrite {
+                val outcome = catalogWrites.createPersonCommitment(action)
+                action.onResult(outcome.message != TaskUserMessage.TaskAddFailed)
+                outcome
+            }
             CatalogUserAction.ImportContacts -> launchWrite {
                 catalogWrites.importContacts()
             }
@@ -184,7 +197,7 @@ class CatalogViewModel @Inject constructor(
                 catalogWrites.createSharedList(action.displayName, action.template)
             }
             is CatalogUserAction.JoinSharedList -> launchWrite {
-                catalogWrites.joinSharedList(action.inviteCode, action.displayName)
+                catalogWrites.joinSharedList(action.inviteCode)
             }
             is CatalogUserAction.ArchiveSharedList -> launchWrite {
                 catalogWrites.archiveSharedList(action.sharedListId)

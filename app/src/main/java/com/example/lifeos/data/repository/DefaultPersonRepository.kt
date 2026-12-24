@@ -1,5 +1,7 @@
 package com.example.lifeos.data.repository
 
+import androidx.room.withTransaction
+import com.example.lifeos.data.local.TaskDatabase
 import com.example.lifeos.data.local.dao.PersonDao
 import com.example.lifeos.data.mapper.toDomain
 import com.example.lifeos.data.mapper.toEntity
@@ -13,6 +15,7 @@ import javax.inject.Singleton
 @Singleton
 class DefaultPersonRepository @Inject constructor(
     private val personDao: PersonDao,
+    private val database: TaskDatabase,
 ) : PersonRepository {
 
     override fun observeActivePeople(): Flow<List<Person>> =
@@ -38,6 +41,9 @@ class DefaultPersonRepository @Inject constructor(
 
     override suspend fun updatePerson(person: Person) =
         personDao.updatePerson(person.toEntity())
+
+    override suspend fun <T> withPersonTransaction(block: suspend () -> T): T =
+        database.withTransaction(block)
 
     override suspend fun archivePerson(id: Long, archived: Boolean) =
         personDao.updateArchived(id, archived)

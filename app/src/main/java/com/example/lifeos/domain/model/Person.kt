@@ -18,4 +18,10 @@ data class Person(
     val importBatchId: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val isArchived: Boolean = false,
-)
+    val specialDays: List<PersonSpecialDay> = emptyList(),
+    val privateGiftIdeas: List<PrivateGiftIdea> = emptyList(),
+    val contactHistory: List<PersonContact> = emptyList(),
+) {
+    val latestContactDate: LocalDate?
+        get() = listOfNotNull(lastContactAt, contactHistory.maxOfOrNull(PersonContact::date)).maxOrNull()
+}

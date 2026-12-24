@@ -12,6 +12,7 @@ import com.example.lifeos.domain.model.ContextTags
 import com.example.lifeos.domain.model.ContextTriggerType
 import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.domain.model.PersonCommitmentKind
 import com.example.lifeos.domain.model.RepeatOptions
 import com.example.lifeos.domain.model.RepeatType
 import com.example.lifeos.domain.model.SubTask
@@ -66,6 +67,7 @@ data class AddTaskParams(
     val allDayEventDays: Int? = null,
     val scheduleZoneId: String? = null,
     val repeatOptions: RepeatOptions = RepeatOptions(),
+    val personCommitment: PersonCommitmentKind? = null,
 )
 
 data class AddTaskResult(
@@ -192,6 +194,7 @@ class AddTaskUseCase @Inject constructor(
                 null
             },
             personId = LifeLinkRules.resolvePersonId(params.kind, params.personId),
+            personCommitment = params.personCommitment,
             assetId = LifeLinkRules.resolveAssetId(params.kind, params.assetId),
             sharedListId = LifeLinkRules.resolveSharedListId(params.kind, params.sharedListId),
             projectId = params.projectId,

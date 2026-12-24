@@ -10,6 +10,8 @@ import com.example.lifeos.domain.model.FamilyBoard
 import com.example.lifeos.domain.model.Goal
 import com.example.lifeos.domain.model.HabitCompletion
 import com.example.lifeos.domain.model.Person
+import com.example.lifeos.domain.model.PersonSpecialDay
+import com.example.lifeos.domain.model.annualSpecialDays
 import com.example.lifeos.domain.model.Place
 import com.example.lifeos.domain.model.Project
 import com.example.lifeos.domain.model.SharedList
@@ -58,12 +60,15 @@ data class CatalogUiState(
         )
     }
 
-    fun birthdayDates(year: Int): Set<LocalDate> {
-        return people.asSequence().mapNotNull { person ->
-            val birthday = person.birthday ?: return@mapNotNull null
-            runCatching { birthday.withYear(year) }.getOrNull()
-        }.toSet()
-    }
+    fun specialDaysIn(year: Int): Map<LocalDate, List<Pair<Person, PersonSpecialDay>>> =
+        people.asSequence()
+            .filterNot(Person::isArchived)
+            .flatMap { person ->
+                person.annualSpecialDays().asSequence().mapNotNull { day ->
+                    day.dateIn(year)?.let { date -> date to (person to day) }
+                }
+            }
+            .groupBy({ it.first }, { it.second })
 
     fun taskLinks(activeTasks: List<Task>): CatalogTaskLinks {
         return CatalogTaskLinks(

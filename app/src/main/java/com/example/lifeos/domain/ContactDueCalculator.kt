@@ -11,7 +11,7 @@ object ContactDueCalculator {
         if (person.isArchived) return false
         val everyDays = person.preferredContactEveryDays ?: return false
         if (everyDays <= 0) return false
-        val last = person.lastContactAt ?: return true
+        val last = person.latestContactDate ?: return true
         return !last.plusDays(everyDays.toLong()).isAfter(today)
     }
 
@@ -21,7 +21,7 @@ object ContactDueCalculator {
     ): List<Person> = people
         .filter { isDue(it, today) }
         .sortedWith(
-            compareBy<Person> { it.lastContactAt ?: LocalDate.MIN }
+            compareBy<Person> { it.latestContactDate ?: LocalDate.MIN }
                 .thenBy { it.displayName.lowercase() },
         )
 }

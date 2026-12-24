@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Use case testleri için bellek içi [PersonRepository]. */
 class FakePersonRepository : PersonRepository {
+    override suspend fun <T> withPersonTransaction(block: suspend () -> T): T = block()
     private val people = mutableListOf<Person>()
     private val flow = MutableStateFlow<List<Person>>(emptyList())
     private var nextId = 1L

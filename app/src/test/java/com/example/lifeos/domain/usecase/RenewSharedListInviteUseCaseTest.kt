@@ -32,6 +32,16 @@ class RenewSharedListInviteUseCaseTest {
     }
 
     @Test
+    fun pausedSharingCannotBeResumedByRenewingTheInvite() = runBlocking {
+        val repo = FakeSharedListRepository()
+        val list = SharedList(displayName = "Ev", inviteCode = "ABCD2345", sharingPaused = true)
+        val id = repo.insertSharedList(list)
+
+        assertNull(RenewSharedListInviteUseCase(repo)(id))
+        assertEquals(list.copy(id = id), repo.getSharedListById(id))
+    }
+
+    @Test
     fun `uye daveti yenileyemez`() = runBlocking {
         val repo = FakeSharedListRepository()
         val id = repo.insertSharedList(

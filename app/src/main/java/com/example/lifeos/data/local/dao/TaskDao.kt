@@ -443,7 +443,10 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE projectId = :projectId AND deletedAt IS NULL")
     suspend fun getTasksByProjectId(projectId: Long): List<TaskEntity>
 
-    @Query("UPDATE tasks SET sharedListId = NULL WHERE sharedListId = :sharedListId")
+    @Query("UPDATE tasks SET sharedAssignmentJson = :assignment WHERE id = :taskId")
+    suspend fun updateSharedAssignment(taskId: Long, assignment: String?)
+
+    @Query("UPDATE tasks SET sharedListId = NULL, sharedAssignmentJson = NULL, sharedRowReceivedAt = NULL WHERE sharedListId = :sharedListId")
     suspend fun clearSharedListLinks(sharedListId: Long)
 
     @Query("UPDATE tasks SET projectId = NULL WHERE projectId = :projectId")

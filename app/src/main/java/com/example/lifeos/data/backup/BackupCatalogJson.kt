@@ -1,6 +1,8 @@
 package com.example.lifeos.data.backup
 
 import com.example.lifeos.data.mapper.GoalProgressJson
+import com.example.lifeos.data.mapper.PersonContactJson
+import com.example.lifeos.data.mapper.PersonDetailsJson
 import com.example.lifeos.domain.model.Asset
 import com.example.lifeos.domain.model.AssetType
 import com.example.lifeos.domain.model.Category
@@ -16,6 +18,8 @@ import com.example.lifeos.domain.model.SharedList
 import com.example.lifeos.domain.model.SharedListMembership
 import java.time.LocalDate
 import com.example.lifeos.data.mapper.ProjectMilestoneJson
+import com.example.lifeos.data.mapper.SharedListAccessJson
+import com.example.lifeos.data.mapper.SharedListRevisionJson
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -71,8 +75,11 @@ internal object BackupCatalogJson {
                         relationLabel = obj.optString("relationLabel").trim()
                             .takeIf { it.isNotEmpty() },
                         birthday = obj.optLocalDate("birthday"),
+                        specialDays = PersonDetailsJson.decodeDays(obj.optJSONArray("specialDays")),
+                        privateGiftIdeas = PersonDetailsJson.decodeGifts(obj.optJSONArray("privateGiftIdeas")),
                         notes = obj.optString("notes").trim().takeIf { it.isNotEmpty() },
                         lastContactAt = obj.optLocalDate("lastContactAt"),
+                        contactHistory = PersonContactJson.decode(obj.optJSONArray("contactHistory")),
                         preferredContactEveryDays = obj.optIntOrNull("preferredContactEveryDays")
                             ?.takeIf { it > 0 },
                         contactsLookupKey = obj.optString("contactsLookupKey").trim()
@@ -134,6 +141,11 @@ internal object BackupCatalogJson {
                         membership = SharedListMembership.fromStorage(
                             obj.optString("membership", SharedListMembership.OWNER.name),
                         ),
+                        sourcePackageId = obj.optString("sourcePackageId").takeIf { it.isNotBlank() },
+                        sharingId = obj.optString("sharingId").takeIf { it.isNotBlank() },
+                        trackedRows = SharedListRevisionJson.decodeTracked(obj.optJSONArray("trackedRows")),
+                        sharingPaused = obj.optBoolean("sharingPaused"),
+                        revokedPackageIds = SharedListAccessJson.decode(obj.optJSONArray("revokedPackageIds")),
                         inviteExpiresAtEpochMs = obj.optLong("inviteExpiresAtEpochMs", 0L)
                             .takeIf { it > 0L },
                         createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
@@ -258,8 +270,11 @@ internal object BackupCatalogJson {
             .put("displayName", person.displayName)
             .put("relationLabel", person.relationLabel)
             .put("birthday", person.birthday?.toString())
+            .put("specialDays", PersonDetailsJson.encodeDays(person.specialDays))
+            .put("privateGiftIdeas", PersonDetailsJson.encodeGifts(person.privateGiftIdeas))
             .put("notes", person.notes)
             .put("lastContactAt", person.lastContactAt?.toString())
+            .put("contactHistory", PersonContactJson.encode(person.contactHistory))
             .put("preferredContactEveryDays", person.preferredContactEveryDays)
             .put("contactsLookupKey", person.contactsLookupKey)
             .put("importBatchId", person.importBatchId)
@@ -272,6 +287,11 @@ internal object BackupCatalogJson {
             .put("id", list.id)
             .put("displayName", list.displayName)
             .put("inviteCode", list.inviteCode)
+            .put("sourcePackageId", list.sourcePackageId)
+            .put("sharingId", list.sharingId)
+            .put("trackedRows", list.sharingId?.let { SharedListRevisionJson.encodeTracked(list.trackedRows) })
+            .put("sharingPaused", list.sharingPaused)
+            .put("revokedPackageIds", JSONArray(list.revokedPackageIds))
             .put("membership", list.membership.name)
             .put("inviteExpiresAtEpochMs", list.inviteExpiresAtEpochMs)
             .put("createdAt", list.createdAt)

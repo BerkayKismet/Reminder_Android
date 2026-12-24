@@ -57,7 +57,7 @@ fun CalendarView(
     taskDates: Set<LocalDate> = emptySet(),
     eventDates: Set<LocalDate> = emptySet(),
     overdueDates: Set<LocalDate> = emptySet(),
-    birthdayDates: Set<LocalDate> = emptySet(),
+    specialDayDatesIn: (Int) -> Set<LocalDate> = { emptySet() },
     contentPadding: Dp = 20.dp,
     latestDate: LocalDate? = null,
     recordedDates: Set<LocalDate> = emptySet(),
@@ -136,6 +136,7 @@ fun CalendarView(
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        val specialDayDates = specialDayDatesIn(currentMonth.year)
         val firstDayOfMonth = currentMonth.atDay(1)
         val lastDayOfMonth = currentMonth.atEndOfMonth()
         val startDate = firstDayOfMonth.minusDays((firstDayOfMonth.dayOfWeek.value - 1).toLong())
@@ -175,7 +176,7 @@ fun CalendarView(
                     hasHabitRecord = date in recordedDates,
                     hasEvent = eventDates.contains(date),
                     isOverdue = overdueDates.contains(date),
-                    hasBirthday = birthdayDates.contains(date),
+                    hasSpecialDay = date in specialDayDates,
                 ) {
                     onDateSelected(date)
                 }
@@ -193,7 +194,7 @@ fun DayCell(
     hasTask: Boolean,
     hasEvent: Boolean = false,
     isOverdue: Boolean = false,
-    hasBirthday: Boolean = false,
+    hasSpecialDay: Boolean = false,
     enabled: Boolean = true,
     hasHabitRecord: Boolean = false,
     onClick: () -> Unit,
@@ -248,7 +249,7 @@ fun DayCell(
                 fontSize = 14.sp,
                 fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium,
             )
-            if ((hasTask || hasEvent || isOverdue || hasBirthday) && isCurrentMonth) {
+            if ((hasTask || hasEvent || isOverdue || hasSpecialDay) && isCurrentMonth) {
                 Spacer(modifier = Modifier.height(3.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     if (hasTask || isOverdue) {
@@ -279,12 +280,12 @@ fun DayCell(
                                 ),
                         )
                     }
-                    if (hasBirthday) {
-                        val birthdayCd = stringResource(R.string.birthday_marker_cd)
+                    if (hasSpecialDay) {
+                        val specialDayCd = stringResource(R.string.person_special_day)
                         Box(
                             modifier = Modifier
                                 .size(5.dp)
-                                .semantics { contentDescription = birthdayCd }
+                                .semantics { contentDescription = specialDayCd }
                                 .background(
                                     color = if (isSelected) {
                                         MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.55f)

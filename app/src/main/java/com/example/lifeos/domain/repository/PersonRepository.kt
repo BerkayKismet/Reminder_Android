@@ -12,6 +12,7 @@ interface PersonRepository {
     suspend fun getPersonByContactsLookupKey(lookupKey: String): Person?
     suspend fun insertPerson(person: Person): Long
     suspend fun updatePerson(person: Person)
+    suspend fun <T> withPersonTransaction(block: suspend () -> T): T
     suspend fun archivePerson(id: Long, archived: Boolean = true)
     suspend fun deletePerson(person: Person)
     suspend fun replaceAllPeople(people: List<Person>)

@@ -33,8 +33,11 @@ class DefaultSharedListRepository @Inject constructor(
     override suspend fun insertSharedList(list: SharedList): Long =
         sharedListDao.insertSharedList(list.toEntity())
 
-    override suspend fun updateSharedList(list: SharedList) =
-        sharedListDao.updateSharedList(list.toEntity())
+    override suspend fun updateSharedList(list: SharedList, expectedInviteCode: String) =
+        sharedListDao.updateListDetails(
+            list.id, expectedInviteCode, list.displayName, list.inviteCode, list.membership,
+            list.inviteExpiresAtEpochMs, list.createdAt, list.isArchived,
+        )
 
     override suspend fun archiveSharedList(id: Long, archived: Boolean) =
         sharedListDao.updateArchived(id, archived)

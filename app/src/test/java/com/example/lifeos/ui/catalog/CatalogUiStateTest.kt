@@ -4,6 +4,9 @@ import com.example.lifeos.domain.CommandPaletteItem
 import com.example.lifeos.domain.GlobalSearchHitType
 import com.example.lifeos.domain.model.Attachment
 import com.example.lifeos.domain.model.Person
+import com.example.lifeos.domain.model.PersonSpecialDay
+import com.example.lifeos.domain.model.PersonSpecialDayKind
+import java.time.MonthDay
 import com.example.lifeos.domain.model.Place
 import com.example.lifeos.domain.model.PlaceKind
 import com.example.lifeos.domain.model.SharedList
@@ -15,9 +18,22 @@ import org.junit.Test
 import java.time.LocalDate
 
 class CatalogUiStateTest {
+    @Test
+    fun specialDaysInDeduplicatesLegacyEntryAndExcludesArchivedPeople() {
+        val day = PersonSpecialDay(PersonSpecialDayKind.BIRTHDAY, MonthDay.of(1, 2))
+        val person = Person(
+            id = 1,
+            displayName = "Ada",
+            birthday = LocalDate.of(1990, 1, 2),
+            specialDays = listOf(day),
+        )
+        val state = CatalogUiState(people = listOf(person, person.copy(id = 2, isArchived = true)))
+        assertEquals(mapOf(LocalDate.of(2027, 1, 2) to listOf(person to day)), state.specialDaysIn(2027))
+    }
+
 
     @Test
-    fun birthdayDates_mapsPeopleBirthdaysOntoRequestedYear() {
+    fun specialDaysIn_mapsLegacyBirthdaysOntoRequestedYear() {
         val state = CatalogUiState(
             people = listOf(
                 Person(id = 1, displayName = "A", birthday = LocalDate.of(1990, 5, 12)),
@@ -31,7 +47,7 @@ class CatalogUiStateTest {
                 LocalDate.of(2026, 5, 12),
                 LocalDate.of(2026, 12, 31),
             ),
-            state.birthdayDates(2026),
+            state.specialDaysIn(2026).keys,
         )
     }
 

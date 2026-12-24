@@ -310,8 +310,9 @@ private fun CalendarDestination(
                     taskDates = uiState.taskDates,
                     eventDates = uiState.eventDates,
                     overdueDates = uiState.overdueDates,
-                    birthdayDates = catalog.birthdayDates(uiState.selectedDate.year),
+                    specialDayDatesIn = { catalog.specialDaysIn(it).keys },
                 ) { onAction(TaskUserAction.MonthChanged(it)) }
+                SelectedSpecialDays(catalog, uiState.selectedDate)
                 WeeklyDensityRow(
                     tasks = uiState.activeTasks,
                     anchorDate = uiState.selectedDate,
@@ -331,10 +332,11 @@ private fun CalendarDestination(
                 taskDates = uiState.taskDates,
                 eventDates = uiState.eventDates,
                 overdueDates = uiState.overdueDates,
-                birthdayDates = catalog.birthdayDates(uiState.selectedDate.year),
+                specialDayDatesIn = { catalog.specialDaysIn(it).keys },
                 onMonthChanged = { onAction(TaskUserAction.MonthChanged(it)) },
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
+            SelectedSpecialDays(catalog, uiState.selectedDate, Modifier.padding(horizontal = 20.dp))
             WeeklyDensityRow(
                 tasks = uiState.activeTasks,
                 anchorDate = uiState.selectedDate,
@@ -350,6 +352,19 @@ private fun CalendarDestination(
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp),
             )
+        }
+    }
+}
+
+@Composable
+private fun SelectedSpecialDays(catalog: CatalogUiState, date: LocalDate, modifier: Modifier = Modifier) {
+    val days = catalog.specialDaysIn(date.year)[date].orEmpty()
+    if (days.isEmpty()) return
+
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.person_special_days), style = MaterialTheme.typography.titleSmall)
+        days.forEach { (person, day) ->
+            Text(stringResource(R.string.person_detail_pair, person.displayName, specialDayTitle(day, date)))
         }
     }
 }

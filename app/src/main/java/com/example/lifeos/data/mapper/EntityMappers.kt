@@ -23,6 +23,7 @@ import com.example.lifeos.domain.model.Goal
 import com.example.lifeos.domain.model.HabitCompletion
 import com.example.lifeos.domain.model.JournalEntry
 import com.example.lifeos.domain.model.Person
+import com.example.lifeos.domain.model.PersonCommitmentKind
 import com.example.lifeos.domain.model.Place
 import com.example.lifeos.domain.model.Project
 import com.example.lifeos.domain.model.SharedList
@@ -34,6 +35,9 @@ fun TaskEntity.toDomain(): Task {
     return Task(
         textRevisions = TextRevisionJson.decode(textRevisionsJson),
         decisionNote = DecisionNoteJson.decode(decisionNoteJson),
+        personCommitment = PersonCommitmentKind.fromStorage(personCommitment),
+        sharedAssignment = sharedAssignmentJson?.let(SharedTaskAssignmentJson::decode),
+        sharedRowReceivedAt = sharedRowReceivedAt,
         decisionSourceId = decisionSourceId,
         workPartSourceId = workPartSourceId,
         mutedPlanningSuggestion = mutedPlanningSuggestion,
@@ -104,6 +108,9 @@ fun Task.toEntity(): TaskEntity {
     return TaskEntity(
         textRevisionsJson = TextRevisionJson.encode(textRevisions).toString(),
         decisionNoteJson = DecisionNoteJson.encode(decisionNote),
+        personCommitment = personCommitment?.name,
+        sharedAssignmentJson = sharedAssignment?.let { SharedTaskAssignmentJson.encode(it).toString() },
+        sharedRowReceivedAt = sharedRowReceivedAt,
         decisionSourceId = decisionSourceId,
         workPartSourceId = workPartSourceId,
         mutedPlanningSuggestion = mutedPlanningSuggestion,
@@ -214,6 +221,9 @@ fun PersonEntity.toDomain(): Person = Person(
     importBatchId = importBatchId?.trim()?.takeIf { it.isNotEmpty() },
     createdAt = createdAt,
     isArchived = isArchived,
+    specialDays = PersonDetailsJson.decodeDays(specialDaysJson?.let { org.json.JSONArray(it) }),
+    contactHistory = PersonContactJson.decode(contactHistoryJson?.let { org.json.JSONArray(it) }),
+    privateGiftIdeas = PersonDetailsJson.decodeGifts(privateGiftIdeasJson?.let { org.json.JSONArray(it) }),
 )
 
 fun Person.toEntity(): PersonEntity = PersonEntity(
@@ -228,6 +238,15 @@ fun Person.toEntity(): PersonEntity = PersonEntity(
     importBatchId = importBatchId?.trim()?.takeIf { it.isNotEmpty() },
     createdAt = createdAt,
     isArchived = isArchived,
+    specialDaysJson = specialDays.takeIf { it.isNotEmpty() }?.let {
+        PersonDetailsJson.encodeDays(it).toString()
+    },
+    contactHistoryJson = contactHistory.takeIf { it.isNotEmpty() }?.let {
+        PersonContactJson.encode(it).toString()
+    },
+    privateGiftIdeasJson = privateGiftIdeas.takeIf { it.isNotEmpty() }?.let {
+        PersonDetailsJson.encodeGifts(it).toString()
+    },
 )
 
 fun AssetEntity.toDomain(): Asset = Asset(
@@ -262,6 +281,11 @@ fun SharedListEntity.toDomain(): SharedList = SharedList(
     inviteExpiresAtEpochMs = inviteExpiresAtEpochMs,
     createdAt = createdAt,
     isArchived = isArchived,
+    sourcePackageId = sourcePackageId,
+    sharingId = sharingId,
+    trackedRows = SharedListRevisionJson.decodeTracked(trackedRowsJson?.let { org.json.JSONArray(it) }),
+    sharingPaused = sharingPaused,
+    revokedPackageIds = SharedListAccessJson.decode(revokedPackageIdsJson?.let { org.json.JSONArray(it) }),
 )
 
 fun SharedList.toEntity(): SharedListEntity = SharedListEntity(
@@ -272,6 +296,11 @@ fun SharedList.toEntity(): SharedListEntity = SharedListEntity(
     inviteExpiresAtEpochMs = inviteExpiresAtEpochMs,
     createdAt = createdAt,
     isArchived = isArchived,
+    sourcePackageId = sourcePackageId,
+    sharingId = sharingId,
+    trackedRowsJson = sharingId?.let { SharedListRevisionJson.encodeTracked(trackedRows).toString() },
+    sharingPaused = sharingPaused,
+    revokedPackageIdsJson = revokedPackageIds.takeIf { it.isNotEmpty() }?.let { org.json.JSONArray(it).toString() },
 )
 
 fun ProjectEntity.toDomain(): Project = Project(

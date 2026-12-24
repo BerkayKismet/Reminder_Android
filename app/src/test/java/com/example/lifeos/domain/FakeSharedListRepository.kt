@@ -35,9 +35,10 @@ class FakeSharedListRepository : SharedListRepository {
         return id
     }
 
-    override suspend fun updateSharedList(list: SharedList) {
-        lists.removeAll { it.id == list.id }
-        lists += list
+    override suspend fun updateSharedList(list: SharedList, expectedInviteCode: String) {
+        val index = lists.indexOfFirst { it.id == list.id && it.inviteCode == expectedInviteCode && !it.sharingPaused }
+        if (index < 0) return
+        lists[index] = list
         publish()
     }
 

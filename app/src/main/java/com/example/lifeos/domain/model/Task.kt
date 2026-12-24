@@ -110,6 +110,9 @@ data class Task(
     val notebookId: Long? = null,
     val isNotePinned: Boolean = false,
     val textRevisions: List<TextRevision> = emptyList(),
+    val personCommitment: PersonCommitmentKind? = null,
+    val sharedAssignment: SharedTaskAssignment? = null,
+    val sharedRowReceivedAt: Long? = null,
 ) {
     fun missesDeadline(today: LocalDate): Boolean {
         val deadline = deadlineDate ?: return false

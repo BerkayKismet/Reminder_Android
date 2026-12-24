@@ -2,7 +2,6 @@ package com.example.lifeos.domain.usecase
 
 import com.example.lifeos.domain.FakeSharedListRepository
 import com.example.lifeos.domain.model.SharedList
-import com.example.lifeos.domain.model.SharedListMembership
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -12,16 +11,20 @@ import org.junit.Test
 class JoinSharedListByInviteCodeUseCaseTest {
 
     @Test
-    fun createsListWhenCodeIsNew() = runBlocking {
+    fun rejectsUnknownCodeWithoutCreatingAList() = runBlocking {
         val repo = FakeSharedListRepository()
         val useCase = JoinSharedListByInviteCodeUseCase(repo)
 
-        val joined = useCase("abcd-2345", "Market")
+        assertNull(useCase("abcd-2345"))
+        assertEquals(emptyList<SharedList>(), repo.getAllSharedLists())
+    }
 
-        assertNotNull(joined)
-        assertEquals("ABCD2345", joined!!.inviteCode)
-        assertEquals("Market", joined.displayName)
-        assertEquals(SharedListMembership.MEMBER, joined.membership)
+    @Test
+    fun rejectsPausedInviteEvenIfItsExpiryIsMissing() = runBlocking {
+        val repo = FakeSharedListRepository()
+        repo.insertSharedList(SharedList(displayName = "Ev", inviteCode = "HJKL6789", sharingPaused = true))
+
+        assertNull(JoinSharedListByInviteCodeUseCase(repo)("hjkl6789"))
     }
 
     @Test
@@ -30,7 +33,7 @@ class JoinSharedListByInviteCodeUseCaseTest {
         repo.insertSharedList(SharedList(displayName = "Ev", inviteCode = "HJKL6789"))
         val useCase = JoinSharedListByInviteCodeUseCase(repo)
 
-        val joined = useCase("hjkl6789", "Diğer ad")
+        val joined = useCase("hjkl6789")
 
         assertNotNull(joined)
         assertEquals("Ev", joined!!.displayName)

@@ -26,7 +26,7 @@ LifeOS’un amacı, aklıma geleni kaydetmekten günün planını değiştirmeye
 | Öncelik | Kullanıcı ihtiyacı | Bölüm ve ilk açık paket |
 | --- | --- | --- |
 | P1 | Araçlara kolay ulaşayım, verilerimi kaybetmeden cihaz değiştireyim | [Kişiselleştirme · AF-A](#af) ve AF-B, [kurtarma · AG-C](#ag) ve AG-D |
-| P2 | Ailemle neyi paylaştığımı yöneteyim | [İnsanlar ve aile · Z-A](#z) |
+| P2 | Ailemle neyi paylaştığımı yöneteyim | [İnsanlar ve aile · Z-G](#z) |
 | P2 | Evi, alışverişi ve bütçeyi birlikte yöneteyim | [Envanter · AA-A](#aa), [mutfak · AB-A](#ab), [bütçe · AC-A](#ac) |
 | P2 | Sağlığımı, öğrenmemi, işimi ve seyahatlerimi takip edeyim | [Kişisel takip · AD-A](#ad), [okul, iş ve seyahat · AE-A](#ae) |
 | P2 | Sık yaptığım işlemleri hızlandırayım | P1 dışında kalan [kişiselleştirme · AF-C](#af) ve [otomasyon · AG-A](#ag) paketleri |
@@ -37,22 +37,22 @@ LifeOS’un amacı, aklıma geleni kaydetmekten günün planını değiştirmeye
 
 Paylaşımda önce kimin neyi göreceği belirlensin. Tam cihaz yedeğini aileyle paylaşmak gerekmemeli.
 
-- [ ] **Z-A · Kişi kartında özel günleri ve gizli hediye fikirlerini yönet** (Z1, Z3) —
+- [x] **Z-A · Kişi kartında özel günleri ve gizli hediye fikirlerini yönet** (Z1, Z3) —
   Rehberden aktarmadan doğum günü, yıl dönümü veya yılı bilinmeyen özel gün ekleyebilirim. Yaklaşan gün takvimde bir kez görünür. Yılı bilinmiyorsa yaş gösterilmez. Kişiye özel fikirleri, bütçeyi ve alınanları takip edebilirim. Kişisel fikirler aile panosunda görünmez.
 
-- [ ] **Z-B · Kişi kartında iletişimi, verilen sözleri ve ödünç alınan veya verilen eşyaları takip et** (Z2, AA5) —
+- [x] **Z-B · Kişi kartında iletişimi, verilen sözleri ve ödünç alınan veya verilen eşyaları takip et** (Z2, AA5) —
   Kişi kartında görüşme notlarını ve verilen sözleri tarihe göre görebilirim. Yanlış işaretlenen görüşmeyi geri alınca sonraki iletişim önerisi düzelir. Eşyayı kişiye ve dönüş tarihine bağlayabilirim. İade edince açık hatırlatma kapanır.
 
-- [ ] **Z-C · Yalnız seçilen listeyi önizle, paylaş ve diğer cihazda aç** (Z4) —
+- [x] **Z-C · Yalnız seçilen listeyi önizle, paylaş ve diğer cihazda aç** (Z4) —
   SAF veya WebDAV üzerinden göndermeden önce paylaşılacak satırları görürüm. Günlük, özel notlar ve görevler, kişi kartları, ekler ve başka listeler pakete girmez. Alıcı listeyi önizleyip mevcut verisini değiştirmeden ekleyebilir. Aynı paketi tekrar açmak listeyi çoğaltmaz.
 
-- [ ] **Z-D · İki cihazdan gelen liste değişikliklerini uzlaştır** (Z5) · Önkoşul **Z-C** —
+- [x] **Z-D · İki cihazdan gelen liste değişikliklerini uzlaştır** (Z5) · Önkoşul **Z-C** —
   İki cihazdan gelen farklı satırlardaki değişiklikleri birlikte önizleyebilirim. Aynı satırda çelişki varsa karar verene kadar iki sürüm de korunur. Buna birimizin silip diğerimizin düzenlediği satırlar da dahildir. Aynı güncellemeyi tekrar almak silinen işi geri getirmez.
 
-- [ ] **Z-G · Ortak listeye erişimi ve paylaşımı sonlandır** · Önkoşul **Z-D** —
+- [x] **Z-G · Ortak listeye erişimi ve paylaşımı sonlandır** · Önkoşul **Z-D** —
   Liste sahibi olarak katılımcıyı çıkarabilir veya paylaşımı durdurabilirim. Eski davetle yeniden katılım engellenir. Klasör erişimi sürüyorsa uygulama paylaşımın kesildiğini varsaymaz. Yeni gönderimleri durdurur, erişimi nereden kaldıracağımı ve indirilmiş kopyaların diğer cihazlarda kalabileceğini gösterir.
 
-- [ ] **Z-E · Aile panosunda sorumlu ata, işi devret ve haftalık sırayı yönet** (Z6, Z7) · Önkoşul **Z-D** —
+- [x] **Z-E · Aile panosunda sorumlu ata, işi devret ve haftalık sırayı yönet** (Z6, Z7) · Önkoşul **Z-D** —
   Ortak işin sorumlusunu seçebilir, aile panosunu üyeye göre süzebilirim. Son değişikliğin hangi eşitlemede alındığı görünür. Haftalık işi üyeler arasında sırayla paylaştırabilirim. Tek seferlik değişiklik sonraki sırayı bozmaz.
 
 - [ ] **Z-F · Alışveriş listesini grupla, miktarları birleştir ve önceki alışverişten ürün seç** (Z8, Z9) —

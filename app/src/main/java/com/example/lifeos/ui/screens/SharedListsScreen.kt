@@ -1,5 +1,7 @@
 package com.example.lifeos.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material3.AlertDialog
@@ -26,20 +29,29 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.lifeos.R
+import com.example.lifeos.domain.SharedListActivityComposer
+import com.example.lifeos.domain.model.FamilyBoardItem
+import com.example.lifeos.domain.model.SharedListPackage
 import com.example.lifeos.domain.model.FamilyBoard
 import com.example.lifeos.domain.model.SharedList
 import com.example.lifeos.domain.model.SharedListActivity
@@ -49,18 +61,21 @@ import com.example.lifeos.domain.model.Task
 import com.example.lifeos.ui.components.BackupStatusLabels
 import com.example.lifeos.ui.components.EmptyState
 import java.time.Instant
+import java.time.LocalDate
+import kotlinx.coroutines.delay
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
 fun SharedListsScreen(
+    packageViewModel: SharedListPackageViewModel,
     sharedLists: List<SharedList>,
     linkedTasksBySharedListId: Map<Long, List<Task>>,
     familyBoard: FamilyBoard,
     onBack: () -> Unit,
     onCreateList: (String, SharedListTemplate) -> Unit,
-    onJoinByCode: (String, String) -> Unit,
+    onJoinByCode: (String) -> Unit,
     onArchiveList: (Long) -> Unit,
     onRenewInvite: (Long) -> Unit,
     onOpenTask: (Task) -> Unit,
@@ -70,11 +85,55 @@ fun SharedListsScreen(
 ) {
     var showCreate by remember { mutableStateOf(value = false) }
     var showJoin by remember { mutableStateOf(value = false) }
+    var accessListId by rememberSaveable { mutableStateOf<Long?>(null) }
     var detailListId by remember { mutableStateOf<Long?>(null) }
+    var assignmentTaskId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var memberFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            today = LocalDate.now()
+            delay(60_000)
+        }
+    }
+    val activeMembers = remember(sharedLists, linkedTasksBySharedListId) {
+        sharedLists.filterNot { it.isArchived }.associate { list ->
+            list.id to linkedTasksBySharedListId[list.id].orEmpty()
+                .filter { SharedListPackage.isShareableTask(it) }
+                .flatMap { it.sharedAssignment?.members.orEmpty() }
+                .distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
+        }
+    }
+    val members = remember(activeMembers) {
+        activeMembers.values.flatten().distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
+    }
+    val board = remember(familyBoard, memberFilter, today, sharedLists, linkedTasksBySharedListId) {
+        memberFilter?.let {
+            SharedListActivityComposer.compose(sharedLists, linkedTasksBySharedListId, assignee = it, date = today)
+        } ?: familyBoard
+    }
+    val editingAssignment = familyBoard.openItems.firstOrNull { it.task.id == assignmentTaskId }
+    val transfer by packageViewModel.state.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val openPackage = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { packageViewModel.open(it.toString()) }
+    }
+    val savePackage = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        uri?.let { packageViewModel.save(it.toString()) }
+    }
+    LaunchedEffect(transfer.preview, transfer.message, editingAssignment) {
+        val message = transfer.message
+        if (transfer.preview == null && editingAssignment == null && message != null) {
+            snackbar.showSnackbar(context.getString(message))
+            packageViewModel.clearMessage()
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.shared_lists_title)) },
@@ -87,6 +146,12 @@ fun SharedListsScreen(
                     }
                 },
                 actions = {
+                    IconButton(
+                        onClick = { openPackage.launch(arrayOf("application/json", "application/octet-stream")) },
+                        enabled = !transfer.busy,
+                    ) {
+                        Icon(Icons.Default.FolderOpen, stringResource(R.string.shared_list_package_open))
+                    }
                     IconButton(onClick = { showJoin = true }) {
                         Icon(
                             imageVector = Icons.Default.GroupAdd,
@@ -119,7 +184,15 @@ fun SharedListsScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 FamilyBoardSection(
-                    familyBoard = familyBoard,
+                    familyBoard = board,
+                    today = today,
+                    members = members,
+                    memberFilter = memberFilter,
+                    onFilter = { memberFilter = it },
+                    onAssign = {
+                        packageViewModel.clearMessage()
+                        assignmentTaskId = it.task.id
+                    },
                     syncOptInEnabled = syncOptInEnabled,
                     lastG1SyncAtEpochMillis = lastG1SyncAtEpochMillis,
                     onOpenTask = onOpenTask,
@@ -147,7 +220,15 @@ fun SharedListsScreen(
             ) {
                 item(key = "family_board") {
                     FamilyBoardSection(
-                        familyBoard = familyBoard,
+                        familyBoard = board,
+                        today = today,
+                        members = members,
+                        memberFilter = memberFilter,
+                        onFilter = { memberFilter = it },
+                        onAssign = {
+                            packageViewModel.clearMessage()
+                            assignmentTaskId = it.task.id
+                        },
                         syncOptInEnabled = syncOptInEnabled,
                         lastG1SyncAtEpochMillis = lastG1SyncAtEpochMillis,
                         onOpenTask = onOpenTask,
@@ -161,11 +242,48 @@ fun SharedListsScreen(
                         list = list,
                         activity = activity,
                         onOpen = { detailListId = list.id },
+                        onShare = { packageViewModel.prepare(list.id) },
+                        shareEnabled = !transfer.busy,
                         onArchive = { onArchiveList(list.id) },
-                    ) { onRenewInvite(list.id) }
+                        onManageAccess = { accessListId = list.id },
+                        onRenewInvite = { onRenewInvite(list.id) },
+                    )
                 }
             }
         }
+    }
+
+    editingAssignment?.let { item ->
+        FamilyAssignmentDialog(
+            item = item,
+            today = today,
+            knownMembers = activeMembers[item.sharedList.id].orEmpty(),
+            busy = transfer.busy,
+            message = transfer.message,
+            onDismiss = {
+                assignmentTaskId = null
+                packageViewModel.clearMessage()
+            },
+            onSave = { assignment ->
+                packageViewModel.updateAssignment(item.sharedList.id, item.task.id, item.task.sharedAssignment, assignment) {
+                    assignmentTaskId = null
+                }
+            },
+        )
+    }
+
+    transfer.preview?.let { preview ->
+        SharedListPackageDialog(
+            preview = preview,
+            busy = transfer.busy,
+            message = transfer.message,
+            onDismiss = packageViewModel::dismiss,
+            onChoose = packageViewModel::choose,
+            onConfirm = {
+                if (preview.export == null) packageViewModel.add()
+                else savePackage.launch("lifeos-liste-${preview.snapshot.packageId}.json")
+            },
+        )
     }
 
     if (showCreate) {
@@ -179,11 +297,23 @@ fun SharedListsScreen(
     if (showJoin) {
         JoinSharedListDialog(
             onDismiss = { showJoin = false },
-        ) { code, name ->
-            onJoinByCode(code, name)
+        ) { code ->
+            onJoinByCode(code)
             showJoin = false
         }
     }
+    sharedLists.firstOrNull { it.id == accessListId && it.membership == SharedListMembership.OWNER }
+        ?.let { list ->
+            SharedListAccessDialog(
+                list = list,
+                onDismiss = { accessListId = null },
+                onConfirm = {
+                    accessListId = null
+                    if (list.sharingPaused) packageViewModel.resumeSharing(list.id)
+                    else packageViewModel.pauseSharing(list.id)
+                },
+            )
+        }
     detailListId?.let { id ->
         val list = sharedLists.find { it.id == id }
         if (list != null) {
@@ -207,6 +337,11 @@ fun SharedListsScreen(
 @Composable
 private fun FamilyBoardSection(
     familyBoard: FamilyBoard,
+    today: LocalDate,
+    members: List<String>,
+    memberFilter: String?,
+    onFilter: (String?) -> Unit,
+    onAssign: (FamilyBoardItem) -> Unit,
     syncOptInEnabled: Boolean,
     lastG1SyncAtEpochMillis: Long?,
     onOpenTask: (Task) -> Unit,
@@ -245,7 +380,17 @@ private fun FamilyBoardSection(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (familyBoard.openItems.isEmpty() && familyBoard.recentCompleted.isEmpty()) {
+        if (members.isNotEmpty()) {
+            FamilyMemberMenu(
+                stringResource(R.string.family_assignment_filter, memberFilter ?: stringResource(R.string.family_assignment_all)),
+                members,
+                onSelect = onFilter,
+            )
+        }
+        if (memberFilter != null) {
+            TextButton(onClick = { onFilter(null) }) { Text(stringResource(R.string.family_assignment_all)) }
+        }
+        if (memberFilter == null && familyBoard.openItems.isEmpty() && familyBoard.recentCompleted.isEmpty()) {
             Text(
                 text = stringResource(R.string.shared_lists_refresh_hint),
                 style = MaterialTheme.typography.bodySmall,
@@ -265,18 +410,7 @@ private fun FamilyBoardSection(
             )
         } else {
             familyBoard.openItems.forEach { item ->
-                Text(
-                    text = stringResource(
-                        R.string.family_board_item,
-                        item.task.title,
-                        item.sharedList.displayName,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpenTask(item.task) }
-                        .padding(vertical = 4.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                FamilyBoardTask(item, today, onOpenTask, onAssign)
             }
         }
         Text(
@@ -293,20 +427,47 @@ private fun FamilyBoardSection(
             )
         } else {
             familyBoard.recentCompleted.forEach { item ->
-                Text(
-                    text = stringResource(
-                        R.string.family_board_item,
-                        item.task.title,
-                        item.sharedList.displayName,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpenTask(item.task) }
-                        .padding(vertical = 4.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                FamilyBoardTask(item, today, onOpenTask, onAssign = null)
             }
+        }
+    }
+}
+
+@Composable
+private fun FamilyBoardTask(
+    item: FamilyBoardItem,
+    today: LocalDate,
+    onOpenTask: (Task) -> Unit,
+    onAssign: ((FamilyBoardItem) -> Unit)?,
+) {
+    val task = item.task
+    val assignment = task.sharedAssignment
+    Column {
+        Text(
+            stringResource(R.string.family_board_item, task.title, item.sharedList.displayName),
+            modifier = Modifier.fillMaxWidth().clickable { onOpenTask(task) }.padding(vertical = 12.dp),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        val member = assignment?.assigneeOn(today)
+        Text(
+            if (member == null) stringResource(R.string.family_assignment_none)
+            else stringResource(R.string.family_assignment_member, member),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        if (assignment?.startWeek != null && !task.isCompleted) {
+            Text(
+                stringResource(R.string.family_assignment_next, assignment.assigneeOn(today.plusWeeks(1))),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        task.sharedRowReceivedAt?.let { receivedAt ->
+            Text(
+                stringResource(R.string.family_assignment_received, BackupStatusLabels.formatBackupDate(receivedAt)),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        if (onAssign != null) {
+            TextButton(onClick = { onAssign(item) }) { Text(stringResource(R.string.family_assignment_edit)) }
         }
     }
 }
@@ -316,7 +477,10 @@ private fun SharedListRow(
     list: SharedList,
     activity: SharedListActivity?,
     onOpen: () -> Unit,
+    onShare: () -> Unit,
+    shareEnabled: Boolean,
     onArchive: () -> Unit,
+    onManageAccess: () -> Unit,
     onRenewInvite: () -> Unit,
 ) {
     val membershipLabel = when (list.membership) {
@@ -373,23 +537,24 @@ private fun SharedListRow(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Text(
-                        text = stringResource(
-                            R.string.shared_list_invite_code_label,
-                            list.inviteCode,
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = inviteStatus,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (list.isInviteExpired()) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    )
+                    if (list.sharingPaused) {
+                        Text(
+                            text = stringResource(R.string.shared_list_access_paused),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    } else {
+                        Text(
+                            text = stringResource(R.string.shared_list_invite_code_label, list.inviteCode),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = inviteStatus,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (list.isInviteExpired()) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 IconButton(onClick = onArchive) {
                     Icon(
@@ -398,13 +563,47 @@ private fun SharedListRow(
                     )
                 }
             }
+            if (!list.sharingPaused) {
+                TextButton(onClick = onShare, enabled = shareEnabled) {
+                    Text(stringResource(R.string.shared_list_package_share))
+                }
+            }
             if (list.membership == SharedListMembership.OWNER) {
-                TextButton(onClick = onRenewInvite) {
-                    Text(stringResource(R.string.shared_list_renew_invite))
+                if (!list.sharingPaused) {
+                    TextButton(onClick = onRenewInvite, enabled = shareEnabled) {
+                        Text(stringResource(R.string.shared_list_renew_invite))
+                    }
+                }
+                TextButton(onClick = onManageAccess, enabled = shareEnabled) {
+                    Text(stringResource(R.string.shared_list_access_manage))
                 }
             }
         }
     }
+}
+
+@Composable
+private fun SharedListAccessDialog(list: SharedList, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(list.displayName) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(if (list.sharingPaused) R.string.shared_list_access_resume_hint
+                else R.string.shared_list_access_pause_hint))
+                Text(stringResource(R.string.shared_list_access_folder_hint))
+            }
+        },
+        confirmButton = {
+            Button(onClick = onConfirm) {
+                Text(stringResource(if (list.sharingPaused) R.string.shared_list_access_resume
+                else R.string.shared_list_access_pause))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
 }
 
 @Composable
@@ -493,10 +692,9 @@ private fun CreateSharedListDialog(
 @Composable
 private fun JoinSharedListDialog(
     onDismiss: () -> Unit,
-    onConfirm: (code: String, name: String) -> Unit,
+    onConfirm: (code: String) -> Unit,
 ) {
     var code by remember { mutableStateOf("") }
-    var name by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.join_shared_list_title)) },
@@ -509,13 +707,6 @@ private fun JoinSharedListDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.shared_list_name_label)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
                 Text(
                     text = stringResource(R.string.join_shared_list_hint),
                     style = MaterialTheme.typography.bodySmall,
@@ -525,7 +716,7 @@ private fun JoinSharedListDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onConfirm(code, name) },
+                onClick = { onConfirm(code) },
                 enabled = code.isNotBlank(),
             ) {
                 Text(stringResource(R.string.join_shared_list_confirm))

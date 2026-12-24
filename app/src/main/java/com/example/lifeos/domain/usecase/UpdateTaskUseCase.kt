@@ -156,6 +156,8 @@ class UpdateTaskUseCase @Inject constructor(
             }
         }
         require(repeatOptions.endDate == null || seriesStart == null || !seriesStart.isAfter(repeatOptions.endDate))
+        val sharedListId = LifeLinkRules.resolveSharedListId(params.kind, params.sharedListId)
+        val keepAssignment = sharedListId != null && sharedListId == params.existing.sharedListId && !params.isPrivate
         return params.existing.copy(
             title = params.title,
             description = params.description,
@@ -235,7 +237,9 @@ class UpdateTaskUseCase @Inject constructor(
             },
             personId = LifeLinkRules.resolvePersonId(params.kind, params.personId),
             assetId = LifeLinkRules.resolveAssetId(params.kind, params.assetId),
-            sharedListId = LifeLinkRules.resolveSharedListId(params.kind, params.sharedListId),
+            sharedListId = sharedListId,
+            sharedAssignment = params.existing.sharedAssignment.takeIf { keepAssignment },
+            sharedRowReceivedAt = params.existing.sharedRowReceivedAt.takeIf { keepAssignment },
             projectId = params.projectId,
             gtdStatus = params.gtdStatus,
             blockedByTaskId = params.blockedByTaskId,

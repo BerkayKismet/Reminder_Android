@@ -11,6 +11,8 @@ import com.example.lifeos.domain.model.ContextTriggerType
 import com.example.lifeos.domain.model.HabitUnit
 import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.data.mapper.SharedTaskAssignmentJson
+import com.example.lifeos.domain.model.PersonCommitmentKind
 import com.example.lifeos.domain.model.RepeatType
 import com.example.lifeos.domain.model.SubTask
 import com.example.lifeos.domain.model.Task
@@ -39,6 +41,10 @@ internal object BackupTaskJson {
                         icsEventKey = obj.optString("icsEventKey").takeIf { it.isNotBlank() },
                         decisionNote = obj.optJSONObject("decisionNote")?.let(DecisionNoteJson::fromJson),
                         decisionSourceId = obj.optLong("decisionSourceId").takeIf { it > 0 },
+                        personCommitment = PersonCommitmentKind.fromStorage(obj.optString("personCommitment")),
+                        sharedAssignment = obj.optJSONObject("sharedAssignment")
+                            ?.let { SharedTaskAssignmentJson.decode(it.toString()) },
+                        sharedRowReceivedAt = obj.optLong("sharedRowReceivedAt").takeIf { it > 0 },
                         workPartSourceId = obj.optLong("workPartSourceId").takeIf { it > 0 },
                         mutedPlanningSuggestion = obj.optString("mutedPlanningSuggestion").takeIf { it.isNotBlank() },
                         isCompleted = obj.optBoolean("isCompleted", false),
@@ -166,6 +172,9 @@ internal object BackupTaskJson {
             .put("decisionNote", task.decisionNote?.let(DecisionNoteJson::toJson))
             .put("decisionSourceId", task.decisionSourceId)
             .put("workPartSourceId", task.workPartSourceId)
+            .put("personCommitment", task.personCommitment?.name)
+            .put("sharedAssignment", task.sharedAssignment?.let(SharedTaskAssignmentJson::encode))
+            .put("sharedRowReceivedAt", task.sharedRowReceivedAt)
             .put("mutedPlanningSuggestion", task.mutedPlanningSuggestion)
             .put("hasNotification", task.hasNotification)
             .put(

@@ -19,22 +19,18 @@ class RenewSharedListInviteUseCase @Inject constructor(
     ): SharedList? {
         val list = sharedListRepository.getSharedListById(sharedListId) ?: return null
         if (list.membership != SharedListMembership.OWNER) return null
-        if (list.isArchived) return null
+        if (list.isArchived || list.sharingPaused) return null
 
         var code = SharedListInviteCode.generate()
         var attempts = 0
         while (
-            sharedListRepository.getSharedListByInviteCode(code)?.id != list.id &&
             sharedListRepository.getSharedListByInviteCode(code) != null &&
             attempts < 16
         ) {
             code = SharedListInviteCode.generate()
             attempts++
         }
-        if (
-            sharedListRepository.getSharedListByInviteCode(code) != null &&
-            sharedListRepository.getSharedListByInviteCode(code)?.id != list.id
-        ) {
+        if (sharedListRepository.getSharedListByInviteCode(code) != null) {
             return null
         }
 
@@ -42,8 +38,8 @@ class RenewSharedListInviteUseCase @Inject constructor(
             inviteCode = code,
             inviteExpiresAtEpochMs = nowEpochMs + validityDays * DAY_MS,
         )
-        sharedListRepository.updateSharedList(updated)
-        return sharedListRepository.getSharedListById(sharedListId)
+        sharedListRepository.updateSharedList(updated, expectedInviteCode = list.inviteCode)
+        return sharedListRepository.getSharedListById(sharedListId)?.takeIf { it.inviteCode == code }
     }
 
     companion object {

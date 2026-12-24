@@ -1,6 +1,7 @@
 package com.example.lifeos.domain.usecase
 
 import com.example.lifeos.domain.model.Person
+import com.example.lifeos.domain.model.annualSpecialDays
 import com.example.lifeos.domain.repository.PersonRepository
 import com.example.lifeos.domain.repository.TaskRepository
 import javax.inject.Inject
@@ -13,10 +14,10 @@ class MergePeopleUseCase @Inject constructor(
     private val personRepository: PersonRepository,
     private val taskRepository: TaskRepository,
 ) {
-    suspend operator fun invoke(keepId: Long, discardId: Long): Person? {
-        if (keepId == discardId) return personRepository.getPersonById(keepId)
-        val keep = personRepository.getPersonById(keepId) ?: return null
-        val discard = personRepository.getPersonById(discardId) ?: return keep
+    suspend operator fun invoke(keepId: Long, discardId: Long): Person? = personRepository.withPersonTransaction {
+        if (keepId == discardId) return@withPersonTransaction personRepository.getPersonById(keepId)
+        val keep = personRepository.getPersonById(keepId) ?: return@withPersonTransaction null
+        val discard = personRepository.getPersonById(discardId) ?: return@withPersonTransaction keep
 
         taskRepository.reassignPersonLinks(fromPersonId = discardId, toPersonId = keepId)
 
@@ -24,11 +25,16 @@ class MergePeopleUseCase @Inject constructor(
             displayName = keep.displayName.ifBlank { discard.displayName },
             relationLabel = keep.relationLabel ?: discard.relationLabel,
             birthday = keep.birthday ?: discard.birthday,
+            specialDays = (keep.annualSpecialDays() + discard.annualSpecialDays()).distinctBy {
+                Triple(it.kind, it.monthDay, it.label)
+            },
+            privateGiftIdeas = (keep.privateGiftIdeas + discard.privateGiftIdeas).distinct(),
             notes = listOfNotNull(keep.notes, discard.notes)
                 .distinct()
                 .joinToString("\n")
                 .takeIf { it.isNotBlank() },
             lastContactAt = listOfNotNull(keep.lastContactAt, discard.lastContactAt).maxOrNull(),
+            contactHistory = (keep.contactHistory + discard.contactHistory).distinctBy { it.id },
             preferredContactEveryDays = keep.preferredContactEveryDays
                 ?: discard.preferredContactEveryDays,
             contactsLookupKey = keep.contactsLookupKey ?: discard.contactsLookupKey,
@@ -36,6 +42,6 @@ class MergePeopleUseCase @Inject constructor(
         )
         personRepository.updatePerson(merged)
         personRepository.deletePerson(discard)
-        return personRepository.getPersonById(keepId)
+        return@withPersonTransaction personRepository.getPersonById(keepId)
     }
 }

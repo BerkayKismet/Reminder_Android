@@ -27,4 +27,7 @@ data class PersonEntity(
     val importBatchId: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val isArchived: Boolean = false,
+    val specialDaysJson: String? = null,
+    val privateGiftIdeasJson: String? = null,
+    val contactHistoryJson: String? = null,
 )

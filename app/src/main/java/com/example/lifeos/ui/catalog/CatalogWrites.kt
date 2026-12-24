@@ -19,6 +19,7 @@ import com.example.lifeos.domain.usecase.ArchiveSharedListUseCase
 import com.example.lifeos.domain.usecase.ContactsMergeCandidate
 import com.example.lifeos.domain.usecase.CreateBillReminderUseCase
 import com.example.lifeos.domain.usecase.CreateMaintenanceReminderUseCase
+import com.example.lifeos.domain.usecase.CreatePersonCommitmentUseCase
 import com.example.lifeos.domain.usecase.CreateSharedListFromTemplateParams
 import com.example.lifeos.domain.usecase.CreateSharedListFromTemplateUseCase
 import com.example.lifeos.domain.usecase.ImportContactsUseCase
@@ -37,6 +38,9 @@ import com.example.lifeos.notification.TaskNotificationCoordinator
 import com.example.lifeos.ui.SessionRefresh
 import com.example.lifeos.ui.SessionRefreshKind
 import com.example.lifeos.ui.TaskUserMessage
+import com.example.lifeos.ui.TaskScheduleCommands
+import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
 import com.example.lifeos.ui.location.PlaceCoordinateSaver
 import javax.inject.Inject
 
@@ -89,6 +93,8 @@ class CatalogWrites @Inject constructor(
     private val notifications: TaskNotificationCoordinator,
     private val placeCoordinateSaver: PlaceCoordinateSaver,
     private val sessionRefresh: SessionRefresh,
+    private val createPersonCommitmentUseCase: CreatePersonCommitmentUseCase,
+    private val taskSchedule: TaskScheduleCommands,
 ) {
 
     suspend fun addCategory(name: String): CatalogWriteOutcome {
@@ -110,7 +116,16 @@ class CatalogWrites @Inject constructor(
         if (person.id == 0L) {
             personRepository.insertPerson(person)
         } else {
-            personRepository.updatePerson(person)
+            personRepository.withPersonTransaction {
+                val current = personRepository.getPersonById(person.id) ?: return@withPersonTransaction
+                personRepository.updatePerson(
+                    person.copy(
+                        lastContactAt = current.lastContactAt,
+                        contactHistory = current.contactHistory,
+                        isArchived = current.isArchived,
+                    ),
+                )
+            }
         }
         return CatalogWriteOutcome()
     }
@@ -120,9 +135,42 @@ class CatalogWrites @Inject constructor(
         return CatalogWriteOutcome()
     }
 
-    suspend fun markPersonContacted(personId: Long): CatalogWriteOutcome {
-        markPersonContactedUseCase(personId)
-        return CatalogWriteOutcome()
+    suspend fun markPersonContacted(
+        personId: Long,
+        date: LocalDate = LocalDate.now(),
+        note: String = "",
+    ): CatalogWriteOutcome = writeContact { markPersonContactedUseCase(personId, date, note) }
+
+    suspend fun undoPersonContact(personId: Long, contactId: String): CatalogWriteOutcome =
+        writeContact { markPersonContactedUseCase.undo(personId, contactId) }
+
+    private suspend fun writeContact(operation: suspend () -> Person?): CatalogWriteOutcome = try {
+        val saved = operation()
+        CatalogWriteOutcome(message = TaskUserMessage.TaskUpdateFailed.takeIf { saved == null || saved.isArchived })
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        CatalogWriteOutcome(message = TaskUserMessage.TaskUpdateFailed)
+    }
+
+    suspend fun createPersonCommitment(action: CatalogUserAction.CreatePersonCommitment): CatalogWriteOutcome {
+        val task = try {
+            createPersonCommitmentUseCase(action.personId, action.kind, action.title, action.date)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        } ?: return CatalogWriteOutcome(message = TaskUserMessage.TaskAddFailed)
+
+        sessionRefresh.request(SessionRefreshKind.TASKS)
+        val message = try {
+            taskSchedule.messageFor(taskSchedule.scheduleAll(listOf(task)), TaskUserMessage.TaskAdded)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            TaskUserMessage.TaskUpdatedAlarmSyncFailed
+        }
+        return CatalogWriteOutcome(message = message)
     }
 
     suspend fun importContacts(): CatalogWriteOutcome {
@@ -224,9 +272,9 @@ class CatalogWrites @Inject constructor(
         }
     }
 
-    suspend fun joinSharedList(inviteCode: String, displayName: String): CatalogWriteOutcome {
+    suspend fun joinSharedList(inviteCode: String): CatalogWriteOutcome {
         return runCatching {
-            joinSharedListByInviteCodeUseCase(inviteCode, displayName)
+            joinSharedListByInviteCodeUseCase(inviteCode)
         }.fold(
             onSuccess = CatalogWriteOutcomes::joinSharedList,
         ) {

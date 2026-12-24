@@ -13,6 +13,11 @@ data class SharedList(
     val inviteExpiresAtEpochMs: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val isArchived: Boolean = false,
+    val sourcePackageId: String? = null,
+    val sharingId: String? = null,
+    val trackedRows: List<SharedListTrackedRow> = emptyList(),
+    val sharingPaused: Boolean = false,
+    val revokedPackageIds: Set<String> = emptySet(),
 ) {
     fun isInviteExpired(nowEpochMs: Long = System.currentTimeMillis()): Boolean {
         val expires = inviteExpiresAtEpochMs ?: return false
