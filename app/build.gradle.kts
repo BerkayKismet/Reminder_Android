@@ -103,6 +103,7 @@ dependencies {
 
     // Fiş OCR (on-device) + Health Connect opt-in
     implementation(libs.mlkitTextRecognition)
+    implementation(libs.zxing.core)
     implementation(libs.androidxHealthConnect)
 
     // WorkManager (opt-in otomatik G1 sync)

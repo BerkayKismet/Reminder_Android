@@ -97,6 +97,7 @@ import com.example.lifeos.ui.components.StarredFilterRow
 import com.example.lifeos.ui.components.SelectionActionBar
 import com.example.lifeos.ui.components.SortOrderRow
 import com.example.lifeos.ui.components.TodayHubSection
+import com.example.lifeos.ui.components.TodaySectionOrderControl
 import com.example.lifeos.ui.components.TodayStarterCard
 import com.example.lifeos.ui.settings.SettingsUserAction
 import com.example.lifeos.ui.navigation.HomeScreenNavigation
@@ -798,11 +799,12 @@ fun HomeScreen(
             }
 
             if (homeTab == HomeTab.TODAY && !uiState.selectionMode) {
-                item(key = "today_task_planning") {
-                    TodayTaskPlanningSuggestion(
-                        tasks = uiState.activeTasks,
-                        workAvailability = uiState.preferences.workAvailability,
-                        onAction = onAction,
+                item(key = "today_section_order") {
+                    TodaySectionOrderControl(
+                        order = uiState.preferences.todaySectionOrder,
+                        onSave = { sections, onSaved ->
+                            onSettingsAction(SettingsUserAction.SetTodaySectionOrder(sections, onSaved))
+                        },
                         modifier = Modifier.padding(horizontal = 20.dp),
                     )
                 }
@@ -815,6 +817,16 @@ fun HomeScreen(
                         val resources = LocalResources.current
                         TodayHubSection(
                             hub = uiState.todayHub,
+                            sectionOrder = uiState.preferences.todaySectionOrder,
+                            planningContent = {
+                                if (!uiState.selectionMode) {
+                                    TodayTaskPlanningSuggestion(
+                                        tasks = uiState.activeTasks,
+                                        workAvailability = uiState.preferences.workAvailability,
+                                        onAction = onAction,
+                                    )
+                                }
+                            },
                             onProcessUndatedInbox = if (inboxQueue.isEmpty()) null else {
                                 {
                                     onAction(TaskUserAction.ResetInboxWrite)

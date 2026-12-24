@@ -47,8 +47,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -62,6 +63,9 @@ import com.example.lifeos.domain.model.Category
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.RepeatType
 import com.example.lifeos.domain.model.Task
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 import kotlin.math.roundToInt
 enum class DragAnchors {
     Start,
@@ -86,6 +90,8 @@ fun SwipeToDeleteTaskItem(
     onCopyClick: () -> Unit = {},
     onSkipOccurrence: () -> Unit = {},
     onSubTaskCheckedChange: (String, Boolean) -> Unit = { _, _ -> },
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     val defaultActionSize = 80.dp
@@ -141,7 +147,11 @@ fun SwipeToDeleteTaskItem(
                 Icon(
                     imageVector = if (task.isCompleted) Icons.Default.Check else Icons.Default.Done,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = if (task.isCompleted) {
+                        MaterialTheme.colorScheme.onSecondary
+                    } else {
+                        MaterialTheme.colorScheme.onPrimary
+                    },
                 )
             }
             Box(
@@ -153,8 +163,8 @@ fun SwipeToDeleteTaskItem(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Event,
-                    contentDescription = stringResource(R.string.reschedule_this_evening),
-                    tint = Color.White,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onTertiary,
                 )
             }
         }
@@ -163,8 +173,7 @@ fun SwipeToDeleteTaskItem(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .offset { IntOffset(state.requireOffset().roundToInt(), 0) }
-                .graphicsLayer { alpha = if (task.isCompleted) 0.62f else 1f },
+                .offset { IntOffset(state.requireOffset().roundToInt(), 0) },
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             shape = MaterialTheme.shapes.medium,
             colors = CardDefaults.cardColors(
@@ -204,6 +213,8 @@ fun SwipeToDeleteTaskItem(
                     onCopyClick = onCopyClick,
                     onSkipOccurrence = onSkipOccurrence,
                     onSubTaskCheckedChange = onSubTaskCheckedChange,
+                    onMoveUp = onMoveUp,
+                    onMoveDown = onMoveDown,
                 )
             }
         }
@@ -299,25 +310,19 @@ internal fun TaskItemContent(
     onCopyClick: () -> Unit = {},
     onSkipOccurrence: () -> Unit = {},
     onSubTaskCheckedChange: (String, Boolean) -> Unit = { _, _ -> },
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
 ) {
     var showMenu by remember { mutableStateOf(value = false) }
-    val isOverdue = TaskDueStatus.isOverdue(task)
+    val summary = taskRowSummary(task)
     val textColor by animateColorAsState(
         targetValue = when {
             task.isCompleted -> MaterialTheme.colorScheme.onSurfaceVariant
-            isOverdue -> MaterialTheme.colorScheme.error
             else -> MaterialTheme.colorScheme.onSurface
         },
         label = "taskTextColor",
     )
-    val metaColor by animateColorAsState(
-        targetValue = when {
-            task.isCompleted -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-            isOverdue -> MaterialTheme.colorScheme.error.copy(alpha = 0.85f)
-            else -> MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        label = "taskMetaColor",
-    )
+    val metaColor = MaterialTheme.colorScheme.onSurfaceVariant
     val category = categories.find { (id) -> id == task.categoryId }
     val metaParts = buildList {
         if (task.kind == LifeItemKind.EVENT) {
@@ -358,22 +363,11 @@ internal fun TaskItemContent(
         if (task.isRepeating) {
             add(repeatTypeLabel(task.repeatType))
         }
-        if (task.subtasks.isNotEmpty()) {
-            add(
-                stringResource(
-                    R.string.subtask_progress_compact,
-                    task.completedSubtaskCount,
-                    task.subtasks.size,
-                ),
-            )
-        }
-        if (isOverdue && !task.isCompleted) {
-            add(stringResource(R.string.task_overdue_badge))
-        }
     }
 
     Row(
         modifier = modifier
+            .semantics { stateDescription = summary }
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,
@@ -401,7 +395,12 @@ internal fun TaskItemContent(
                     null
                 },
                 color = textColor,
-                maxLines = 2,
+            )
+            Text(
+                text = summary,
+                style = MaterialTheme.typography.labelMedium,
+                color = metaColor,
+                modifier = Modifier.padding(top = 3.dp).clearAndSetSemantics {},
             )
             task.deadlineDate?.let { deadline ->
                 val missed = task.missesDeadline(java.time.LocalDate.now())
@@ -409,7 +408,8 @@ internal fun TaskItemContent(
                     text = stringResource(
                         if (missed) R.string.task_deadline_missed else R.string.task_deadline_label,
                         deadline.format(
-                            java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM),
+                            DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+                                .withLocale(Locale.forLanguageTag("tr-TR")),
                         ),
                     ),
                     style = MaterialTheme.typography.labelMedium,
@@ -430,7 +430,7 @@ internal fun TaskItemContent(
                 Text(
                     text = task.description,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 3.dp),
                     maxLines = 1,
                 )
@@ -471,25 +471,22 @@ internal fun TaskItemContent(
             }
         }
         if (task.isStarred) {
-            Icon(
-                imageVector = Icons.Filled.Star,
-                contentDescription = stringResource(R.string.unstar_task),
-                tint = MaterialTheme.colorScheme.tertiary,
-                modifier = Modifier
-                    .padding(end = 2.dp)
-                    .size(16.dp)
-                    .clickable(onClick = onStarClick),
-            )
+            IconButton(onClick = onStarClick) {
+                Icon(
+                    imageVector = Icons.Filled.Star,
+                    contentDescription = stringResource(R.string.unstar_task),
+                    tint = MaterialTheme.colorScheme.tertiary,
+                )
+            }
         }
         Box {
             IconButton(
                 onClick = { showMenu = true },
-                modifier = Modifier.size(36.dp),
             ) {
                 Icon(
                     imageVector = Icons.Default.MoreVert,
-                    contentDescription = stringResource(R.string.menu),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    contentDescription = stringResource(R.string.task_actions),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -525,6 +522,33 @@ internal fun TaskItemContent(
                         onFocusClick()
                     },
                 )
+                DropdownMenuItem(
+                    text = {
+                        Text(stringResource(if (task.isCompleted) R.string.task_reopen_action else R.string.notification_complete))
+                    },
+                    onClick = {
+                        showMenu = false
+                        onCheckedChange(!task.isCompleted)
+                    },
+                )
+                if (onMoveUp != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.task_move_up)) },
+                        onClick = {
+                            showMenu = false
+                            onMoveUp()
+                        },
+                    )
+                }
+                if (onMoveDown != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.task_move_down)) },
+                        onClick = {
+                            showMenu = false
+                            onMoveDown()
+                        },
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.reschedule_this_evening)) },
                     onClick = {
@@ -569,6 +593,26 @@ internal fun TaskItemContent(
             }
         }
     }
+}
+
+@Composable
+internal fun taskRowSummary(task: Task): String {
+    val status = stringResource(
+        when {
+            task.isCompleted -> R.string.task_state_completed
+            TaskDueStatus.isOverdue(task) -> R.string.task_overdue_badge
+            else -> R.string.task_state_open
+        },
+    )
+    val date = task.date?.format(
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.forLanguageTag("tr-TR")),
+    ) ?: stringResource(R.string.task_state_undated)
+    val progress = if (task.subtasks.isNotEmpty()) {
+        stringResource(R.string.task_accessible_subtasks, task.completedSubtaskCount, task.subtasks.size)
+    } else {
+        null
+    }
+    return listOfNotNull(status, date, progress).joinToString(" · ")
 }
 
 @Composable

@@ -14,6 +14,7 @@ internal object SharedListPackageJson {
     private const val LEGACY_VERSION = 1
     private const val REVISION_VERSION = 2
     private const val ASSIGNMENT_VERSION = 3
+    private const val SHOPPING_VERSION = 4
 
     fun encode(snapshot: SharedListPackage): ByteArray {
         val versions = snapshot.revisions
@@ -29,6 +30,7 @@ internal object SharedListPackageJson {
             .put("format", FORMAT)
             .put("version", when {
                 versions == null -> LEGACY_VERSION
+                snapshot.rows.any { it.shoppingItem != null } -> SHOPPING_VERSION
                 snapshot.rows.any { it.assignment != null } -> ASSIGNMENT_VERSION
                 else -> REVISION_VERSION
             })
@@ -65,10 +67,11 @@ internal object SharedListPackageJson {
             require(keys.size == 5 && reader.peek() == JsonToken.END_DOCUMENT)
             val values = when (version) {
                 LEGACY_VERSION -> checkNotNull(rows)
-                REVISION_VERSION, ASSIGNMENT_VERSION -> checkNotNull(revisions).mapNotNull { it.row }
+                REVISION_VERSION, ASSIGNMENT_VERSION, SHOPPING_VERSION -> checkNotNull(revisions).mapNotNull { it.row }
                 else -> error("Unsupported shared list version")
             }
-            require(version == ASSIGNMENT_VERSION || values.none { it.assignment != null })
+            require(version in setOf(ASSIGNMENT_VERSION, SHOPPING_VERSION) || values.none { it.assignment != null })
+            require(version == SHOPPING_VERSION || values.none { it.shoppingItem != null })
             SharedListPackage(checkNotNull(packageId), checkNotNull(displayName), values, revisions)
         }
     }

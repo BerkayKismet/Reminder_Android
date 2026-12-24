@@ -3,6 +3,7 @@ package com.example.lifeos.ui.settings
 import com.example.lifeos.domain.model.AutoSyncInterval
 import com.example.lifeos.domain.model.CalendarConflictPolicy
 import com.example.lifeos.domain.model.MoreTool
+import com.example.lifeos.domain.model.TodaySection
 import com.example.lifeos.domain.model.SyncCarrier
 import com.example.lifeos.domain.model.ThemeMode
 import java.time.LocalDate
@@ -61,6 +62,10 @@ sealed interface SettingsUserAction {
     data class SetHealthConnectEnabled(val enabled: Boolean) : SettingsUserAction
     data class SetOnboardingCompleted(val completed: Boolean) : SettingsUserAction
     data class SetMoreFavorites(val tools: List<MoreTool>) : SettingsUserAction
+    data class SetTodaySectionOrder(
+        val sections: List<TodaySection>,
+        val onSaved: (Boolean) -> Unit,
+    ) : SettingsUserAction
     /** Bugün yedek nagsini [days] gün gizle (3 = ertele, 30 = sustur). */
     data class MuteBackupReminder(val days: Long) : SettingsUserAction
     data class DismissEveningWindDown(val epochDay: Long) : SettingsUserAction

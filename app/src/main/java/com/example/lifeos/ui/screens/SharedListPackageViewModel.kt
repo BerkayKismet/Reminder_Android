@@ -8,6 +8,9 @@ import com.example.lifeos.domain.model.SharedListExport
 import com.example.lifeos.domain.model.SharedListMerge
 import com.example.lifeos.domain.model.SharedListPackage
 import com.example.lifeos.domain.model.SharedTaskAssignment
+import com.example.lifeos.domain.model.ShoppingItem
+import com.example.lifeos.domain.model.Task
+import com.example.lifeos.domain.usecase.ManageShoppingListUseCase
 import com.example.lifeos.domain.repository.SharedListAccessEndedException
 import com.example.lifeos.domain.repository.SharedListPackageRepository
 import com.example.lifeos.domain.repository.SharedListPreviewChangedException
@@ -37,9 +40,36 @@ internal data class SharedListPackageUiState(
 class SharedListPackageViewModel @Inject constructor(
     private val packages: SharedListPackageRepository,
     private val schedule: TaskScheduleSync,
+    private val shopping: ManageShoppingListUseCase,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(SharedListPackageUiState())
     internal val state = mutableState.asStateFlow()
+
+    internal fun saveShoppingItem(
+        listId: Long,
+        title: String,
+        item: ShoppingItem,
+        editing: Task?,
+        separate: Boolean,
+        mergeWith: Task?,
+        onResult: (Task?) -> Unit,
+    ) = operate(R.string.shopping_save_failed) {
+        val match = if (editing == null) shopping.add(listId, title, item, separate, mergeWith)
+        else {
+            shopping.update(listId, editing, title, item)
+            null
+        }
+        onResult(match)
+    }
+
+    internal fun copyShoppingList(
+        listId: Long,
+        selected: Set<Long>,
+        name: String,
+        onCreated: (Long) -> Unit,
+    ) = operate(R.string.shopping_copy_failed) {
+        onCreated(shopping.copyToNewList(listId, selected, name))
+    }
 
     fun updateAssignment(
         listId: Long,

@@ -23,6 +23,15 @@ interface AssetDao {
     @Query("SELECT * FROM assets WHERE id = :id LIMIT 1")
     suspend fun getAssetById(id: Long): AssetEntity?
 
+    @Query(
+        """
+        SELECT boxLabelId FROM assets
+        WHERE roomName IS :roomName AND boxName = :boxName AND boxLabelId IS NOT NULL
+        ORDER BY id LIMIT 1
+        """
+    )
+    suspend fun findBoxLabelId(roomName: String?, boxName: String): String?
+
     @Insert
     suspend fun insertAsset(asset: AssetEntity): Long
 

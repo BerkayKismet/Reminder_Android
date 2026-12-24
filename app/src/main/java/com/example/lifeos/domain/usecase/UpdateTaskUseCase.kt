@@ -238,6 +238,7 @@ class UpdateTaskUseCase @Inject constructor(
             personId = LifeLinkRules.resolvePersonId(params.kind, params.personId),
             assetId = LifeLinkRules.resolveAssetId(params.kind, params.assetId),
             sharedListId = sharedListId,
+            shoppingItem = params.existing.shoppingItem.takeIf { keepAssignment },
             sharedAssignment = params.existing.sharedAssignment.takeIf { keepAssignment },
             sharedRowReceivedAt = params.existing.sharedRowReceivedAt.takeIf { keepAssignment },
             projectId = params.projectId,

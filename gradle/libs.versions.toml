@@ -33,6 +33,7 @@ profileinstaller = "1.4.1"
 uiautomator = "2.4.1"
 
 [libraries]
+zxing-core = { group = "com.google.zxing", name = "core", version = "3.5.4" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }

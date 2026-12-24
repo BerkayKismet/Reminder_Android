@@ -113,6 +113,7 @@ data class Task(
     val personCommitment: PersonCommitmentKind? = null,
     val sharedAssignment: SharedTaskAssignment? = null,
     val sharedRowReceivedAt: Long? = null,
+    val shoppingItem: ShoppingItem? = null,
 ) {
     fun missesDeadline(today: LocalDate): Boolean {
         val deadline = deadlineDate ?: return false

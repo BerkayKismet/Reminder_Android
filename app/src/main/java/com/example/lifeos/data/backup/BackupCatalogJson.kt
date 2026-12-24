@@ -3,6 +3,7 @@ package com.example.lifeos.data.backup
 import com.example.lifeos.data.mapper.GoalProgressJson
 import com.example.lifeos.data.mapper.PersonContactJson
 import com.example.lifeos.data.mapper.PersonDetailsJson
+import com.example.lifeos.domain.InventoryBoxLabel
 import com.example.lifeos.domain.model.Asset
 import com.example.lifeos.domain.model.AssetType
 import com.example.lifeos.domain.model.Category
@@ -105,6 +106,10 @@ internal object BackupCatalogJson {
                     Asset(
                         id = obj.optLong("id", 0L),
                         displayName = name,
+                        roomName = (obj.opt("roomName") as? String)?.trim()?.takeIf { it.isNotEmpty() },
+                        boxName = (obj.opt("boxName") as? String)?.trim()?.takeIf { it.isNotEmpty() },
+                        serialNumber = (obj.opt("serialNumber") as? String)?.trim()?.takeIf { it.isNotEmpty() },
+                        boxLabelId = (obj.opt("boxLabelId") as? String)?.takeIf(InventoryBoxLabel::isValidId),
                         assetType = AssetType.fromStorage(
                             obj.optString("assetType", AssetType.OTHER.name),
                         ),
@@ -355,5 +360,9 @@ internal object BackupCatalogJson {
             .put("categoryId", asset.categoryId)
             .put("createdAt", asset.createdAt)
             .put("isArchived", asset.isArchived)
+            .put("roomName", asset.roomName)
+            .put("boxName", asset.boxName)
+            .put("serialNumber", asset.serialNumber)
+            .put("boxLabelId", asset.boxLabelId)
     }
 }

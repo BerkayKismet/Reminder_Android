@@ -6,6 +6,7 @@ import com.example.lifeos.domain.model.SharedListPackage
 import com.example.lifeos.domain.model.SharedListRevision
 import com.example.lifeos.domain.model.SharedListTrackedRow
 import com.example.lifeos.domain.model.SharedTaskAssignment
+import com.example.lifeos.domain.model.ShoppingItem
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -17,6 +18,7 @@ internal object SharedListRevisionJson {
         .put("title", revision.row?.title ?: JSONObject.NULL)
         .put("isCompleted", revision.row?.isCompleted ?: JSONObject.NULL)
         .put("assignment", revision.row?.assignment?.let(SharedTaskAssignmentJson::encode))
+        .put("shoppingItem", revision.row?.shoppingItem?.let(ShoppingItemJson::encode))
 
     fun read(reader: JsonReader): SharedListRevision = with(reader) {
         val keys = mutableSetOf<String>()
@@ -26,6 +28,7 @@ internal object SharedListRevisionJson {
         var title: String? = null
         var completed: Boolean? = null
         var assignment: SharedTaskAssignment? = null
+        var shoppingItem: ShoppingItem? = null
         beginObject()
         while (hasNext()) {
             val field = nextName()
@@ -41,15 +44,16 @@ internal object SharedListRevisionJson {
                 "title" -> if (peek() == JsonToken.NULL) nextNull() else title = readString()
                 "isCompleted" -> if (peek() == JsonToken.NULL) nextNull() else completed = nextBoolean()
                 "assignment" -> assignment = SharedTaskAssignmentJson.read(this)
+                "shoppingItem" -> shoppingItem = ShoppingItemJson.read(this)
                 else -> error("Unknown shared list revision field")
             }
         }
         endObject()
-        require(keys.minus("assignment").size == 5 && ((title == null) == (completed == null)))
-        require(title != null || assignment == null)
+        require((keys - setOf("assignment", "shoppingItem")).size == 5 && ((title == null) == (completed == null)))
+        require(title != null || (assignment == null && shoppingItem == null))
         SharedListRevision(
             checkNotNull(rowId), checkNotNull(revisionId), checkNotNull(ancestors),
-            title?.let { SharedListPackage.Row(it, checkNotNull(completed), assignment) },
+            title?.let { SharedListPackage.Row(it, checkNotNull(completed), assignment, shoppingItem) },
         )
     }
 

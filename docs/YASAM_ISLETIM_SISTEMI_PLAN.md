@@ -25,41 +25,10 @@ LifeOS’un amacı, aklıma geleni kaydetmekten günün planını değiştirmeye
 
 | Öncelik | Kullanıcı ihtiyacı | Bölüm ve ilk açık paket |
 | --- | --- | --- |
-| P1 | Araçlara kolay ulaşayım, verilerimi kaybetmeden cihaz değiştireyim | [Kişiselleştirme · AF-A](#af) ve AF-B, [kurtarma · AG-C](#ag) ve AG-D |
-| P2 | Ailemle neyi paylaştığımı yöneteyim | [İnsanlar ve aile · Z-G](#z) |
-| P2 | Evi, alışverişi ve bütçeyi birlikte yöneteyim | [Envanter · AA-A](#aa), [mutfak · AB-A](#ab), [bütçe · AC-A](#ac) |
+| P1 | Araçlara kolay ulaşayım, verilerimi kaybetmeden cihaz değiştireyim | [Kişiselleştirme · AF-B](#af), [kurtarma · AG-C](#ag) ve AG-D |
+| P2 | Evi, alışverişi ve bütçeyi birlikte yöneteyim | [Envanter · AA-B](#aa), [mutfak · AB-A](#ab), [bütçe · AC-A](#ac) |
 | P2 | Sağlığımı, öğrenmemi, işimi ve seyahatlerimi takip edeyim | [Kişisel takip · AD-A](#ad), [okul, iş ve seyahat · AE-A](#ae) |
 | P2 | Sık yaptığım işlemleri hızlandırayım | P1 dışında kalan [kişiselleştirme · AF-C](#af) ve [otomasyon · AG-A](#ag) paketleri |
-
-<a id="z"></a>
-
-### Z — İnsanlar, aile ve ortak işler
-
-Paylaşımda önce kimin neyi göreceği belirlensin. Tam cihaz yedeğini aileyle paylaşmak gerekmemeli.
-
-- [x] **Z-A · Kişi kartında özel günleri ve gizli hediye fikirlerini yönet** (Z1, Z3) —
-  Rehberden aktarmadan doğum günü, yıl dönümü veya yılı bilinmeyen özel gün ekleyebilirim. Yaklaşan gün takvimde bir kez görünür. Yılı bilinmiyorsa yaş gösterilmez. Kişiye özel fikirleri, bütçeyi ve alınanları takip edebilirim. Kişisel fikirler aile panosunda görünmez.
-
-- [x] **Z-B · Kişi kartında iletişimi, verilen sözleri ve ödünç alınan veya verilen eşyaları takip et** (Z2, AA5) —
-  Kişi kartında görüşme notlarını ve verilen sözleri tarihe göre görebilirim. Yanlış işaretlenen görüşmeyi geri alınca sonraki iletişim önerisi düzelir. Eşyayı kişiye ve dönüş tarihine bağlayabilirim. İade edince açık hatırlatma kapanır.
-
-- [x] **Z-C · Yalnız seçilen listeyi önizle, paylaş ve diğer cihazda aç** (Z4) —
-  SAF veya WebDAV üzerinden göndermeden önce paylaşılacak satırları görürüm. Günlük, özel notlar ve görevler, kişi kartları, ekler ve başka listeler pakete girmez. Alıcı listeyi önizleyip mevcut verisini değiştirmeden ekleyebilir. Aynı paketi tekrar açmak listeyi çoğaltmaz.
-
-- [x] **Z-D · İki cihazdan gelen liste değişikliklerini uzlaştır** (Z5) · Önkoşul **Z-C** —
-  İki cihazdan gelen farklı satırlardaki değişiklikleri birlikte önizleyebilirim. Aynı satırda çelişki varsa karar verene kadar iki sürüm de korunur. Buna birimizin silip diğerimizin düzenlediği satırlar da dahildir. Aynı güncellemeyi tekrar almak silinen işi geri getirmez.
-
-- [x] **Z-G · Ortak listeye erişimi ve paylaşımı sonlandır** · Önkoşul **Z-D** —
-  Liste sahibi olarak katılımcıyı çıkarabilir veya paylaşımı durdurabilirim. Eski davetle yeniden katılım engellenir. Klasör erişimi sürüyorsa uygulama paylaşımın kesildiğini varsaymaz. Yeni gönderimleri durdurur, erişimi nereden kaldıracağımı ve indirilmiş kopyaların diğer cihazlarda kalabileceğini gösterir.
-
-- [x] **Z-E · Aile panosunda sorumlu ata, işi devret ve haftalık sırayı yönet** (Z6, Z7) · Önkoşul **Z-D** —
-  Ortak işin sorumlusunu seçebilir, aile panosunu üyeye göre süzebilirim. Son değişikliğin hangi eşitlemede alındığı görünür. Haftalık işi üyeler arasında sırayla paylaştırabilirim. Tek seferlik değişiklik sonraki sırayı bozmaz.
-
-- [ ] **Z-F · Alışveriş listesini grupla, miktarları birleştir ve önceki alışverişten ürün seç** (Z8, Z9) —
-  Ürünleri miktar, birim ve reyonla gruplayabilirim. Aynı ürün tekrar eklenince uyumlu miktarları birleştirmeyi seçebilirim. Önceki alışverişten seçtiğim ürünleri yeni listeye alabilirim. İşaretler sıfırlanır ve eski liste değişmez.
-
-- [ ] **Z-H · Aile takviminde ortak zamanı bul** · Önkoşul **Z-D** —
-  Seçtiğim gün için yalnız paylaşmak istediğim meşgul saatleri liste üyelerine açabilirim. Etkinlik adı, yer ve notlar görünmez. Son alınan saatlere göre ortak boşluğu ve bilgilerin güncelliğini görürüm. Yanıt vermeyen üye müsait sayılmaz.
 
 <a id="aa"></a>
 
@@ -67,16 +36,16 @@ Paylaşımda önce kimin neyi göreceği belirlensin. Tam cihaz yedeğini aileyl
 
 Bir eşyanın nerede olduğunu, ne zaman bakım istediğini ve belgesini aynı karttan bulabileyim.
 
-- [ ] **AA-A · Ev envanterini oda ve kutuya göre düzenle, QR etiketiyle aç** (AA1, AA8) —
+- [x] **AA-A · Ev envanterini oda ve kutuya göre düzenle, QR etiketiyle aç** —
   Varlıkta oda, kutu, seri numarası ve fotoğraf tutabilirim. Oda değiştirdiğimde bağlı bakım işleri kaybolmaz. Bir kutu için yazdırılabilir QR etiketi oluşturabilirim. Kod kişisel içerik taşımadan uygulamada ilgili envanteri açar, bulunamazsa elle arayabilirim.
 
-- [ ] **AA-B · Garanti, iade ve belge yenileme uyarılarını yönet** (AA2, AA7) —
+- [ ] **AA-B · Garanti, iade ve belge yenileme uyarılarını yönet** —
   Satın alma tarihinden iade ve garanti sonunu ayrı izleyebilirim. İlgili uyarıdan fişe veya belgeye ulaşabilirim. Pasaport, üyelik veya sözleşme için birden fazla yenileme uyarısı kurabilirim. Belge yenilenince eski tarihin uyarıları iptal edilir.
 
-- [ ] **AA-C · Bakım defterinde tarih ve kilometreye göre sonraki işi belirle** (AA3, AA4) —
+- [ ] **AA-C · Bakım defterinde tarih ve kilometreye göre sonraki işi belirle** —
   Yapılan bakım, maliyet ve servis notunu varlıkta görebilirim. Geçmiş kaydı düzeltince sonraki bakım tarihi yeniden hesaplanır. Tarih ve kilometre eşiklerini birlikte tanımlayabilirim. İkisi de dolduğunda aynı bakım için tek iş açılır.
 
-- [ ] **AA-D · Evcil hayvan ve bitki bakımını ortak listeden takip et** (AA6) · Önkoşul **Z-E** —
+- [ ] **AA-D · Evcil hayvan ve bitki bakımını ortak listeden takip et** —
   Varlığa uygun bakım şablonundan seçtiğim işleri üretirim. Ortak listede en son kimin hangi işi yaptığını görebilirim.
 
 - [ ] **AA-E · Ev ve araç giderlerini bakım geçmişine bağla** · İlgili paket **AA-C** —
@@ -91,13 +60,13 @@ Bir eşyanın nerede olduğunu, ne zaman bakım istediğini ve belgesini aynı k
 
 Alışveriş listesi, evdeki malzemeler ve haftalık yemek planı birlikte çalışsın.
 
-- [ ] **AB-A · Kilerle alışveriş listesi arasında miktarları iki yönde aktar** (AB1, AB5) · Önkoşul **Z-F** —
+- [ ] **AB-A · Kilerle alışveriş listesi arasında miktarları iki yönde aktar** —
   Miktarı eşik altına düşen ürünü alışverişe ekleyebilirim. Zaten listedeyse ikinci satır oluşturmadan miktarı güncelleyebilirim. İşaretlediğim ürünleri miktarlarını düzelterek stoğa aktarabilirim. Aynı alışverişin yeniden açılması stoğu iki kez artırmaz.
 
-- [ ] **AB-B · Stok partilerini son kullanma tarihine göre takip et** (AB2) · Önkoşul **AB-A** —
+- [ ] **AB-B · Stok partilerini son kullanma tarihine göre takip et** · Önkoşul **AB-A** —
   Aynı ürünü farklı tarihli partilere ayırabilir, önce bitecekleri görebilirim. Tüketilen parti için uyarı durur.
 
-- [ ] **AB-C · Tarifleri porsiyonlandır ve haftalık menüden alışveriş listesi çıkar** (AB3, AB4) · Önkoşul **AB-A** —
+- [ ] **AB-C · Tarifleri porsiyonlandır ve haftalık menüden alışveriş listesi çıkar** · Önkoşul **AB-A** —
   Malzemeleri, adımları ve hazırlık süresini kaydedip tarifleri haftanın öğünlerine yerleştirebilirim. Porsiyon değişince miktarlar yeniden hesaplanır. Haftalık ihtiyaçtan evdeki miktar bir kez çıkarılır. Uyumsuz birimler toplanmaz, liste hazırlamak fiziksel stoğu azaltmaz.
 
 - [ ] **AB-D · Pişirilen öğünü ve israfı stoğa işle** · Önkoşul **AB-B**, **AB-C** —
@@ -109,19 +78,19 @@ Alışveriş listesi, evdeki malzemeler ve haftalık yemek planı birlikte çal�
 
 Finans görevlerini, fiş okumayı ve gider kayıtlarını kullanalım. Tüm toplamları para birimine göre ayıralım. Örneğin 500 TL ile 20 avro iki ayrı toplam olarak görünsün. Banka bağlantısı gerekmemeli.
 
-- [ ] **AC-A · Finans görevleriyle faturaları ve abonelik yenilemelerini takip et** (AC1, AC2) —
+- [ ] **AC-A · Finans görevleriyle faturaları ve abonelik yenilemelerini takip et** —
   Tutar, vade ve ödenme durumunu ay içinde görebilirim. Ödendi dediğimde bu dönem için en fazla bir gider oluşur. Aylık ve yıllık yenilemeleri para birimine göre ayrı toplamlarla görebilirim. Deneme süresi bitmeden hatırlatma kurup iptal edince gelecekteki yenilemeleri durdurabilirim.
 
-- [ ] **AC-B · Aylık giderleri düzelt ve alan bütçesini hesapla** (AC3, AC4) —
+- [ ] **AC-B · Aylık giderleri düzelt ve alan bütçesini hesapla** —
   Giderin tarihini, tutarını ve alanını değiştirebilirim. İadeyi kaydedince ilgili dönemin toplamı ve kalan bütçe düzelir. Silmeyi geri aldığımda aylık toplam eski haline döner. Farklı para birimleri aynı toplama katılmaz.
 
-- [ ] **AC-C · Okunan fişi kalemlere ayır ve kaydetmeden önce mükerrer kayıtları kontrol et** (AC5, AC6) —
+- [ ] **AC-C · Okunan fişi kalemlere ayır ve kaydetmeden önce mükerrer kayıtları kontrol et** —
   Okunan fişi birkaç alana paylaştırabilirim. Kalemler toplamla uyuşmuyorsa farkı görüp elle düzeltebilirim. Aynı gün, mağaza ve tutarda ikinci kayıt için önceki fişi inceleyebilirim. Gerçekten ayrı bir alışverişse yine de kaydedebilirim.
 
-- [ ] **AC-D · Ortak masrafları kuruş farkı bırakmadan böl** (AC7) —
+- [ ] **AC-D · Ortak masrafları kuruş farkı bırakmadan böl** —
   Seçili gideri eşit veya farklı paylarla bölebilirim. Kuruş farkı dağıtıldığında paylar toplam tutara eşit olur.
 
-- [ ] **AC-E · Birikim hedefine eklenen ve hedeften çekilen tutarları izle** (AC8) —
+- [ ] **AC-E · Birikim hedefine eklenen ve hedeften çekilen tutarları izle** —
   Manuel ekleme ve geri çekmeleri tarihli olarak bir hedefe işleyebilirim. Gider toplamları bu hareketlerden etkilenmez.
 
 - [ ] **AC-F · Gelirleri ve yaklaşan ödemeleri aynı takvimde gör** · Önkoşul **AC-A**, **AC-B** —
@@ -130,7 +99,7 @@ Finans görevlerini, fiş okumayı ve gider kayıtlarını kullanalım. Tüm top
 - [ ] **AC-G · Borç, alacak ve taksitleri takip et** · İlgili paket **AC-D** —
   Kişiye bağlı bir borç veya alacağı vadeye bölebilir, kısmi ödeme kaydedebilirim. 1.000 TL borcun 400 TL’sini kapatınca 600 TL kalır. Ödemeyi geri alınca kalan tutar ve vade uyarısı düzelir. Kişiyle otomatik paylaşım yapılmaz.
 
-- [ ] **AC-H · Dönem dökümünü CSV’ye aktar** (AC9) —
+- [ ] **AC-H · Dönem dökümünü CSV’ye aktar** —
   Finans’ta seçtiğim dönemin giderlerini tarih, para birimi, alan ve tutarla önizleyip dışa aktarabilirim. Kişisel notlar varsayılan olarak eklenmez. İptal veya yazma hatasında giderler ve dönem seçimim korunur.
 
 <a id="ad"></a>
@@ -139,22 +108,22 @@ Finans görevlerini, fiş okumayı ve gider kayıtlarını kullanalım. Tüm top
 
 Kişisel takip araçları ilgili ekrandan doğrudan açılır. Uygulama kişisel kayıtları ve izin verilen Health Connect verilerini gösterir. Teşhis ve tedavi önerileri kapsam dışıdır.
 
-- [ ] **AD-A · Günlük durum, uyku ve hareketi kaydet, kişisel eğilimleri karşılaştır** (AD1, AD2, AD4) —
+- [ ] **AD-A · Günlük durum, uyku ve hareketi kaydet, kişisel eğilimleri karşılaştır** —
   İstersem ruh hali, enerji ve kısa not kaydedebilirim. Bu bilgiler paylaşım özetlerinde ve kilit ekranında görünmez. Uyku aralığı ve etkinlik süresini elle girebilirim. Geceyi aşan uyku iki kez sayılmaz. Seçtiğim dönemde alışkanlık, uyku ve ruh hali kayıtlarını yan yana görebilirim. Eksik günler sıfır olarak çizilmez.
 
-- [ ] **AD-B · İzin verilen Health Connect verilerini kaynaklarıyla göster** (AD3) —
+- [ ] **AD-B · İzin verilen Health Connect verilerini kaynaklarıyla göster** —
   Health Connect’ten seçtiğim veri türlerinin kaynağını ve son okuma zamanını görürüm. İzin iptalinde okuma durur ve manuel kayıt devam eder.
 
-- [ ] **AD-C · Randevuya hazırlan ve takip işlerini bağla** (AD5) —
+- [ ] **AD-C · Randevuya hazırlan ve takip işlerini bağla** —
   Etkinlikten mevcut toplantı notunu randevu şablonuyla açıp sorular, belgeler ve takip işleri bağlayabilirim. Dışa aktarmadan önce yalnızca seçtiğim notları içeren özeti inceleyebilirim.
 
-- [ ] **AD-F · İlaç işaretleme geçmişini incele ve düzelt** (AD6) —
+- [ ] **AD-F · İlaç işaretleme geçmişini incele ve düzelt** —
   İlaç kartında kendi işaretlediğim saatleri ve düzeltmeleri görebilirim. Aynı zaman aralığını tekrar işaretlerken önceki kayıt gösterilir. Yanlış işareti geri almak geçmişteki diğer günleri değiştirmez.
 
-- [ ] **AD-D · Özel döngü günlüğünü ve verilerin saklanmasını yönet** (AD7) —
+- [ ] **AD-D · Özel döngü günlüğünü ve verilerin saklanmasını yönet** —
   İstersem başlangıç, bitiş ve kişisel notları özel takvimde tutabilirim. Takibi kapatırken verileri saklama veya silme seçeneklerini görürüm.
 
-- [ ] **AD-E · Mevcut odak molalarına hareket veya dinlenme seçeneği ekle** (AD8) —
+- [ ] **AD-E · Mevcut odak molalarına hareket veya dinlenme seçeneği ekle** —
   Çalışma turları arasında mola türünü seçebilirim. Molayı atlayınca veya oturumu bitirince o molanın uyarısı durur.
 
 - [ ] **AD-G · Antrenman planını gerçekleşen etkinlikle karşılaştır** · Önkoşul **AD-A** —
@@ -166,19 +135,19 @@ Kişisel takip araçları ilgili ekrandan doğrudan açılır. Uygulama kişisel
 
 Bu senaryoların şablonlarını ilgili proje, liste, not ve takvim akışlarından doğrudan aç.
 
-- [ ] **AE-A · Ders ve vardiya takvimlerini döngülerden üret, istisnaları uygula** (AE1, AE5) —
+- [ ] **AE-A · Ders ve vardiya takvimlerini döngülerden üret, istisnaları uygula** —
   Dönem tarihleri ve dönüşümlü haftalarla dersleri üretebilirim. Tatil günlerini çıkarınca kalan haftaların düzeni korunur. Çalışma ve izin günü döngüsünü başlangıç tarihinden çoğaltabilirim. Bir vardiyayı değiştirmek diğer haftaları etkilemez.
 
-- [ ] **AE-B · Okuma ve izleme ilerlemesini kaydet, not kartlarıyla aralıklı tekrar yap** (AE4, AE3) —
+- [ ] **AE-B · Okuma ve izleme ilerlemesini kaydet, not kartlarıyla aralıklı tekrar yap** —
   Kitap, dizi veya kurs için sayfa ya da bölüm ilerlemesini kaydedebilirim. Sonraki oturumda kaldığım yer açılır. Notlardan soru ve yanıt kartları oluşturabilirim. Verdiğim değerlendirmeye göre sonraki tekrar tarihini görür ve değiştirebilirim.
 
-- [ ] **AE-C · Başvuru aşamalarını ve takip uyarılarını projeden yönet** (AE7) —
+- [ ] **AE-C · Başvuru aşamalarını ve takip uyarılarını projeden yönet** —
   Başvuru aşaması, görüşme ve geri dönüş tarihlerini proje içinde görebilirim. Sonuçlanan başvurunun takip uyarıları durur.
 
-- [ ] **AE-D · Çevrimdışı seyahat dosyası ve yolculuğa özel bavul listesi hazırla** (AE8, AE9) —
+- [ ] **AE-D · Çevrimdışı seyahat dosyası ve yolculuğa özel bavul listesi hazırla** —
   Rezervasyonları, yerel saatleri, belgeleri ve yapılacakları günlere göre çevrimdışı görebilirim. Bir günün planını özel ekler olmadan paylaşabilirim. Seyahat süresine ve seçtiğim etkinliklere göre şablonları birleştirebilirim. Aynı malzeme iki listede geçiyorsa miktarı onaylayabilirim.
 
-- [ ] **AE-E · Sınav, etkinlik veya taşınma tarihinden geriye doğru plan oluştur** (AE2, AE10) —
+- [ ] **AE-E · Sınav, etkinlik veya taşınma tarihinden geriye doğru plan oluştur** —
   Konuları kalan çalışma günlerine dağıtabilirim. Kaçırılan konuyu yeniden planlayınca sınav tarihi sabit kalır. Mevcut proje şablonuyla hedef günden geriye doğru görevleri ve alışverişi önizleyebilirim. Tarih kayınca sabitlediğim işler yerinde kalır. Ortak işlerde sorumlular aile panosundan seçilir.
 
 - [ ] **AE-F · Ders bazında notları ve teslimleri birlikte izle** —
@@ -193,19 +162,17 @@ Bu senaryoların şablonlarını ilgili proje, liste, not ve takvim akışların
 
 Erişilebilirlik ve sıralama tercihlerini ilgili ekranda sunalım.
 
-- [ ] **AF-A · Bugün bölümlerini yeniden sırala** (AF1) —
-  Bugün bölümlerini sıralayabilir ve varsayılan sıraya dönebilirim. Her bölüm seçilen sırada erişilebilir kalır.
-
-- [ ] **AF-B · Büyük yazı, yüksek kontrast, TalkBack ve işlem menüleriyle erişilebilirliği iyileştir** (AF2, AF3) —
+- [ ] **AF-B · Büyük yazı, yüksek kontrast, TalkBack ve işlem menüleriyle erişilebilirliği iyileştir** —
   Büyük yazıda işlem düğmelerine kaydırarak ulaşabilirim. Yüksek kontrastta durumlar simge veya metinle de ayırt edilir. TalkBack ile görevin durumunu, tarihini ve alt görev ilerlemesini tek sırada duyabilirim. Kaydırma veya sürükleme gerektiren her işlem menüden de yapılabilir.
+  Plan’daki görev menüsü ve satır özeti ile görev formundaki işlem düğmeleri güncellendi. Kalan kabul kontrolü, cihazda TalkBack ve büyük yazıyla görev menüsü, elle sıralama ve form düğmelerinin doğrulanmasıdır.
 
-- [ ] **AF-C · Klavye kısayolları ekle ve pencere daralınca ekran durumunu koru** (AF4) —
+- [ ] **AF-C · Klavye kısayolları ekle ve pencere daralınca ekran durumunu koru** —
   Klavyeyle arama, yeni iş ve kaydetme işlemlerine ulaşabilirim. Pencere daralınca seçili kayıt, taslak ve kaydırma konumu korunur.
 
-- [ ] **AF-D · Liste bileşenini ve hızlı kayıt kutucuğunu yapılandır** (AF6, AF7) —
+- [ ] **AF-D · Liste bileşenini ve hızlı kayıt kutucuğunu yapılandır** —
   Ana ekran bileşenine istediğim listeyi veya kayıtlı görünümü sabitleyebilirim. İki bileşenin ayarı birbirini etkilemez. Android hızlı ayarlarından kısa kayıt açabilirim. Kilitliyken var olan içerik görünmez, vazgeçince boş kayıt kalmaz.
 
-- [ ] **AF-E · Arama, tekrar ve yedekleme için çevrimdışı örnekler sun** (AF8) —
+- [ ] **AF-E · Arama, tekrar ve yedekleme için çevrimdışı örnekler sun** —
   İlgili ekranda örnekle arama, tekrar veya yedekleme yardımına ulaşabilirim. Örneği denemeden çıkınca gerçek veri değişmez.
 
 <a id="ag"></a>
@@ -214,19 +181,19 @@ Erişilebilirlik ve sıralama tercihlerini ilgili ekranda sunalım.
 
 Tekrarlanan işleri kurallarla azaltalım. Her öneri açıklanabilir ve geri alınabilir olsun.
 
-- [ ] **AG-A · Kuralı dene, tetikleme döngülerini önle ve işlem günlüğünden geri al** (AG1, AG2) —
+- [ ] **AG-A · Kuralı dene, tetikleme döngülerini önle ve işlem günlüğünden geri al** —
   “Bu proje bitince değerlendirme görevi aç” kuralını örnek kayıtla deneyebilirim. Birbirini sürekli tetikleyecek kurallar için kaydetmeden önce uyarı alırım. Döngüyü kaldırmadan kuralları etkinleştiremem. Aynı olay tekrar işlendiğinde ikinci görev oluşmaz. Hangi kaydın neden değiştiğini görebilir, kuralı durdurabilir ve sonraki elle düzenlemeleri koruyarak işlemi geri alabilirim.
 
-- [ ] **AG-B · CSV sütunlarını eşle ve hatalı satırları yeniden içe aktar** (AG5) —
+- [ ] **AG-B · CSV sütunlarını eşle ve hatalı satırları yeniden içe aktar** —
   CSV sütunlarını başlık, tarih ve alanla eşleyip örnek satırları görebilirim. Hatalı satırları düzeltip yalnız onları tekrar aktarabilirim.
 
-- [ ] **AG-C · Yedekten seçilen kayıtları ekleriyle kurtar** (AG6) —
+- [ ] **AG-C · Yedekten seçilen kayıtları ekleriyle kurtar** —
   Doğrulanan yedekten tek proje veya kaydı ilişkili ekleriyle seçebilirim. Kimlik çakışmasında ayrı kopya oluşturabilir veya mevcut kaydı koruyabilirim.
 
-- [ ] **AG-D · Cihaz değişiminde geri yükleme sonrası eksikleri göster** (AG7) —
+- [ ] **AG-D · Cihaz değişiminde geri yükleme sonrası eksikleri göster** —
   Yeni cihazda geri yükleme sonrası eksik izinleri, yeniden bağlanacak klasörleri ve kurulabilen alarmları görebilirim. Eksik erişim yerel kullanımı engellemez.
 
-- [ ] **AG-E · Tek alanı özel bağlantıları koruyarak dışa aktar** (AG8) —
+- [ ] **AG-E · Tek alanı özel bağlantıları koruyarak dışa aktar** —
   Seçtiğim alanı görevler, notlar ve isteğe bağlı eklerle dışa aktarabilirim. Bağlantılı başka alanlardaki özel kayıtlar açık onay olmadan eklenmez.
 
 - [ ] **AG-F · İzinleri ve dış veri bağlantılarını tek yerden yönet** —

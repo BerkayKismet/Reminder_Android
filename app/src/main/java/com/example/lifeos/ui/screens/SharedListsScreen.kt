@@ -38,6 +38,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -79,6 +80,7 @@ fun SharedListsScreen(
     onArchiveList: (Long) -> Unit,
     onRenewInvite: (Long) -> Unit,
     onOpenTask: (Task) -> Unit,
+    onShoppingComplete: (Long, Boolean) -> Unit,
     modifier: Modifier = Modifier,
     syncOptInEnabled: Boolean = false,
     lastG1SyncAtEpochMillis: Long? = null,
@@ -86,7 +88,9 @@ fun SharedListsScreen(
     var showCreate by remember { mutableStateOf(value = false) }
     var showJoin by remember { mutableStateOf(value = false) }
     var accessListId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var calendarListId by rememberSaveable { mutableStateOf<Long?>(null) }
     var detailListId by remember { mutableStateOf<Long?>(null) }
+    var shoppingListId by rememberSaveable { mutableStateOf<Long?>(null) }
     var assignmentTaskId by rememberSaveable { mutableStateOf<Long?>(null) }
     var memberFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var today by remember { mutableStateOf(LocalDate.now()) }
@@ -122,9 +126,9 @@ fun SharedListsScreen(
     val savePackage = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         uri?.let { packageViewModel.save(it.toString()) }
     }
-    LaunchedEffect(transfer.preview, transfer.message, editingAssignment) {
+    LaunchedEffect(transfer.preview, transfer.message, editingAssignment, shoppingListId) {
         val message = transfer.message
-        if (transfer.preview == null && editingAssignment == null && message != null) {
+        if (transfer.preview == null && editingAssignment == null && shoppingListId == null && message != null) {
             snackbar.showSnackbar(context.getString(message))
             packageViewModel.clearMessage()
         }
@@ -242,7 +246,12 @@ fun SharedListsScreen(
                         list = list,
                         activity = activity,
                         onOpen = { detailListId = list.id },
+                        onShopping = {
+                            packageViewModel.clearMessage()
+                            shoppingListId = list.id
+                        },
                         onShare = { packageViewModel.prepare(list.id) },
+                        onCalendar = { calendarListId = list.id },
                         shareEnabled = !transfer.busy,
                         onArchive = { onArchiveList(list.id) },
                         onManageAccess = { accessListId = list.id },
@@ -250,6 +259,14 @@ fun SharedListsScreen(
                     )
                 }
             }
+        }
+    }
+
+    sharedLists.firstOrNull {
+        it.id == calendarListId && !it.isArchived && !it.sharingPaused && it.sharingId != null
+    }?.let { list ->
+        key(list.id, list.sharingId) {
+            FamilyCalendarDialog(list = list, onDismiss = { calendarListId = null })
         }
     }
 
@@ -314,6 +331,22 @@ fun SharedListsScreen(
                 },
             )
         }
+    sharedLists.firstOrNull { it.id == shoppingListId }?.let { list ->
+        key(list.id) {
+            ShoppingListDialog(
+                list = list,
+                linkedTasks = linkedTasksBySharedListId[list.id].orEmpty(),
+                state = transfer,
+                viewModel = packageViewModel,
+                onComplete = onShoppingComplete,
+                onCreated = { shoppingListId = it },
+                onClose = {
+                    packageViewModel.clearMessage()
+                    shoppingListId = null
+                },
+            )
+        }
+    }
     detailListId?.let { id ->
         val list = sharedLists.find { it.id == id }
         if (list != null) {
@@ -478,6 +511,8 @@ private fun SharedListRow(
     activity: SharedListActivity?,
     onOpen: () -> Unit,
     onShare: () -> Unit,
+    onShopping: () -> Unit,
+    onCalendar: () -> Unit,
     shareEnabled: Boolean,
     onArchive: () -> Unit,
     onManageAccess: () -> Unit,
@@ -563,7 +598,14 @@ private fun SharedListRow(
                     )
                 }
             }
+            TextButton(onClick = onShopping, enabled = shareEnabled) {
+                Text(stringResource(R.string.shopping_open))
+            }
             if (!list.sharingPaused) {
+                TextButton(onClick = onCalendar, enabled = shareEnabled && list.sharingId != null) {
+                    Text(stringResource(R.string.family_calendar_title))
+                }
+                if (list.sharingId == null) Text(stringResource(R.string.family_calendar_share_list_first))
                 TextButton(onClick = onShare, enabled = shareEnabled) {
                     Text(stringResource(R.string.shared_list_package_share))
                 }

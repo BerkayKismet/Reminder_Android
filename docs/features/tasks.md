@@ -17,6 +17,12 @@
 - **GTD**: `inbox` / `next` / `waiting` / `someday` (scheduled = NEXT veya WAITING)
 - Görev bağımlılığı: `blockedByTaskId` (engellenen tamamlamada uyarı)
 
+## Erişilebilir görev işlemleri
+
+- Plan’daki görev satırı durumu, tarihi ve alt görev ilerlemesini metinle gösterir. TalkBack, görev başlığına odaklandığında bu bilgileri aynı odakta okur. Alt görev onay kutularına ayrı ayrı ulaşabilirsin.
+- **Görev işlemleri** menüsünden görevi tamamlayabilir, yeniden açabilir veya bu akşama bırakabilirsin. Elle sıralama etkinse aynı menüde **Yukarı taşı** ve **Aşağı taşı** seçenekleri görünür. İlk veya son satırda yalnızca mümkün olan yön sunulur.
+- Görev formunda **İptal** ve **Ekle** ya da **Kaydet** işlemlerine aşağı kaydırarak ulaşabilirsin. Dar alanda işlem düğmeleri alt satıra geçer.
+
 ## Hızlı ekleme ve paylaşım
 
 - Hızlı ekleme (doğal dil + sesli: `yarın 15:00 doktor`, `alışkanlık su`, `eve gelince süt`, `@anne ara`)

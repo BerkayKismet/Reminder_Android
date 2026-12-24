@@ -146,6 +146,15 @@ class SettingsViewModel @Inject constructor(
                 setHealthConnectEnabled(action.enabled)
             is SettingsUserAction.SetOnboardingCompleted ->
                 launch { userPreferencesRepository.setOnboardingCompleted(action.completed) }
+            is SettingsUserAction.SetTodaySectionOrder -> launch {
+                val saved = try {
+                    userPreferencesRepository.setTodaySectionOrder(action.sections)
+                    true
+                } catch (_: java.io.IOException) {
+                    false
+                }
+                action.onSaved(saved)
+            }
             is SettingsUserAction.SetMoreFavorites ->
                 launch { userPreferencesRepository.setMoreFavorites(action.tools) }
             is SettingsUserAction.MuteBackupReminder ->

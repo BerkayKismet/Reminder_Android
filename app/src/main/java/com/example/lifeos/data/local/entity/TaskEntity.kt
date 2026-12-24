@@ -132,6 +132,7 @@ data class TaskEntity(
     val personCommitment: String? = null,
     val sharedAssignmentJson: String? = null,
     val sharedRowReceivedAt: Long? = null,
+    val shoppingItemJson: String? = null,
     val mutedPlanningSuggestion: String? = null,
     val repeatOptions: String? = null,
     val notebookId: Long? = null,

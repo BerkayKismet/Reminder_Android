@@ -10,6 +10,7 @@ data class SharedListPackage(
         val title: String,
         val isCompleted: Boolean,
         val assignment: SharedTaskAssignment? = null,
+        val shoppingItem: ShoppingItem? = null,
     )
 
     init {
@@ -17,7 +18,7 @@ data class SharedListPackage(
         require(displayName.isNotBlank() && displayName.length <= MAX_TEXT_LENGTH)
         require(rows.size <= MAX_ROWS)
         require(rows.all { it.title.isNotBlank() && it.title.length <= MAX_TEXT_LENGTH })
-        require(revisions != null || rows.none { it.assignment != null })
+        require(revisions != null || rows.none { it.assignment != null || it.shoppingItem != null })
         revisions?.let { versions ->
             require(versions.size <= MAX_REVISIONS)
             require(versions.map { it.rowId }.toSet().size == versions.size)
@@ -33,7 +34,7 @@ data class SharedListPackage(
 
         fun fromList(list: SharedList, tasks: List<Task>): SharedListPackage {
             require(!list.isArchived && list.id > 0)
-            return SharedListPackage(newSharedListId(), list.displayName, shareableRows(list, tasks).values.map { it.copy(assignment = null) })
+            return SharedListPackage(newSharedListId(), list.displayName, shareableRows(list, tasks).values.map { it.copy(assignment = null, shoppingItem = null) })
         }
 
         fun isShareableTask(task: Task): Boolean =
@@ -45,6 +46,6 @@ data class SharedListPackage(
             tasks.asSequence()
                 .filter { it.sharedListId == list.id && isShareableTask(it) }
                 .sortedWith(compareBy(Task::manualOrder, Task::id))
-                .associate { it.id to Row(it.title, it.isCompleted, it.sharedAssignment) }
+                .associate { it.id to Row(it.title, it.isCompleted, it.sharedAssignment, it.shoppingItem) }
     }
 }

@@ -446,7 +446,7 @@ interface TaskDao {
     @Query("UPDATE tasks SET sharedAssignmentJson = :assignment WHERE id = :taskId")
     suspend fun updateSharedAssignment(taskId: Long, assignment: String?)
 
-    @Query("UPDATE tasks SET sharedListId = NULL, sharedAssignmentJson = NULL, sharedRowReceivedAt = NULL WHERE sharedListId = :sharedListId")
+    @Query("UPDATE tasks SET sharedListId = NULL, sharedAssignmentJson = NULL, shoppingItemJson = NULL, sharedRowReceivedAt = NULL WHERE sharedListId = :sharedListId")
     suspend fun clearSharedListLinks(sharedListId: Long)
 
     @Query("UPDATE tasks SET projectId = NULL WHERE projectId = :projectId")

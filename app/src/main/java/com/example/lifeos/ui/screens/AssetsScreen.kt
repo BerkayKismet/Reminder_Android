@@ -1,8 +1,12 @@
 package com.example.lifeos.ui.screens
 
+import android.content.ActivityNotFoundException
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -37,13 +43,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.lifeos.R
+import com.example.lifeos.domain.InventoryBoxLabel
+import com.example.lifeos.domain.searchInventory
+import com.example.lifeos.platform.attachment.InventoryQr
+import kotlinx.coroutines.launch
 import com.example.lifeos.domain.model.Attachment
 import com.example.lifeos.domain.model.Asset
 import com.example.lifeos.domain.model.AssetType
@@ -66,6 +78,7 @@ fun AssetsScreen(
     linkedNotes: (Long) -> List<Task> = { emptyList() },
     linkedAttachments: (Long) -> List<Attachment> = { emptyList() },
     onOpenNote: (Task) -> Unit = onOpenTask,
+    onAddPhoto: (Long, Uri) -> Unit,
     topicHistory: (@Composable (Long, (Task) -> Unit) -> Unit)? = null,
 ) {
     var editing by remember { mutableStateOf<Asset?>(null) }
@@ -73,6 +86,52 @@ fun AssetsScreen(
     var detailAssetId by rememberSaveable { mutableStateOf(initialRecordId) }
     var billForAssetId by remember { mutableStateOf<Long?>(null) }
     var showBillDialog by remember { mutableStateOf(value = false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var selectedBoxId by rememberSaveable { mutableStateOf<String?>(null) }
+    var exportBoxId by rememberSaveable { mutableStateOf<String?>(null) }
+    var photoAssetId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var statusRes by rememberSaveable { mutableStateOf<Int?>(null) }
+    val resolver = LocalContext.current.contentResolver
+    val scope = rememberCoroutineScope()
+    val matches = assets.searchInventory(query, selectedBoxId)
+    val locations = matches.groupBy { Triple(it.roomName, it.boxName, it.boxLabelId) }
+        .entries.sortedWith(compareBy({ it.key.first.orEmpty() }, { it.key.second.orEmpty() }))
+
+    val photos = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val id = photoAssetId
+        photoAssetId = null
+        if (uri != null && id != null) onAddPhoto(id, uri)
+    }
+
+    fun openBox(code: String?) {
+        val id = code?.let(InventoryBoxLabel::idFrom)
+        if (id == null || assets.searchInventory("", id).isEmpty()) {
+            selectedBoxId = null
+            statusRes = R.string.inventory_qr_missing
+            return
+        }
+        query = ""
+        selectedBoxId = id
+        statusRes = null
+    }
+
+    val qrCamera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { image ->
+        if (image != null) scope.launch { openBox(InventoryQr.readCameraPreview(image)) }
+    }
+    val qrImage = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch { openBox(InventoryQr.readImage(resolver, uri)) }
+    }
+    val qrPdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        val id = exportBoxId
+        exportBoxId = null
+        if (uri != null && id != null) scope.launch {
+            statusRes = if (InventoryQr.writePdf(resolver, uri, id)) {
+                R.string.inventory_qr_saved
+            } else {
+                R.string.inventory_qr_save_failed
+            }
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -105,44 +164,88 @@ fun AssetsScreen(
             )
         },
     ) { innerPadding ->
-        if (assets.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                EmptyState(
-                    title = stringResource(R.string.assets_empty),
-                    subtitle = stringResource(R.string.assets_empty_hint),
-                    icon = Icons.Outlined.Inventory2,
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = {
+                        query = it
+                        selectedBoxId = null
+                        statusRes = null
+                    },
+                    label = { Text(stringResource(R.string.inventory_search)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
                 )
+                FlowRow {
+                    TextButton(onClick = {
+                        try {
+                            qrCamera.launch(null)
+                        } catch (_: ActivityNotFoundException) {
+                            statusRes = R.string.inventory_qr_camera_missing
+                        }
+                    }) {
+                        Text(stringResource(R.string.inventory_qr_camera))
+                    }
+                    TextButton(onClick = { qrImage.launch(arrayOf("image/*")) }) {
+                        Text(stringResource(R.string.inventory_qr_image))
+                    }
+                    if (selectedBoxId != null) {
+                        TextButton(onClick = { selectedBoxId = null }) {
+                            Text(stringResource(R.string.inventory_all))
+                        }
+                    }
+                }
+                statusRes?.let { Text(stringResource(it)) }
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(assets, key = Asset::id) { asset ->
+            if (assets.isEmpty()) {
+                item {
+                    EmptyState(
+                        title = stringResource(R.string.assets_empty),
+                        subtitle = stringResource(R.string.assets_empty_hint),
+                        icon = Icons.Outlined.Inventory2,
+                    )
+                }
+            } else if (matches.isEmpty()) {
+                item { Text(stringResource(R.string.inventory_no_results)) }
+            }
+            locations.forEach { (location, group) ->
+                val (room, box, boxId) = location
+                item {
+                    Text(
+                        text = listOfNotNull(room, box).joinToString(" / ")
+                            .ifEmpty { stringResource(R.string.inventory_unplaced) },
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    if (boxId != null) {
+                        TextButton(onClick = {
+                            exportBoxId = boxId
+                            qrPdf.launch("LifeOS-QR.pdf")
+                        }) {
+                            Text(stringResource(R.string.inventory_qr_pdf))
+                        }
+                    }
+                }
+                items(group, key = Asset::id) { asset ->
                     AssetRow(
                         asset = asset,
                         onClick = { detailAssetId = asset.id },
                         onEdit = { editing = asset },
                         onArchive = { onArchiveAsset(asset.id) },
-                        onCreateMaintenance = {
-                            onCreateMaintenanceReminder(asset.id)
-                        },
+                        onCreateMaintenance = { onCreateMaintenanceReminder(asset.id) },
                     ) {
                         billForAssetId = asset.id
                         showBillDialog = true
                     }
                 }
-                item { Spacer(modifier = Modifier.height(24.dp)) }
             }
+            item { Spacer(modifier = Modifier.height(24.dp)) }
         }
     }
 
@@ -174,6 +277,15 @@ fun AssetsScreen(
                 emptyLabel = stringResource(R.string.asset_linked_tasks_empty),
                 tasks = linked,
                 historyContent = {
+                    asset.roomName?.let { Text(stringResource(R.string.inventory_room_value, it)) }
+                    asset.boxName?.let { Text(stringResource(R.string.inventory_box_value, it)) }
+                    asset.serialNumber?.let { Text(stringResource(R.string.inventory_serial_value, it)) }
+                    TextButton(onClick = {
+                        photoAssetId = asset.id
+                        photos.launch(arrayOf("image/*"))
+                    }) {
+                        Text(stringResource(R.string.inventory_add_photo))
+                    }
                     topicHistory?.invoke(asset.id) {
                         detailAssetId = null
                         onOpenNote(it)
@@ -322,6 +434,9 @@ private fun UpsertAssetDialog(
         mutableStateOf(initial?.assetType ?: AssetType.OTHER)
     }
     var notes by remember(initial?.id) { mutableStateOf(initial?.notes.orEmpty()) }
+    var room by rememberSaveable(initial?.id) { mutableStateOf(initial?.roomName.orEmpty()) }
+    var box by rememberSaveable(initial?.id) { mutableStateOf(initial?.boxName.orEmpty()) }
+    var serial by rememberSaveable(initial?.id) { mutableStateOf(initial?.serialNumber.orEmpty()) }
     var nextMaintenance by remember(initial?.id) {
         mutableStateOf(initial?.nextMaintenanceAt?.toString().orEmpty())
     }
@@ -338,11 +453,35 @@ private fun UpsertAssetDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text(stringResource(R.string.asset_name_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = room,
+                    onValueChange = { room = it },
+                    label = { Text(stringResource(R.string.inventory_room)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = box,
+                    onValueChange = { box = it },
+                    label = { Text(stringResource(R.string.inventory_box)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = serial,
+                    onValueChange = { serial = it },
+                    label = { Text(stringResource(R.string.inventory_serial)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -393,6 +532,9 @@ private fun UpsertAssetDialog(
                         (initial ?: Asset(displayName = trimmed)).copy(
                             displayName = trimmed,
                             assetType = assetType,
+                            roomName = room,
+                            boxName = box,
+                            serialNumber = serial,
                             notes = notes.trim().takeIf { it.isNotEmpty() },
                             nextMaintenanceAt = parsedDate,
                             maintenanceEveryDays = everyDays.toIntOrNull()?.takeIf { it > 0 },

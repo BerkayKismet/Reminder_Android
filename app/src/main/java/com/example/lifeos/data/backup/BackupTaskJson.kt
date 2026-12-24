@@ -12,6 +12,7 @@ import com.example.lifeos.domain.model.HabitUnit
 import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.data.mapper.SharedTaskAssignmentJson
+import com.example.lifeos.data.mapper.ShoppingItemJson
 import com.example.lifeos.domain.model.PersonCommitmentKind
 import com.example.lifeos.domain.model.RepeatType
 import com.example.lifeos.domain.model.SubTask
@@ -42,6 +43,7 @@ internal object BackupTaskJson {
                         decisionNote = obj.optJSONObject("decisionNote")?.let(DecisionNoteJson::fromJson),
                         decisionSourceId = obj.optLong("decisionSourceId").takeIf { it > 0 },
                         personCommitment = PersonCommitmentKind.fromStorage(obj.optString("personCommitment")),
+                        shoppingItem = obj.optJSONObject("shoppingItem")?.let(ShoppingItemJson::decode),
                         sharedAssignment = obj.optJSONObject("sharedAssignment")
                             ?.let { SharedTaskAssignmentJson.decode(it.toString()) },
                         sharedRowReceivedAt = obj.optLong("sharedRowReceivedAt").takeIf { it > 0 },
@@ -173,6 +175,7 @@ internal object BackupTaskJson {
             .put("decisionSourceId", task.decisionSourceId)
             .put("workPartSourceId", task.workPartSourceId)
             .put("personCommitment", task.personCommitment?.name)
+            .put("shoppingItem", task.shoppingItem?.let(ShoppingItemJson::encode))
             .put("sharedAssignment", task.sharedAssignment?.let(SharedTaskAssignmentJson::encode))
             .put("sharedRowReceivedAt", task.sharedRowReceivedAt)
             .put("mutedPlanningSuggestion", task.mutedPlanningSuggestion)

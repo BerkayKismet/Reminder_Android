@@ -93,6 +93,19 @@ fun TaskList(
         }
     }
 
+    fun moveTask(from: Int, to: Int) {
+        displayTasks = displayTasks.toMutableList().apply { add(to, removeAt(from)) }
+    }
+
+    fun moveTaskFromMenu(taskId: Long, offset: Int) {
+        val from = displayTasks.indexOfFirst { it.id == taskId }
+        val to = from + offset
+        if (from >= 0 && to in displayTasks.indices) {
+            moveTask(from, to)
+            onReorder(displayTasks.map(Task::id))
+        }
+    }
+
     val content: @Composable () -> Unit = {
         Column(
             modifier = if (useCard) {
@@ -193,10 +206,10 @@ fun TaskList(
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier
                                                 .padding(end = 4.dp)
-                                                .pointerInput(displayTasks, index) {
+                                                .pointerInput(tasks, task.id) {
                                                     detectVerticalDragGestures(
                                                         onDragStart = {
-                                                            draggingIndex = index
+                                                            draggingIndex = displayTasks.indexOfFirst { it.id == task.id }
                                                         },
                                                         onVerticalDrag = { change, dragAmount ->
                                                             change.consume()
@@ -212,15 +225,7 @@ fun TaskList(
                                                                         displayTasks.lastIndex,
                                                                     )
                                                                 if (to != from) {
-                                                                    displayTasks =
-                                                                        displayTasks
-                                                                            .toMutableList()
-                                                                            .apply {
-                                                                                add(
-                                                                                    to,
-                                                                                    removeAt(from),
-                                                                                )
-                                                                            }
+                                                                    moveTask(from, to)
                                                                     draggingIndex = to
                                                                     dragOffsetY -=
                                                                         (to - from) * itemHeightPx
@@ -274,6 +279,16 @@ fun TaskList(
                                         },
                                         categories = categories,
                                         modifier = Modifier.weight(1f),
+                                        onMoveUp = if (reorderEnabled && index > 0) {
+                                            { moveTaskFromMenu(task.id, -1) }
+                                        } else {
+                                            null
+                                        },
+                                        onMoveDown = if (reorderEnabled && index < displayTasks.lastIndex) {
+                                            { moveTaskFromMenu(task.id, 1) }
+                                        } else {
+                                            null
+                                        },
                                     )
                                 }
                             }

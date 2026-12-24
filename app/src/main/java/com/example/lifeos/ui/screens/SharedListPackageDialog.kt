@@ -151,9 +151,12 @@ private fun SharedListOption(label: String, selected: Boolean, busy: Boolean, on
 @Composable
 private fun rowLabel(row: SharedListPackage.Row?): String {
     if (row == null) return stringResource(R.string.shared_list_merge_deleted)
+    val product = row.shoppingItem?.let { item ->
+        listOf(row.title, shoppingAmount(item), item.aisle).filter { it.isNotBlank() }.joinToString(" · ")
+    } ?: row.title
     val title = stringResource(
         if (row.isCompleted) R.string.shared_list_package_row_done else R.string.shared_list_package_row_open,
-        row.title,
+        product,
     )
     val assignment = row.assignment ?: return title
     val details = if (assignment.startWeek == null) {

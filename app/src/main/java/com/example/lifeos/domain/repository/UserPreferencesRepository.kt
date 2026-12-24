@@ -7,6 +7,7 @@ import com.example.lifeos.domain.model.CalendarConflictPolicy
 import com.example.lifeos.domain.model.MoreTool
 import com.example.lifeos.domain.model.SyncCarrier
 import com.example.lifeos.domain.model.ThemeMode
+import com.example.lifeos.domain.model.TodaySection
 import com.example.lifeos.domain.model.UserPreferences
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
@@ -52,6 +53,7 @@ interface UserPreferencesRepository {
     suspend fun setHealthConnectEnabled(enabled: Boolean)
     suspend fun setOnboardingCompleted(completed: Boolean)
     suspend fun setMoreFavorites(tools: List<MoreTool>)
+    suspend fun setTodaySectionOrder(sections: List<TodaySection>)
     suspend fun setLastBackupAtEpochMillis(epochMillis: Long?)
     suspend fun setBackupReminderMutedUntilEpochMillis(epochMillis: Long?)
     suspend fun setEveningWindDownDismissedEpochDay(epochDay: Long?)

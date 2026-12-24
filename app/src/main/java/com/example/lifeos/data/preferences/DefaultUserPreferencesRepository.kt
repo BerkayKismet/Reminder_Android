@@ -19,6 +19,7 @@ import com.example.lifeos.domain.model.CalendarConflictPolicy
 import com.example.lifeos.domain.model.MoreTool
 import com.example.lifeos.domain.model.SyncCarrier
 import com.example.lifeos.domain.model.ThemeMode
+import com.example.lifeos.domain.model.TodaySection
 import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.domain.repository.UserPreferencesRepository
 import com.example.lifeos.domain.sync.SyncCheckpointStore
@@ -112,6 +113,7 @@ class DefaultUserPreferencesRepository @Inject constructor(
             healthConnectEnabled = prefs[Keys.HEALTH_CONNECT_ENABLED] ?: false,
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
             moreFavorites = MoreTool.decodeFavorites(prefs[Keys.MORE_FAVORITES]),
+            todaySectionOrder = TodaySection.decodeOrder(prefs[Keys.TODAY_SECTION_ORDER]),
             lastBackupAtEpochMillis = prefs[Keys.LAST_BACKUP_AT]?.takeIf { it > 0L },
             backupReminderMutedUntilEpochMillis =
                 prefs[Keys.BACKUP_REMINDER_MUTED_UNTIL]?.takeIf { it > 0L },
@@ -379,6 +381,16 @@ class DefaultUserPreferencesRepository @Inject constructor(
         context.dataStore.edit { it[Keys.ONBOARDING_COMPLETED] = completed }
     }
 
+    override suspend fun setTodaySectionOrder(sections: List<TodaySection>) {
+        context.dataStore.edit { prefs ->
+            if (sections == TodaySection.defaultOrder) {
+                prefs.remove(Keys.TODAY_SECTION_ORDER)
+            } else {
+                prefs[Keys.TODAY_SECTION_ORDER] = TodaySection.encodeOrder(sections)
+            }
+        }
+    }
+
     override suspend fun setMoreFavorites(tools: List<MoreTool>) {
         context.dataStore.edit { prefs ->
             prefs[Keys.MORE_FAVORITES] = tools.distinct().take(MoreTool.MAX_FAVORITES)
@@ -470,6 +482,7 @@ class DefaultUserPreferencesRepository @Inject constructor(
         val HEALTH_CONNECT_ENABLED = booleanPreferencesKey("health_connect_enabled")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val MORE_FAVORITES = stringPreferencesKey("more_favorites")
+        val TODAY_SECTION_ORDER = stringPreferencesKey("today_section_order")
         val LAST_BACKUP_AT = longPreferencesKey("last_backup_at")
         val BACKUP_REMINDER_MUTED_UNTIL =
             longPreferencesKey("backup_reminder_muted_until")

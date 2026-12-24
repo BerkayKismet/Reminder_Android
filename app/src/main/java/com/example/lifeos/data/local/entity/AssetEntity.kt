@@ -34,4 +34,8 @@ data class AssetEntity(
     val categoryId: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val isArchived: Boolean = false,
+    val roomName: String? = null,
+    val boxName: String? = null,
+    val serialNumber: String? = null,
+    val boxLabelId: String? = null,
 )

@@ -73,6 +73,7 @@ internal class FakeUserPreferencesRepository(
     override suspend fun setHealthConnectEnabled(enabled: Boolean) = Unit
     override suspend fun setOnboardingCompleted(completed: Boolean) = Unit
     override suspend fun setMoreFavorites(tools: List<com.example.lifeos.domain.model.MoreTool>) = Unit
+    override suspend fun setTodaySectionOrder(sections: List<com.example.lifeos.domain.model.TodaySection>) = Unit
     override suspend fun setLastBackupAtEpochMillis(epochMillis: Long?) = Unit
     override suspend fun setBackupReminderMutedUntilEpochMillis(epochMillis: Long?) = Unit
     override suspend fun setEveningWindDownDismissedEpochDay(epochDay: Long?) = Unit

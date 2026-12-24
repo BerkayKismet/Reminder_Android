@@ -2,6 +2,18 @@ package com.example.lifeos.data.repository
 
 import android.content.Context
 import androidx.core.net.toUri
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.example.lifeos.data.backup.FamilyCalendarJson
+import com.example.lifeos.domain.model.BusyMinutes
+import com.example.lifeos.domain.model.FamilyCalendar
+import com.example.lifeos.domain.model.FamilyCalendarDay
+import com.example.lifeos.domain.model.FamilyCalendarResponse
+import com.example.lifeos.domain.repository.FamilyCalendarRepository
+import java.time.Instant
+import kotlinx.coroutines.flow.first
+import org.json.JSONObject
 import androidx.room.withTransaction
 import com.example.lifeos.data.backup.SharedListPackageJson
 import com.example.lifeos.data.local.TaskDatabase
@@ -10,6 +22,7 @@ import com.example.lifeos.data.local.entity.SharedListEntity
 import com.example.lifeos.data.mapper.SharedListAccessJson
 import com.example.lifeos.data.mapper.SharedListRevisionJson
 import com.example.lifeos.data.mapper.SharedTaskAssignmentJson
+import com.example.lifeos.data.mapper.ShoppingItemJson
 import com.example.lifeos.data.mapper.toDomain
 import com.example.lifeos.data.mapper.toEntity
 import com.example.lifeos.domain.SharedListInviteCode
@@ -45,11 +58,82 @@ class SafSharedListPackageRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val database: TaskDatabase,
     private val createSharedList: CreateSharedListUseCase,
-) : SharedListPackageRepository {
+) : SharedListPackageRepository, FamilyCalendarRepository {
     private val lists get() = database.sharedListDao()
     private val tasks get() = database.taskDao()
 
     private val sending = Mutex()
+    private val calendar = PreferenceDataStoreFactory.create {
+        context.noBackupFilesDir.resolve("family_calendar.preferences_pb")
+    }
+
+    override suspend fun responses(listId: Long, day: FamilyCalendarDay): List<FamilyCalendarResponse> =
+        sending.withLock {
+            val sharingId = calendarSharingId(listId)
+            decodeCalendar(calendar.data.first()[calendarKey(sharingId, day)])
+        }
+
+    override suspend fun receive(listId: Long, day: FamilyCalendarDay, uri: String): Boolean =
+        withContext(Dispatchers.IO) {
+            val stream = checkNotNull(context.contentResolver.openInputStream(uri.toUri()))
+            val bytes = stream.use { it.readNBytes(FamilyCalendarJson.MAX_BYTES + 1) }
+            require(bytes.size <= FamilyCalendarJson.MAX_BYTES)
+            val incoming = FamilyCalendarJson.decode(JSONObject(bytes.decodeToString()))
+            sending.withLock {
+                require(incoming.sharingId == calendarSharingId(listId) && incoming.day == day)
+                storeCalendarResponse(incoming)
+            }
+        }
+
+    override suspend fun send(
+        listId: Long,
+        sharingId: String,
+        day: FamilyCalendarDay,
+        member: String,
+        busy: List<BusyMinutes>,
+        uri: String,
+    ) = withContext(Dispatchers.IO) {
+        sending.withLock {
+            check(sharingId == calendarSharingId(listId))
+            val response = FamilyCalendarResponse(
+                sharingId, day, member, Instant.ofEpochMilli(System.currentTimeMillis()), busy,
+            )
+            val bytes = FamilyCalendarJson.encode(response).toString().encodeToByteArray()
+            val stream = checkNotNull(context.contentResolver.openOutputStream(uri.toUri(), "wt"))
+            stream.use { it.write(bytes) }
+            storeCalendarResponse(response)
+        }
+        Unit
+    }
+
+    private suspend fun calendarSharingId(listId: Long): String {
+        val list = checkNotNull(lists.getSharedListById(listId)).toDomain()
+        if (list.isArchived || list.sharingPaused) throw SharedListAccessEndedException()
+        return checkNotNull(list.sharingId).also { checkPackageAccess(it) }
+    }
+
+    private suspend fun storeCalendarResponse(response: FamilyCalendarResponse): Boolean {
+        val key = calendarKey(response.sharingId, response.day)
+        var changed = false
+        calendar.edit { prefs ->
+            val previous = decodeCalendar(prefs[key])
+            val latest = FamilyCalendar.latest(previous, response)
+            if (latest != previous) {
+                require(latest.size <= 100)
+                prefs[key] = JSONArray(latest.map(FamilyCalendarJson::encode)).toString()
+                changed = true
+            }
+        }
+        return changed
+    }
+
+    private fun calendarKey(sharingId: String, day: FamilyCalendarDay) =
+        stringPreferencesKey("$sharingId/${day.date}/${day.zone.id}")
+
+    private fun decodeCalendar(value: String?): List<FamilyCalendarResponse> {
+        val array = JSONArray(value ?: "[]")
+        return List(array.length()) { FamilyCalendarJson.decode(array.getJSONObject(it)) }
+    }
 
     override suspend fun updateAssignment(
         listId: Long,
@@ -193,6 +277,7 @@ class SafSharedListPackageRepository @Inject constructor(
                     val edited = task.copy(
                         title = row.title,
                         isCompleted = row.isCompleted,
+                        shoppingItemJson = row.shoppingItem?.let { ShoppingItemJson.encode(it).toString() },
                         sharedAssignmentJson = row.assignment?.let { SharedTaskAssignmentJson.encode(it).toString() },
                         sharedRowReceivedAt = receivedAt,
                     )
@@ -261,6 +346,7 @@ class SafSharedListPackageRepository @Inject constructor(
                 categoryId = categoryId,
                 sharedListId = listId,
                 sharedAssignment = row.assignment,
+                shoppingItem = row.shoppingItem,
                 sharedRowReceivedAt = receivedAt,
                 manualOrder = order,
                 gtdStatus = GtdStatus.NEXT,

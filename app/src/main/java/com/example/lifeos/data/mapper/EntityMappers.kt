@@ -36,6 +36,7 @@ fun TaskEntity.toDomain(): Task {
         textRevisions = TextRevisionJson.decode(textRevisionsJson),
         decisionNote = DecisionNoteJson.decode(decisionNoteJson),
         personCommitment = PersonCommitmentKind.fromStorage(personCommitment),
+        shoppingItem = shoppingItemJson?.let(ShoppingItemJson::decode),
         sharedAssignment = sharedAssignmentJson?.let(SharedTaskAssignmentJson::decode),
         sharedRowReceivedAt = sharedRowReceivedAt,
         decisionSourceId = decisionSourceId,
@@ -109,6 +110,7 @@ fun Task.toEntity(): TaskEntity {
         textRevisionsJson = TextRevisionJson.encode(textRevisions).toString(),
         decisionNoteJson = DecisionNoteJson.encode(decisionNote),
         personCommitment = personCommitment?.name,
+        shoppingItemJson = shoppingItem?.let { ShoppingItemJson.encode(it).toString() },
         sharedAssignmentJson = sharedAssignment?.let { SharedTaskAssignmentJson.encode(it).toString() },
         sharedRowReceivedAt = sharedRowReceivedAt,
         decisionSourceId = decisionSourceId,
@@ -259,6 +261,10 @@ fun AssetEntity.toDomain(): Asset = Asset(
     categoryId = categoryId,
     createdAt = createdAt,
     isArchived = isArchived,
+    roomName = roomName,
+    boxName = boxName,
+    serialNumber = serialNumber,
+    boxLabelId = boxLabelId,
 )
 
 fun Asset.toEntity(): AssetEntity = AssetEntity(
@@ -271,6 +277,10 @@ fun Asset.toEntity(): AssetEntity = AssetEntity(
     categoryId = categoryId,
     createdAt = createdAt,
     isArchived = isArchived,
+    roomName = roomName,
+    boxName = boxName,
+    serialNumber = serialNumber,
+    boxLabelId = boxLabelId,
 )
 
 fun SharedListEntity.toDomain(): SharedList = SharedList(

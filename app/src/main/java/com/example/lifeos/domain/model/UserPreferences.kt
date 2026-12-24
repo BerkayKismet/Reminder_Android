@@ -82,6 +82,7 @@ data class UserPreferences(
     val moreFavorites: List<MoreTool> = MoreTool.defaultFavorites,
     val dailyDigestCategoryIds: Set<Long> = emptySet(),
     val workAvailability: WorkAvailability = WorkAvailability(),
+    val todaySectionOrder: List<TodaySection> = TodaySection.defaultOrder,
 )
 
 fun UserPreferences.isAwayOn(date: LocalDate): Boolean =

@@ -546,12 +546,14 @@ fun ReminderNavHost(
         }
         entry<AssetsRoute> { key ->
             AssetsScreen(
-                assets = key.recordId?.let { id -> catalog.assets.filter { it.id == id } }
-                    ?: catalog.assets,
+                assets = catalog.assets,
                 linkedTasksByAssetId = taskLinks.byAssetId,
                 linkedNotes = { noteLinks.backlinks(NoteLinkKind.ASSET, it, notesById) },
                 topicHistory = { id, onOpen -> topicHistory(NoteLinkKind.ASSET, id, onOpen) },
                 linkedAttachments = { ownerId -> catalog.attachments.filter { it.assetId == ownerId } },
+                onAddPhoto = { id, uri ->
+                    onAction(TaskUserAction.AddAttachmentFromUri(uri = uri, assetId = id))
+                },
                 onOpenNote = openLinkedRecord,
                 initialRecordId = key.recordId,
                 onBack = dropUnlessResumed { navigator.goBack() },
@@ -571,6 +573,9 @@ fun ReminderNavHost(
                 packageViewModel = hiltViewModel(),
                 sharedLists = catalog.sharedLists,
                 linkedTasksBySharedListId = taskLinks.bySharedListId,
+                onShoppingComplete = { id, checked ->
+                    onAction(TaskUserAction.UpdateTaskCompletion(id, checked))
+                },
                 familyBoard = catalog.familyBoard,
                 syncOptInEnabled = uiState.preferences.syncOptInEnabled,
                 lastG1SyncAtEpochMillis = uiState.preferences.lastG1SyncAtEpochMillis,

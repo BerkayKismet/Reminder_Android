@@ -30,6 +30,7 @@ import com.example.lifeos.data.repository.DefaultJournalRepository
 import com.example.lifeos.data.repository.DefaultNotebookRepository
 import com.example.lifeos.data.backup.SafMarkdownDocumentWriter
 import com.example.lifeos.data.repository.SafSharedListPackageRepository
+import com.example.lifeos.domain.repository.FamilyCalendarRepository
 import com.example.lifeos.domain.repository.SharedListPackageRepository
 import com.example.lifeos.domain.repository.MarkdownDocumentWriter
 import com.example.lifeos.data.repository.DefaultPersonalRoutineRepository
@@ -183,6 +184,9 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindSharedListPackageRepository(impl: SafSharedListPackageRepository): SharedListPackageRepository
+
+    @Binds
+    abstract fun bindFamilyCalendarRepository(impl: SafSharedListPackageRepository): FamilyCalendarRepository
 
     @Binds
     @Singleton
