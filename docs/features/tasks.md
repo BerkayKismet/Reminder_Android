@@ -25,12 +25,12 @@
 
 ## Hızlı ekleme ve paylaşım
 
-- Hızlı ekleme (doğal dil + sesli: `yarın 15:00 doktor`, `alışkanlık su`, `eve gelince süt`, `@anne ara`)
+- Hızlı ekleme alanı Bugün’dedir; gün seçenekleri alana dokununca görünür (doğal dil + sesli: `yarın 15:00 doktor`, `alışkanlık su`, `eve gelince süt`, `@anne ara`)
 - **Türkçe hızlı ekleme** (T4): `Her salı ve perşembe 18.30 yüzme 45 dk` için günler, saat ve süre kaydetmeden chip olarak görünür; istemediğin ipucuna dokununca ifade başlıkta kalır. Süre `estimatedMinutes`, “her …” haftalık tekrara yazılır. Birden çok gün algılandığında seri, bunlardan bugüne denk gelen veya sıradaki en yakın gün için haftalık tekrar olarak oluşturulur.
 - **Çok satırlı ekleme** (T2): yapıştırılan satırlar ayrı işler veya tek kontrol listesi olarak önizlenir; boş satırlar atlanır, hatalı satır metni kaybetmeden düzeltilir
 - **Android paylaşımından yakala** (T3): başka uygulamadan metin, bağlantı veya dosya gönderince düzenlenebilir görev taslağı açılır; dosya okunamazsa metin/başlıkla devam edilebilir
 - Hızlı eklemede **Ayrıntılı düzenle**, girilen metin ve zaman bilgisiyle görev formunu açar. Görev formu türe uygun alanları, tekrar kurallarını ve bağlantıları doğrudan gösterir.
-- QuickAdd **örnek chip’leri** + parse **ne anlaşıldı** chip/snackbar (T4: gün/saat/süre; chip ile geri alma; sessiz yanlış tarih yok); üst barda **arama**
+- QuickAdd parse **ne anlaşıldı** chip/snackbar (T4: gün/saat/süre; chip ile geri alma; sessiz yanlış tarih yok); üst barda **arama**
 
 ## Arama, filtreler ve toplu düzenleme
 

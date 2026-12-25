@@ -348,18 +348,13 @@ internal fun TodayTaskRow(
         if (!task.isCompleted &&
             ((onPostponeThisEvening != null) || (onPostponeTomorrow != null))
         ) {
-            Column(horizontalAlignment = Alignment.End) {
-                onPostponeThisEvening?.let { postponeEvening ->
-                    TextButton(onClick = postponeEvening) {
-                        Text(stringResource(R.string.reschedule_this_evening))
-                    }
-                }
-                onPostponeTomorrow?.let { postponeTomorrow ->
-                    TextButton(onClick = postponeTomorrow) {
-                        Text(stringResource(R.string.reschedule_tomorrow))
-                    }
-                }
-            }
+            TodayMenuButton(
+                contentDescription = stringResource(R.string.task_actions, task.title),
+                actions = listOfNotNull(
+                    onPostponeThisEvening?.let { stringResource(R.string.reschedule_this_evening) to it },
+                    onPostponeTomorrow?.let { stringResource(R.string.reschedule_tomorrow) to it },
+                ),
+            )
         }
     }
 }

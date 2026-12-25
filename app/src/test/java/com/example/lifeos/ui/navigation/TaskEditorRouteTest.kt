@@ -7,6 +7,7 @@ import com.example.lifeos.domain.model.Task
 import com.example.lifeos.ui.HomeTab
 import com.example.lifeos.ui.TaskEditorState
 import com.example.lifeos.ui.TaskUserAction
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -52,6 +53,16 @@ class TaskEditorRouteTest {
 
         assertEquals(TodayRoute, state.currentKey())
         assertEquals(emptyList<TaskUserAction>(), actions)
+    }
+
+    @Test
+    fun newItemDate_usesSelectedDayOnlyOnCalendar() {
+        val today = LocalDate.of(2026, 3, 1)
+        val selected = LocalDate.of(2026, 3, 9)
+
+        assertEquals(selected, newItemDate(CalendarRoute, selected, today))
+        assertEquals(today, newItemDate(TodayRoute, selected, today))
+        assertEquals(today, newItemDate(AreasRoute, selected, today))
     }
 
     @Test

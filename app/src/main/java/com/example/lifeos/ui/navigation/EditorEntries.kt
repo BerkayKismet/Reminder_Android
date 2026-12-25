@@ -27,11 +27,17 @@ import com.example.lifeos.ui.screens.SplitTaskWorkDialog
 import com.example.lifeos.ui.TaskEditorState
 import com.example.lifeos.ui.TaskUiState
 import com.example.lifeos.ui.TaskUserAction
+import java.time.LocalDate
+
+/** Seçili gün yalnız Plan'da görünür; diğer sekmelerden eklenen öğe bugüne yazılır. */
+internal fun newItemDate(topLevelRoute: NavKey, selectedDate: LocalDate, today: LocalDate): LocalDate =
+    if (topLevelRoute == CalendarRoute) selectedDate else today
 
 internal fun EntryProviderScope<NavKey>.editorEntries(
     uiState: TaskUiState,
     editorState: TaskEditorState,
     catalog: CatalogUiState,
+    navigationState: NavigationState,
     navigator: Navigator,
     noteLinkModel: NoteLinksViewModel,
     noteLinks: List<NoteLink>,
@@ -66,7 +72,7 @@ internal fun EntryProviderScope<NavKey>.editorEntries(
             shareCaptureDraft = editorState.shareCaptureDraft,
             restoredDraft = editorState.restoredDraft,
             preferences = uiState.preferences,
-            initialDate = uiState.selectedDate,
+            initialDate = newItemDate(navigationState.topLevelRoute, uiState.selectedDate, LocalDate.now()),
             defaultNotificationTime = uiState.preferences.defaultNotificationTime,
             defaultRemindBeforeMinutes = uiState.preferences.defaultRemindBeforeMinutes,
             defaultCategoryId = uiState.preferences.defaultCategoryId,

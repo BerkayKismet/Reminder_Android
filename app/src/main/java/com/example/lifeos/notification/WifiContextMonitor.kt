@@ -1,5 +1,6 @@
 package com.example.lifeos.notification
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -87,7 +88,7 @@ class WifiContextMonitor @Inject constructor(
         val request = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .build()
-        runCatching {
+        val _ = runCatching {
             // Connections already present at startup are not new connection events.
             existingNetworks.clear()
             existingNetworks.addAll(connectivityManager.allNetworks)
@@ -99,7 +100,7 @@ class WifiContextMonitor @Inject constructor(
     @Synchronized
     private fun unregisterCallback() {
         if (!registered || (connectivityManager == null)) return
-        runCatching { connectivityManager.unregisterNetworkCallback(networkCallback) }
+        val _ = runCatching { connectivityManager.unregisterNetworkCallback(networkCallback) }
         registered = false
         existingNetworks.clear()
         connectedSsids.clear()
@@ -135,18 +136,19 @@ class WifiContextMonitor @Inject constructor(
             }
 
         for (task in matches) {
-            val title = PrivateNotificationCopy.title(context, task)
             val body = PrivateNotificationCopy.contextBody(
                 context,
                 task,
                 ContextReminderBodies.whyLine(context, task, wifiSsid = ssid),
             )
-            contextDelivery.deliver(task, eventMillis, title, body) {
+            contextDelivery.deliver(task, eventMillis) {
                 showWifiNotification(task, body)
             }
         }
     }
 
+    // requestDisplay izni denetler ve SecurityException yakalar.
+    @SuppressLint("MissingPermission")
     private fun showWifiNotification(task: Task, body: String): Boolean {
         NotificationChannels.ensureTaskRemindersChannel(context)
         val taskId = task.id

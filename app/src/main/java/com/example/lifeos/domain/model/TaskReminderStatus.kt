@@ -2,7 +2,7 @@ package com.example.lifeos.domain.model
 
 enum class TaskReminderState { PLANNED, DISPLAY_REQUESTED, SNOOZED, SKIPPED }
 
-enum class TaskReminderReason { PAST_TIME, NOTIFICATIONS_DISABLED, QUIET_HOURS, TASK_INACTIVE }
+enum class TaskReminderReason { PAST_TIME, NOTIFICATIONS_DISABLED, TASK_INACTIVE }
 
 data class TaskReminderStatus(
     val state: TaskReminderState,

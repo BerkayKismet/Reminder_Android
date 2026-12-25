@@ -15,7 +15,7 @@ import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.first
 
 /**
- * Opt-in periyodik G1 sync. Gate kapalı / quiet hours / parola yokken dosya I/O yok.
+ * Opt-in periyodik G1 sync. Gate kapalı / parola yokken dosya I/O yok.
  */
 @HiltWorker
 class G1AutoSyncWorker @AssistedInject constructor(
@@ -37,7 +37,6 @@ class G1AutoSyncWorker @AssistedInject constructor(
             AutoSyncDecision.GATE_CLOSED,
             AutoSyncDecision.MISSING_PASSPHRASE,
             -> Result.success()
-            AutoSyncDecision.QUIET_HOURS -> Result.retry()
             AutoSyncDecision.RUN -> runSync()
         }
     }

@@ -29,29 +29,18 @@ import com.example.lifeos.R
 import com.example.lifeos.domain.model.TodaySection
 
 @Composable
-internal fun TodaySectionOrderControl(
+internal fun TodaySectionOrderDialog(
     order: List<TodaySection>,
     onSave: (List<TodaySection>, (Boolean) -> Unit) -> Unit,
-    modifier: Modifier = Modifier,
+    onClose: () -> Unit,
 ) {
-    var draft by rememberSaveable { mutableStateOf<String?>(null) }
+    var draft by rememberSaveable { mutableStateOf(TodaySection.encodeOrder(order)) }
     var saving by remember { mutableStateOf(false) }
     var saveFailed by rememberSaveable { mutableStateOf(false) }
 
-    TextButton(
-        modifier = modifier,
-        onClick = {
-            saveFailed = false
-            draft = TodaySection.encodeOrder(order)
-        },
-    ) {
-        Text(stringResource(R.string.today_section_order))
-    }
-
-    val encoded = draft ?: return
-    val sections = TodaySection.decodeOrder(encoded)
+    val sections = TodaySection.decodeOrder(draft)
     AlertDialog(
-        onDismissRequest = { if (!saving) draft = null },
+        onDismissRequest = { if (!saving) onClose() },
         title = { Text(stringResource(R.string.today_section_order)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -115,7 +104,7 @@ internal fun TodaySectionOrderControl(
                     onSave(sections) { saved ->
                         saving = false
                         saveFailed = !saved
-                        if (saved) draft = null
+                        if (saved) onClose()
                     }
                 },
             ) {
@@ -123,7 +112,7 @@ internal fun TodaySectionOrderControl(
             }
         },
         dismissButton = {
-            TextButton(onClick = { draft = null }, enabled = !saving) {
+            TextButton(onClick = onClose, enabled = !saving) {
                 Text(stringResource(R.string.cancel))
             }
         },
@@ -136,9 +125,7 @@ private val TodaySection.labelRes: Int
         TodaySection.PLANNING -> R.string.today_section_planning
         TodaySection.NOW -> R.string.today_now_title
         TodaySection.BACKUP -> R.string.today_backup_remind_title
-        TodaySection.QUICK_ACTIONS -> R.string.today_quick_add_label
-        TodaySection.ROUTINES -> R.string.personal_routines
-        TodaySection.PLACE_OUTING -> R.string.place_outing_title
+        TodaySection.TOOLS -> R.string.today_section_tools
         TodaySection.DONE -> R.string.today_done_title
         TodaySection.EVENING -> R.string.evening_wind_down_card_title
         TodaySection.SUMMARY -> R.string.today_load_title
@@ -148,7 +135,6 @@ private val TodaySection.labelRes: Int
         TodaySection.MAINTENANCE -> R.string.today_section_maintenance
         TodaySection.HABITS -> R.string.today_section_habits
         TodaySection.TASKS_AND_EVENTS -> R.string.today_section_tasks_events
-        TodaySection.NOTEBOOKS -> R.string.notebooks_title
         TodaySection.NOTES -> R.string.today_section_notes
         TodaySection.CONTEXT_REMINDERS -> R.string.today_section_context_reminders
     }

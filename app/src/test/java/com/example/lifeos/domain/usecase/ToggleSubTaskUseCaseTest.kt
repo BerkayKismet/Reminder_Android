@@ -33,7 +33,7 @@ class ToggleSubTaskUseCaseTest {
         val result = useCase(task.id, "b", isCompleted = true)
 
         assertTrue(result.task!!.isCompleted)
-        assertTrue(result.task!!.subtasks.all { it.isCompleted })
+        assertTrue(result.task.subtasks.all { it.isCompleted })
     }
 
     @Test
@@ -58,7 +58,7 @@ class ToggleSubTaskUseCaseTest {
         assertFalse(result.task!!.isCompleted)
         assertEquals(
             listOf(false, true),
-            result.task!!.subtasks.map { it.isCompleted },
+            result.task.subtasks.map { it.isCompleted },
         )
     }
 
@@ -100,6 +100,6 @@ class ToggleSubTaskUseCaseTest {
         assertTrue(result.isBlocked)
         assertEquals(blocker.id, result.blockingTasks.single().id)
         assertFalse(result.task!!.isCompleted)
-        assertTrue(result.task!!.subtasks.all { it.isCompleted })
+        assertTrue(result.task.subtasks.all { it.isCompleted })
     }
 }

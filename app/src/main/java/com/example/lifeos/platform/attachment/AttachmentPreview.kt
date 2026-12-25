@@ -9,6 +9,7 @@ import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
+import androidx.core.graphics.createBitmap
 import com.example.lifeos.data.repository.AttachmentFileStore
 import com.example.lifeos.domain.model.Attachment
 import java.io.File
@@ -96,7 +97,7 @@ internal class AttachmentPreviewReader(private val context: Context) {
             if (pageIndex !in 0 until it.pageCount) return AttachmentPreview.Unreadable
             it.openPage(pageIndex).use { page ->
                 val (width, height) = previewSize(page.width, page.height, upscale = true)
-                val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+                val bitmap = createBitmap(width, height).apply {
                     eraseColor(Color.WHITE)
                 }
                 page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)

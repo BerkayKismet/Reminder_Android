@@ -118,13 +118,14 @@ fun MoreScreen(
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            Text(
-                text = stringResource(R.string.more_hub_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            MoreHubSection(title = stringResource(R.string.more_section_frequent)) {
+            MoreHubSection(
+                title = stringResource(R.string.more_section_frequent),
+                trailing = {
+                    TextButton(onClick = { draft = favorites.joinToString(",") { it.name } }) {
+                        Text(stringResource(R.string.more_edit_favorites))
+                    }
+                },
+            ) {
                 favorites.forEach { tool ->
                     val item = tools.getValue(tool)
                     MoreHubItem(
@@ -134,17 +135,16 @@ fun MoreScreen(
                         subtitle = backupSubtitle.takeIf { tool == MoreTool.BACKUP },
                     )
                 }
-                TextButton(onClick = { draft = favorites.joinToString(",") { it.name } }) {
-                    Text(stringResource(R.string.more_edit_favorites))
-                }
             }
 
-            MoreHubSection(title = stringResource(R.string.more_all_tools)) {
-                tools.values.forEach { item ->
+            MoreHubSection(title = stringResource(R.string.more_section_other)) {
+                tools.filterKeys { it !in favorites }.forEach { entry ->
+                    val item = entry.value
                     MoreHubItem(
                         title = stringResource(item.label),
                         icon = item.icon,
                         onClick = item.onClick,
+                        subtitle = backupSubtitle.takeIf { entry.key == MoreTool.BACKUP },
                     )
                 }
             }
@@ -202,15 +202,21 @@ private fun FavoriteEditor(
 @Composable
 private fun MoreHubSection(
     title: String,
+    trailing: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 4.dp),
+            )
+            trailing()
+        }
         AppSurface(contentPadding = 4.dp) {
             content()
         }

@@ -78,8 +78,6 @@ class SettingsViewModel @Inject constructor(
         when (action) {
             is SettingsUserAction.SetThemeMode ->
                 launch { userPreferencesRepository.setThemeMode(action.mode) }
-            is SettingsUserAction.SetUseDynamicColor ->
-                launch { userPreferencesRepository.setUseDynamicColor(action.enabled) }
             is SettingsUserAction.SetDefaultNotificationTime ->
                 launch { userPreferencesRepository.setDefaultNotificationTime(action.time) }
             is SettingsUserAction.SetDefaultRemindBeforeMinutes ->
@@ -106,12 +104,6 @@ class SettingsViewModel @Inject constructor(
             SettingsUserAction.ConfirmSyncPull -> confirmSyncPull()
             SettingsUserAction.CancelSyncPullPreview -> cancelSyncPullPreview()
             SettingsUserAction.CheckSyncConnection -> refreshSyncConnection(notifyUser = true)
-            is SettingsUserAction.SetQuietHoursEnabled ->
-                launch { userPreferencesRepository.setQuietHoursEnabled(action.enabled) }
-            is SettingsUserAction.SetQuietHoursStart ->
-                launch { userPreferencesRepository.setQuietHoursStart(action.time, action.weekend) }
-            is SettingsUserAction.SetQuietHoursEnd ->
-                launch { userPreferencesRepository.setQuietHoursEnd(action.time, action.weekend) }
             is SettingsUserAction.SetDailyDigestEnabled -> setDailyDigestEnabled(action.enabled)
             is SettingsUserAction.SetDailyDigestTime -> setDailyDigestTime(action.time)
             is SettingsUserAction.SetDailyDigestCategorySelected -> launch {
@@ -119,10 +111,6 @@ class SettingsViewModel @Inject constructor(
             }
             is SettingsUserAction.SetLocationRemindersEnabled ->
                 setLocationRemindersEnabled(action.enabled)
-            is SettingsUserAction.SetAwayReturnDate ->
-                launch { userPreferencesRepository.setAwayReturnDate(action.date) }
-            is SettingsUserAction.SetAwayModeEnabled ->
-                launch { userPreferencesRepository.setAwayModeEnabled(action.enabled) }
             is SettingsUserAction.SaveHomeLocation ->
                 savePlace(SavedPlaceKeys.HOME, action.latitude, action.longitude)
             is SettingsUserAction.SaveWorkLocation ->
@@ -144,8 +132,6 @@ class SettingsViewModel @Inject constructor(
             SettingsUserAction.SyncDeviceCalendarNow -> syncDeviceCalendarNow()
             is SettingsUserAction.SetHealthConnectEnabled ->
                 setHealthConnectEnabled(action.enabled)
-            is SettingsUserAction.SetOnboardingCompleted ->
-                launch { userPreferencesRepository.setOnboardingCompleted(action.completed) }
             is SettingsUserAction.SetTodaySectionOrder -> launch {
                 val saved = try {
                     userPreferencesRepository.setTodaySectionOrder(action.sections)
@@ -191,7 +177,7 @@ class SettingsViewModel @Inject constructor(
     private fun setSyncFolderUri(uri: String?) {
         launch {
             if (uri != null) {
-                runCatching { syncSettings.takeFolderPermission(uri) }
+                val _ = runCatching { syncSettings.takeFolderPermission(uri) }
             }
             userPreferencesRepository.setSyncFolderUri(uri)
             syncSettings.rescheduleAutoSync()

@@ -67,9 +67,15 @@ object BackupEnvelope {
             .replace("\"", "\\\"")
 
     private fun readStringField(json: String, key: String): String? {
-        val pattern = Regex("\"${Regex.escape(key)}\"\\s*:\\s*\"((?:\\\\.|[^\\\"])*)\"")
-        val match = pattern.find(json) ?: return null
-        return match.groupValues[1]
+        val opening = Regex("\"${Regex.escape(key)}\"\\s*:\\s*\"").find(json) ?: return null
+        // Değer regex ile eşlenmez: büyük şifreli metinde geri izleme yığını taşar.
+        val start = opening.range.last + 1
+        var end = start
+        while (end < json.length && json[end] != '"') {
+            end += if (json[end] == '\\') 2 else 1
+        }
+        if (end >= json.length) return null
+        return json.substring(start, end)
             .replace("\\\"", "\"")
             .replace("\\\\", "\\")
     }

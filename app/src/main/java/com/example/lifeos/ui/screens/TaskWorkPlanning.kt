@@ -47,7 +47,7 @@ internal fun TodayTaskPlanningSuggestion(
     modifier: Modifier = Modifier,
     workAvailability: WorkAvailability = WorkAvailability(),
 ) {
-    var dismissed by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var dismissed by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val suggestions = remember(tasks) {
         val sourceIds = tasks.mapNotNull(Task::workPartSourceId).toSet()
         tasks.mapNotNull { task ->
@@ -62,7 +62,7 @@ internal fun TodayTaskPlanningSuggestion(
         var splitOpen by rememberSaveable { mutableStateOf(false) }
         var busy by remember { mutableStateOf(false) }
         var failed by rememberSaveable { mutableStateOf(false) }
-        val dismiss = { dismissed = ArrayList(dismissed + "${task.id}:${suggestion.name}") }
+        val dismiss = { dismissed = dismissed + "${task.id}:${suggestion.name}" }
         val finish: (Boolean) -> Unit = { success ->
             busy = false
             failed = !success

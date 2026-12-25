@@ -20,6 +20,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -48,7 +49,7 @@ internal fun InboxProcessingDialog(
     onAction: (TaskUserAction) -> Unit,
     onClose: () -> Unit,
 ) {
-    var skippedIds by rememberSaveable { mutableStateOf(arrayListOf<Long>()) }
+    var skippedIds by rememberSaveable { mutableStateOf(emptyList<Long>()) }
     val remaining = queue.filter { it.id !in skippedIds && it.id != writeState.savedTaskId }
     val task = remaining.firstOrNull()
     if (task == null) {
@@ -74,7 +75,7 @@ internal fun InboxProcessingDialog(
             onSave = { title, description, placement ->
                 onAction(TaskUserAction.ProcessInboxTask(task, title, description, placement))
             },
-            onSkip = { skippedIds = ArrayList(skippedIds + task.id) },
+            onSkip = { skippedIds = skippedIds + task.id },
             onClose = onClose,
         )
     }
@@ -101,7 +102,7 @@ private fun InboxTaskForm(
     var title by rememberSaveable { mutableStateOf(task.title) }
     var description by rememberSaveable { mutableStateOf(task.description) }
     var option by rememberSaveable { mutableStateOf(PlacementOption.PLAN) }
-    var dateDay by rememberSaveable { mutableStateOf(LocalDate.now().toEpochDay()) }
+    var dateDay by rememberSaveable { mutableLongStateOf(LocalDate.now().toEpochDay()) }
     var projectId by rememberSaveable { mutableStateOf(task.projectId) }
     var personId by rememberSaveable { mutableStateOf(task.personId) }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }

@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -59,7 +60,7 @@ internal fun DestinationDialog(
     onConfirm: (Long?) -> Unit,
     message: String? = null,
 ) {
-    var selected by rememberSaveable { mutableStateOf(initialId ?: UNFILED) }
+    var selected by rememberSaveable { mutableLongStateOf(initialId ?: UNFILED) }
     val options = listOf(UNFILED to stringResource(R.string.notebook_unfiled)) + notebooks.map { it.id to it.title }
     val valid = options.any { it.first == selected }
     AlertDialog(

@@ -112,7 +112,7 @@ class ContactsContractGateway @Inject constructor(
                 .toFormatter(),
         )
         formatters.forEach { formatter ->
-            runCatching { return LocalDate.parse(value, formatter) }
+            val _ = runCatching { return LocalDate.parse(value, formatter) }
         }
         return null
     }

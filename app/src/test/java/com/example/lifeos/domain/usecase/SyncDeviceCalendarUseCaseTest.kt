@@ -255,21 +255,15 @@ class SyncDeviceCalendarUseCaseTest {
             windows: List<com.example.lifeos.domain.WorkWindow>?,
         ) = Unit
         override suspend fun setThemeMode(mode: ThemeMode) = Unit
-        override suspend fun setUseDynamicColor(enabled: Boolean) = Unit
         override suspend fun setDefaultNotificationTime(time: LocalTime) = Unit
         override suspend fun setDefaultRemindBeforeMinutes(minutes: Int) = Unit
         override suspend fun setDefaultCategoryId(categoryId: Long?) = Unit
         override suspend fun setSnoozeMinutes(minutes: Int) = Unit
         override suspend fun setAppLockEnabled(enabled: Boolean) = Unit
-        override suspend fun setQuietHoursEnabled(enabled: Boolean) = Unit
-        override suspend fun setQuietHoursStart(time: LocalTime, weekend: Boolean) = Unit
-        override suspend fun setQuietHoursEnd(time: LocalTime, weekend: Boolean) = Unit
         override suspend fun setDailyDigestEnabled(enabled: Boolean) = Unit
         override suspend fun setDailyDigestTime(time: LocalTime) = Unit
         override suspend fun setDailyDigestCategorySelected(categoryId: Long, selected: Boolean) = Unit
         override suspend fun setLocationRemindersEnabled(enabled: Boolean) = Unit
-        override suspend fun setAwayModeEnabled(enabled: Boolean) = Unit
-        override suspend fun setAwayReturnDate(date: java.time.LocalDate?) = Unit
         override suspend fun setSyncOptInEnabled(enabled: Boolean) = Unit
         override suspend fun setSyncCarrier(
             carrier: com.example.lifeos.domain.model.SyncCarrier,
@@ -306,7 +300,6 @@ class SyncDeviceCalendarUseCaseTest {
         override suspend fun setHealthConnectEnabled(enabled: Boolean) {
             state.value = state.value.copy(healthConnectEnabled = enabled)
         }
-        override suspend fun setOnboardingCompleted(completed: Boolean) = Unit
         override suspend fun setMoreFavorites(tools: List<com.example.lifeos.domain.model.MoreTool>) = Unit
         override suspend fun setTodaySectionOrder(sections: List<com.example.lifeos.domain.model.TodaySection>) = Unit
         override suspend fun setLastBackupAtEpochMillis(epochMillis: Long?) = Unit

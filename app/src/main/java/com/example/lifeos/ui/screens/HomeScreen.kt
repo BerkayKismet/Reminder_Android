@@ -27,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import com.example.lifeos.domain.AssistantSuggestionRules
-import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.ui.HomeTab
 import com.example.lifeos.ui.TaskUiState
 import com.example.lifeos.ui.TaskUserAction
@@ -35,11 +34,11 @@ import com.example.lifeos.ui.catalog.CatalogUiState
 import com.example.lifeos.ui.catalog.CatalogUserAction
 import com.example.lifeos.ui.components.QuickAddBar
 import com.example.lifeos.ui.components.SelectionActionBar
-import com.example.lifeos.ui.components.TodaySectionOrderControl
-import com.example.lifeos.ui.components.TodayStarterCard
+import com.example.lifeos.ui.components.TodaySectionOrderDialog
 import com.example.lifeos.ui.journal.JournalUserAction
 import com.example.lifeos.ui.navigation.HomeScreenNavigation
 import com.example.lifeos.ui.settings.SettingsUserAction
+import java.time.LocalDate
 import java.time.LocalTime
 
 @Composable
@@ -59,7 +58,7 @@ fun HomeScreen(
     val dialogs = rememberHomeDialogState()
     val evening = rememberEveningPreparationState(uiState.activeTasks)
     var filtersExpanded by rememberSaveable { mutableStateOf(value = false) }
-    var showStarterExamples by rememberSaveable { mutableStateOf(false) }
+    var showSectionOrder by rememberSaveable { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val listState = rememberLazyListState()
     val fabExpanded by remember {
@@ -68,13 +67,6 @@ fun HomeScreen(
                 (listState.firstVisibleItemScrollOffset < 48)
         }
     }
-    val emptyToday = homeTab == HomeTab.TODAY &&
-        uiState.activeTasks.isEmpty() &&
-        uiState.todayHub.todayJournal == null &&
-        !uiState.filters.archivedOnly
-    val showStarter = homeTab == HomeTab.TODAY &&
-        (emptyToday || !uiState.preferences.onboardingCompleted || showStarterExamples)
-
     ReportDrawn()
 
     HomeDialogs(
@@ -90,6 +82,16 @@ fun HomeScreen(
         onOpenEditTask = navigation.onOpenEditTask,
     )
 
+    if (showSectionOrder) {
+        TodaySectionOrderDialog(
+            order = uiState.preferences.todaySectionOrder,
+            onSave = { sections, onSaved ->
+                onSettingsAction(SettingsUserAction.SetTodaySectionOrder(sections, onSaved))
+            },
+            onClose = { showSectionOrder = false },
+        )
+    }
+
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
@@ -99,7 +101,16 @@ fun HomeScreen(
                 HomeSelectionBar(uiState, catalog, onAction)
             }
         },
-        topBar = { HomeTopBar(homeTab, navigation, onAction) },
+        topBar = {
+            HomeTopBar(
+                homeTab = homeTab,
+                navigation = navigation,
+                activeFilterCount = uiState.filters.activeCount,
+                onToggleFilters = { filtersExpanded = !filtersExpanded },
+                onEditTodaySections = { showSectionOrder = true },
+                onAction = onAction,
+            )
+        },
         floatingActionButton = {
             if (!uiState.selectionMode) {
                 HomeCreateFab(fabExpanded, navigation, onJournalAction)
@@ -121,49 +132,22 @@ fun HomeScreen(
             contentPadding = innerPadding,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            item {
-                HomeSearchAndFilters(
-                    uiState = uiState,
-                    catalog = catalog,
-                    filtersExpanded = filtersExpanded,
-                    onToggleFilters = { filtersExpanded = !filtersExpanded },
-                    onAction = onAction,
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                )
-            }
-
-            if (!uiState.selectionMode) {
-                item { HomeQuickAdd(uiState, onAction) }
-            }
-
-            if (showStarter && !uiState.selectionMode) {
-                item(key = "today_starter") {
-                    TodayStarterCard(
-                        showExamples = showStarterExamples,
-                        onAddTask = {
-                            navigation.onOpenAddKind(LifeItemKind.TASK)
-                            onSettingsAction(SettingsUserAction.SetOnboardingCompleted(true))
-                        },
-                        onShowExamples = { showStarterExamples = true },
-                        onRemoveExamples = {
-                            showStarterExamples = false
-                            onSettingsAction(SettingsUserAction.SetOnboardingCompleted(true))
-                        },
+            if (homeTab == HomeTab.CALENDAR &&
+                (filtersExpanded || uiState.searchQuery.isNotBlank() || uiState.hasNarrowingFilters)
+            ) {
+                item(key = "plan_filters") {
+                    HomeSearchAndFilters(
+                        uiState = uiState,
+                        catalog = catalog,
+                        filtersExpanded = filtersExpanded,
+                        onAction = onAction,
                         modifier = Modifier.padding(horizontal = 20.dp),
                     )
                 }
             }
 
             if (homeTab == HomeTab.TODAY && !uiState.selectionMode) {
-                item(key = "today_section_order") {
-                    TodaySectionOrderControl(
-                        order = uiState.preferences.todaySectionOrder,
-                        onSave = { sections, onSaved ->
-                            onSettingsAction(SettingsUserAction.SetTodaySectionOrder(sections, onSaved))
-                        },
-                        modifier = Modifier.padding(horizontal = 20.dp),
-                    )
-                }
+                item(key = "quick_add") { HomeQuickAdd(uiState, onAction) }
             }
 
             item {
@@ -181,7 +165,7 @@ fun HomeScreen(
                         onOpenNotebooks = onOpenNotebooks,
                     )
 
-                    HomeTab.AREAS -> HomeAreasContent(uiState, catalog, navigation, onAction)
+                    HomeTab.AREAS -> HomeAreasContent(uiState, catalog, navigation)
 
                     HomeTab.CALENDAR -> HomeCalendarContent(uiState, catalog, navigation, onAction)
 
@@ -263,9 +247,8 @@ private fun HomeQuickAdd(uiState: TaskUiState, onAction: (TaskUserAction) -> Uni
                 ),
             )
         },
-        selectedDate = uiState.selectedDate,
+        selectedDate = LocalDate.now(),
         suggestions = suggestions,
-        showExamples = true,
         onApplyRoutine = { slot ->
             onAction(TaskUserAction.ApplyRoutine(slot))
         },

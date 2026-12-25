@@ -7,17 +7,18 @@
 - Route, ilgili ViewModel’i veya üst navigasyon akışının sağladığı state ve aksiyonları kullanır. Yeniden kullanılabilir composable’lara state ve callback geçir.
 - ViewModel ekran durumunu `StateFlow` ile sunar. Görev akışında `TaskUiState` ve `stateIn` + `WhileSubscribed(5_000)` düzenini koru. Flow’ları `collectAsStateWithLifecycle()` ile topla.
 - Görev aksiyonlarını sealed `TaskUserAction` ile `viewModel.onAction(...)` üzerinden işle. Repository erişimini ViewModel veya UseCase üzerinden yap.
+- Görev yazmalarını `launchWrite` ile çalıştır. Yakalanmayan hatayı `guardTaskWrite` kullanıcı mesajına çevirir. Yazma katmanında `runCatching` yerine iptali yeniden fırlatan `runCatchingCancellable` kullan. Geri alma kaydını yalnız yazma başarılı olunca sil.
 - Snackbar mesajını state içinde sealed `TaskUserMessage` olarak tut. UI, `uiState.userMessage` değerini `LaunchedEffect` ile işler ve `stringResource` ile yerelleştirir. Gösterimden sonra `TaskUserAction.UserMessageShown` ile `userMessage` değerini temizle.
 - Uzun işleri `viewModelScope.launch` ile başlat. ViewModel’e `Context` veya `Resources` koyma. Filtre ve dropdown gibi geçici UI durumları Compose `remember` ile kalabilir.
 
 ## Compose + Material 3 (`ui/`)
 
-- Renk, tipografi, şekil: `ui/theme` — hardcoded renk / font ekleme.
+- Renk, tipografi, şekil: `ui/theme` — hardcoded renk / font ekleme. Palet mavi-beyaz ağırlıklıdır (koyu temada lacivert).
 - Material 3: `MaterialTheme`, `Scaffold`, `TopAppBar`, `FloatingActionButton`, dialogs.
 - Edge-to-edge: `enableEdgeToEdge()` + Manifest `windowSoftInputMode=adjustResize`.
 - Listelerde Scaffold `innerPadding` değerini `contentPadding` ve `consumeWindowInsets` ile uygula. Klavye gerektiğinde IME insets’ini ele al ve iç içe bileşenlerde aynı inset’i iki kez uygulamaktan kaçın.
 - Üst düzey sekmeler: `NavigationSuiteScaffold` (telefon bar / tablet rail). Özel `HomeTabSelector` geri getirme.
-- Her ekranın tek bir ana amacı olsun. Yeni araçları ilgili alan veya mevcut akış içinden aç. Dosya ekleme işlemini ilgili formda sun.
+- Her ekranın tek bir ana amacı olsun. Satırda en fazla bir ikincil düğme göster, diğer işlemleri ⋮ menüsüne koy. Bugün’de ikincil bölümler için `TodayCollapsibleCard` kullan. Yeni araçları ilgili alan veya mevcut akış içinden aç. Dosya ekleme işlemini ilgili formda sun.
 - Geniş pencere: takvim + görev listesi yan yana (`currentWindowAdaptiveInfo`).
 - Config change: `rememberSaveable`; scroll: `rememberLazyListState`.
 - Startup: ana içerikte `ReportDrawn` / `ReportDrawnWhen`.

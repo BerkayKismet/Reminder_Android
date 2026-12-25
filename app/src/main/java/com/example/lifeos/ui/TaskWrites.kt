@@ -100,7 +100,7 @@ class TaskWrites @Inject constructor(
     private var pendingFailedAddTaskId: Long? = null
 
     suspend fun promoteNote(noteId: Long, date: LocalDate): TaskWriteOutcome {
-        return runCatching {
+        return runCatchingCancellable {
             promoteNoteToTaskUseCase(noteId, date) ?: error("note missing")
         }.fold(
             onSuccess = { _ ->
@@ -119,7 +119,7 @@ class TaskWrites @Inject constructor(
         date: LocalDate,
         fallbackCategoryId: Long?,
     ): TaskWriteOutcome {
-        return runCatching {
+        return runCatchingCancellable {
             val template = BuiltInRoutines.bySlot(slot)
             val result = applyRoutineTemplateUseCase(
                 template = template,
@@ -218,6 +218,8 @@ class TaskWrites @Inject constructor(
             )
         } catch (cycle: TaskPrerequisiteCycle) {
             TaskWriteOutcome(message = TaskUserMessage.PrerequisiteCycle(cycle.taskTitle, cycle.prerequisiteTitle))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Throwable) {
             if (touchedTaskId != null) {
                 pendingFailedAddFingerprint = fingerprint
@@ -553,7 +555,7 @@ class TaskWrites @Inject constructor(
             now = now,
             ignoredKinds = ignored,
         ) ?: return TaskWriteOutcome()
-        return runCatching {
+        return runCatchingCancellable {
             val result = addTaskUseCase(params)
             schedule.scheduleAll(result.tasksToSchedule)
             val dateChanged = params.date != selectedDate
@@ -609,7 +611,7 @@ class TaskWrites @Inject constructor(
                         places = places,
                         now = now,
                     ) ?: continue
-                    runCatching {
+                    runCatchingCancellable {
                         val result = addTaskUseCase(params)
                         schedule.scheduleAll(result.tasksToSchedule)
                         if (result.tasksToSchedule.isNotEmpty()) anyScheduled = true
@@ -648,7 +650,7 @@ class TaskWrites @Inject constructor(
                     now = now,
                 )?.copy(subtasks = plan.subtasks)
                     ?: return TaskWriteOutcome(message = TaskUserMessage.TaskAddFailed)
-                runCatching {
+                runCatchingCancellable {
                     val result = addTaskUseCase(params)
                     schedule.scheduleAll(result.tasksToSchedule)
                     val dateChanged = params.date != selectedDate
@@ -681,7 +683,7 @@ class TaskWrites @Inject constructor(
             ?: preferences.defaultCategoryId?.takeIf { id -> categories.any { it.id == id } }
             ?: categories.firstOrNull()?.id
             ?: return TaskWriteOutcome()
-        return runCatching {
+        return runCatchingCancellable {
             val result = addTaskUseCase(
                 AddTaskParams(
                     title = template.title,
@@ -753,29 +755,42 @@ class TaskWrites @Inject constructor(
     }
 
     suspend fun undo(): TaskWriteOutcome {
+        // Kayıt ancak yazma başarılı olunca silinir; hata sonrası yeniden denenebilir.
         val completion = undoStore.completedTask
         if (completion != null) {
-            undoStore.clear()
-            val outcome = updateCompletion(
-                taskId = completion.id,
-                isCompleted = false,
-                forceBlocked = true,
-            )
-            return outcome.copy(message = outcome.message ?: TaskUserMessage.TaskRestored)
+            return runCatchingCancellable {
+                val outcome = updateCompletion(
+                    taskId = completion.id,
+                    isCompleted = false,
+                    forceBlocked = true,
+                )
+                undoStore.clear()
+                outcome.copy(message = outcome.message ?: TaskUserMessage.TaskRestored)
+            }.getOrElse { undoFailedOutcome() }
         }
         val snapshot = undoStore.deletedTasks
         if (snapshot.isEmpty()) return TaskWriteOutcome()
+        runCatchingCancellable {
+            taskRepository.withTaskTransaction {
+                snapshot.forEach { task ->
+                    taskRepository.restoreTask(task.copy(deletedAt = null))
+                }
+            }
+        }.onFailure { return undoFailedOutcome() }
         undoStore.clear()
-        snapshot.forEach { task ->
-            taskRepository.restoreTask(task.copy(deletedAt = null))
-        }
-        schedule.reschedule(
-            snapshot.filter {
-                it.hasNotification && !it.isCompleted && !it.isArchived
-            },
-        )
+        val alarmsSynced = runCatchingCancellable {
+            schedule.reschedule(
+                snapshot.filter {
+                    it.hasNotification && !it.isCompleted && !it.isArchived
+                },
+            )
+        }.isSuccess
         return TaskWriteOutcome(
-            message = TaskUserMessage.TaskRestored,
+            message = if (alarmsSynced) {
+                TaskUserMessage.TaskRestored
+            } else {
+                TaskUserMessage.TaskUpdatedAlarmSyncFailed
+            },
             reloadDates = true,
             refreshStats = true,
             refreshWidget = true,
@@ -809,6 +824,14 @@ class TaskWrites @Inject constructor(
         )
         return TaskWriteOutcome(message = TaskUserMessage.TemplateSaved)
     }
+
+    private fun undoFailedOutcome(): TaskWriteOutcome = TaskWriteOutcome(
+        message = TaskUserMessage.UndoFailed,
+        reloadDates = true,
+        refreshStats = true,
+        refreshWidget = true,
+        syncGeofences = true,
+    )
 
     private fun clearPendingFailedAdd() {
         pendingFailedAddFingerprint = null

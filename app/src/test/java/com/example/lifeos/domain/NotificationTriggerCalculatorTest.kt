@@ -5,7 +5,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import com.example.lifeos.domain.model.Task
-import com.example.lifeos.domain.model.UserPreferences
 import java.time.Instant
 import java.time.ZoneId
 import java.time.LocalDate
@@ -15,27 +14,20 @@ import java.time.ZoneOffset
 class NotificationTriggerCalculatorTest {
 
     @Test
-    fun previewShowsPastOffsetAndEffectiveTimesUsingTheDeviceQuietHours() {
+    fun previewShowsPastOffsetAndUpcomingTimes() {
         val date = LocalDate.of(2026, 12, 18)
-        val zone = ZoneId.of("Europe/Istanbul")
-        val preferences = UserPreferences(
-            quietHoursEnabled = true,
-            quietHoursWeekendEnd = LocalTime.of(9, 0),
-        )
         fun preview(time: LocalTime) = NotificationTriggerCalculator.preview(
             dates = sequenceOf(date, date.plusDays(1)),
             time = time,
             offsets = listOf(0, 60),
             nowMillis = Instant.parse("2026-12-18T19:00:00Z").toEpochMilli(),
-            preferences = preferences,
             scheduleZone = ZoneOffset.UTC,
-            deviceZone = zone,
         )
         val initial = preview(LocalTime.of(20, 0))
         assertEquals(listOf(Instant.parse("2026-12-18T19:00:00Z").toEpochMilli()), initial.past)
         assertEquals(
-            listOf("2026-12-19T04:00:00Z", "2026-12-20T06:00:00Z", "2026-12-20T06:00:00Z"),
-            initial.upcoming.map { Instant.ofEpochMilli(it.deliveryMillis).toString() },
+            listOf("2026-12-18T20:00:00Z", "2026-12-19T19:00:00Z", "2026-12-19T20:00:00Z"),
+            initial.upcoming.map { Instant.ofEpochMilli(it).toString() },
         )
         val corrected = preview(LocalTime.of(21, 0))
         assertTrue(corrected.past.isEmpty())

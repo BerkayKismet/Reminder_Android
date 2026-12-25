@@ -187,6 +187,7 @@ fun ReminderNavHost(
             uiState = uiState,
             editorState = editorState,
             catalog = catalog,
+            navigationState = navigationState,
             navigator = navigator,
             noteLinkModel = noteLinkModel,
             noteLinks = noteLinks,

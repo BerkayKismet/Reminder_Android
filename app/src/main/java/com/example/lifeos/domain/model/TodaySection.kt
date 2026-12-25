@@ -1,24 +1,22 @@
 package com.example.lifeos.domain.model
 
+/** Sıra varsayılan önceliği verir: önce yapılacaklar, sonra bekleyenler, en sonda özet ve araçlar. */
 enum class TodaySection {
-    PLANNING,
     NOW,
-    BACKUP,
-    QUICK_ACTIONS,
-    ROUTINES,
-    PLACE_OUTING,
+    OVERDUE,
+    TASKS_AND_EVENTS,
+    HABITS,
     DONE,
     EVENING,
-    SUMMARY,
-    OVERDUE,
+    PLANNING,
+    CONTEXT_REMINDERS,
     INBOX,
+    NOTES,
     CONTACT,
     MAINTENANCE,
-    HABITS,
-    TASKS_AND_EVENTS,
-    NOTEBOOKS,
-    NOTES,
-    CONTEXT_REMINDERS;
+    BACKUP,
+    SUMMARY,
+    TOOLS;
 
     companion object {
         val defaultOrder: List<TodaySection> = entries

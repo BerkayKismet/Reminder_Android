@@ -20,7 +20,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.example.lifeos.R
 import com.example.lifeos.domain.NotificationTriggerCalculator
 import com.example.lifeos.domain.RepeatOccurrenceCalculator
-import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.domain.resolveScheduleZone
 import com.example.lifeos.notification.canDeliverTaskReminders
 import java.time.Instant
@@ -34,7 +33,6 @@ private val previewFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy, EEEE HH
 @Composable
 internal fun AddTaskNotificationPreview(
     state: AddTaskEditorState,
-    preferences: UserPreferences,
     includeNewOccurrences: Boolean,
     onPickTime: () -> Unit,
     onPickDate: () -> Unit,
@@ -69,9 +67,7 @@ internal fun AddTaskNotificationPreview(
         time = state.notificationTime,
         offsets = state.remindBeforeOffsets,
         nowMillis = now,
-        preferences = preferences,
         scheduleZone = resolveScheduleZone(state.scheduleZoneId.takeIf { state.showsScheduleZone() }, deviceZone),
-        deviceZone = deviceZone,
     )
 
     fun format(millis: Long): String = Instant.ofEpochMilli(millis).atZone(deviceZone).format(previewFormatter)
@@ -81,7 +77,7 @@ internal fun AddTaskNotificationPreview(
         TextButton(onClick = {
             val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-            runCatching { context.startActivity(intent) }
+            val _ = runCatching { context.startActivity(intent) }
         }) {
             Text(stringResource(R.string.settings_open_notification_settings))
         }
@@ -90,7 +86,7 @@ internal fun AddTaskNotificationPreview(
         TextButton(onClick = {
             val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
                 .setData("package:${context.packageName}".toUri())
-            runCatching { context.startActivity(intent) }
+            val _ = runCatching { context.startActivity(intent) }
         }) {
             Text(stringResource(R.string.settings_open_exact_alarm_settings))
         }
@@ -98,16 +94,7 @@ internal fun AddTaskNotificationPreview(
 
     if (canNotify && preview.upcoming.isNotEmpty()) {
         Text(stringResource(R.string.reminder_preview_title), style = MaterialTheme.typography.titleSmall)
-        preview.upcoming.forEach { trigger ->
-            Text(
-                if (trigger.requestedMillis == trigger.deliveryMillis) format(trigger.deliveryMillis)
-                else stringResource(
-                    R.string.reminder_preview_deferred,
-                    format(trigger.requestedMillis),
-                    format(trigger.deliveryMillis),
-                ),
-            )
-        }
+        preview.upcoming.forEach { millis -> Text(format(millis)) }
     }
     if (preview.past.isNotEmpty()) {
         preview.past.forEach { millis ->

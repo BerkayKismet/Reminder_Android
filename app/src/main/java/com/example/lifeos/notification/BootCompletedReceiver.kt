@@ -41,10 +41,12 @@ class BootCompletedReceiver : BroadcastReceiver() {
         if (!shouldReschedule(intent.action)) return
 
         goAsyncWithCoroutine {
-            alarmScheduler.rescheduleTasks(
-                // A fixed-zone item can still be in the future after its stored date locally.
-                repository.getSchedulableTasks(LocalDate.now().minusDays(2)),
-            )
+            // A fixed-zone item can still be in the future after its stored date locally.
+            val tasks = repository.getSchedulableTasks(LocalDate.now().minusDays(2))
+            if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+                alarmScheduler.cancelLegacyAlarms(tasks.map { it.id })
+            }
+            alarmScheduler.rescheduleTasks(tasks)
             alarmScheduler.restoreOneTimeReminders(repository)
             val preferences = userPreferencesRepository.preferencesFlow.first()
             val contextReminders = repository.getSchedulableContextReminders()

@@ -1,5 +1,6 @@
 package com.example.lifeos.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -15,7 +17,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,9 +43,6 @@ import java.time.LocalDate
 fun LifeAreasSection(
     categories: List<Category>,
     tasks: List<Task>,
-    selectedAreaIds: Set<Long>,
-    onAreaClick: (Long) -> Unit,
-    onClearFilter: () -> Unit,
     onManageAreas: () -> Unit,
     onTaskClick: (Task) -> Unit,
     modifier: Modifier = Modifier,
@@ -52,7 +55,9 @@ fun LifeAreasSection(
         !it.isArchived && !it.isCompleted && it.kind != LifeItemKind.HABIT
     }
     val habits = tasks.filter { !it.isArchived && it.kind == LifeItemKind.HABIT }
-    val today = remember { LocalDate.now() }
+    val today = LocalDate.now()
+    // Alanı açmak yalnız bu ekranı etkiler; Plan'ın kategori filtresine dokunmaz.
+    var expandedAreaIds by rememberSaveable { mutableStateOf(emptyList<Long>()) }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -63,11 +68,9 @@ fun LifeAreasSection(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = stringResource(R.string.life_areas_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-            )
+            TextButton(onClick = onOpenGoals) {
+                Text(stringResource(R.string.goals_menu))
+            }
             TextButton(onClick = onManageAreas) {
                 Text(stringResource(R.string.manage_life_areas))
             }
@@ -94,7 +97,7 @@ fun LifeAreasSection(
                 val weeklyMinutes = remember(tasks, area.id, today) {
                     GoalProgressCalculator.weeklyLoadMinutes(area.id, tasks, today)
                 }
-                val selected = selectedAreaIds.contains(area.id)
+                val selected = area.id in expandedAreaIds
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -103,10 +106,12 @@ fun LifeAreasSection(
                             if (selected) {
                                 MaterialTheme.colorScheme.primaryContainer
                             } else {
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                MaterialTheme.colorScheme.surfaceContainerLowest
                             },
                         )
-                        .clickable { onAreaClick(area.id) }
+                        .clickable {
+                            expandedAreaIds = if (selected) expandedAreaIds - area.id else expandedAreaIds + area.id
+                        }
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -144,80 +149,105 @@ fun LifeAreasSection(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Text(
-                                text = stringResource(
-                                    R.string.life_area_dashboard,
-                                    openProjectCount,
-                                    areaGoals.size,
-                                    weeklyMinutes,
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            if (selected) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.life_area_dashboard,
+                                        openProjectCount,
+                                        areaGoals.size,
+                                        weeklyMinutes,
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
-                    areaGoals.take(2).forEach { goal ->
-                        val progress = remember(goal, habitCompletions, tasks) {
+                }
+                if (selected) {
+                    AreaItems(
+                        goals = areaGoals,
+                        items = (openTasks + habits).filter { it.categoryId == area.id },
+                        goalProgress = { goal ->
                             GoalProgressCalculator.progress(
                                 goal = goal,
                                 habitCompletions = habitCompletions,
                                 projectTasks = tasks,
                                 today = today,
-                            )
-                        }
-                        if (progress.denominator > 0) {
-                            LinearProgressIndicator(
-                                progress = { progress.ratio },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        TextButton(onClick = onOpenGoals) {
-            Text(stringResource(R.string.goals_menu))
-        }
-
-        if (selectedAreaIds.isNotEmpty()) {
-            TextButton(onClick = onClearFilter) {
-                Text(stringResource(R.string.clear_filter))
-            }
-            val filtered = (openTasks + habits).filter { it.categoryId in selectedAreaIds }
-            val filteredGoals = goals.filter { it.categoryId in selectedAreaIds && !it.isArchived }
-            if (filtered.isEmpty() && filteredGoals.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.no_tasks_for_category),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = stringResource(R.string.life_area_goals_empty),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                filteredGoals.forEach { goal ->
-                    Text(
-                        text = goal.title,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(onClick = onOpenGoals)
-                            .padding(vertical = 8.dp),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                }
-                filtered.forEach { task ->
-                    Text(
-                        text = "${task.title} · ${task.kind.name.lowercase()}",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onTaskClick(task) }
-                            .padding(vertical = 8.dp),
-                        style = MaterialTheme.typography.bodyLarge,
+                            ).takeIf { it.denominator > 0 }?.ratio
+                        },
+                        onOpenGoals = onOpenGoals,
+                        onTaskClick = onTaskClick,
                     )
                 }
             }
         }
     }
 }
+
+/** Seçili alanın içeriği kendi kartının hemen altında açılır. */
+@Composable
+private fun AreaItems(
+    goals: List<Goal>,
+    items: List<Task>,
+    goalProgress: (Goal) -> Float?,
+    onOpenGoals: () -> Unit,
+    onTaskClick: (Task) -> Unit,
+) {
+    Column(modifier = Modifier.padding(start = 16.dp)) {
+        if (goals.isEmpty() && items.isEmpty()) {
+            Text(
+                text = stringResource(R.string.no_tasks_for_category),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        goals.forEach { goal ->
+            AreaItemRow(
+                title = goal.title,
+                kind = stringResource(R.string.life_area_goal_label),
+                progress = goalProgress(goal),
+                onClick = onOpenGoals,
+            )
+        }
+        items.forEach { task ->
+            AreaItemRow(task.title, stringResource(task.kind.labelRes)) { onTaskClick(task) }
+        }
+    }
+}
+
+@Composable
+private fun AreaItemRow(title: String, kind: String, progress: Float? = null, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(vertical = 6.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(text = title, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            text = kind,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        progress?.let { ratio ->
+            LinearProgressIndicator(
+                progress = { ratio },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+            )
+        }
+    }
+}
+
+@get:StringRes
+private val LifeItemKind.labelRes: Int
+    get() = when (this) {
+        LifeItemKind.TASK -> R.string.kind_task
+        LifeItemKind.HABIT -> R.string.kind_habit
+        LifeItemKind.EVENT -> R.string.kind_event
+        LifeItemKind.NOTE -> R.string.kind_note
+        LifeItemKind.REMINDER -> R.string.kind_reminder
+    }

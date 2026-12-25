@@ -15,9 +15,8 @@
 - Exact alarm; bildirimden **1 saat / bu akşam / yarın / tamamla**
 - Liste swipe ve seçim çubuğunda **bu akşam** erteleme (19:00)
 - Bağlam bildiriminde **neden** satırı (Eve vardın / Wi‑Fi / BT)
-- Hafta içi ve hafta sonu için ayrı sessiz saatler ayarlanabilir. Gece yarısını aşan aralık başladığı güne aittir. Görev ve etkinlik formu sıradaki bildirimleri sessiz saat bitişine göre önizler, geçmiş uyarılar için zaman seçicilerini ve izin eksikse sistem ayarlarını açar.
-- Konum, Wi‑Fi ve Bluetooth hatırlatmalarında günleri, saat aralığını ve iki uyarı arasındaki bekleme süresini kayda özel ayarlayabilirsin. Örneğin, eve varış uyarısını hafta içi 18.00–22.00 arasında alabilirsin. Sessiz saatlerde ertelenen bağlam uyarısı yalnızca seçili aralıkta gösterilir.
-- **Ayarlar → Tatil modu** bölümünde dönüş tarihi seçebilirsin. Dönüş günü yeni bağlam olayları yeniden değerlendirilir. Tatilde susturulan uyarılar birikmez ve saatli alarmlar çalışmaya devam eder.
+- Görev ve etkinlik formu sıradaki bildirimleri önizler, geçmiş uyarılar için zaman seçicilerini ve izin eksikse sistem ayarlarını açar.
+- Konum, Wi‑Fi ve Bluetooth hatırlatmalarında günleri, saat aralığını ve iki uyarı arasındaki bekleme süresini kayda özel ayarlayabilirsin. Örneğin, eve varış uyarısını hafta içi 18.00–22.00 arasında alabilirsin.
 - Plan listesindeki kayıt menüsünden veya görev düzenleyicisinden son bildirimin durumunu, zamanını ve varsa nedenini görebilirsin. Bildirimdeki **Tarih ve saat seç** işlemi de aynı pencereyi açar. Seçtiğin yeni uyarı teslim tarihini ve tekrar kuralını korur. Bildirim geçmişi ve bekleyen özel ertelemeler cihazda saklanır.
 - **Ayarlar → Günlük özet** bölümünde özet saatini ve alanları seçebilirsin. Alan seçildiğinde, o alanlarda zamanı gelen yıldızsız saatli uyarılar tek bildirimde alanlarına göre gruplanır. Bir kaydı yıldızlayarak saatli uyarısını ayrı alabilirsin. İlaç, bağlam ve tek seferlik uyarılar kendi akışlarında kalır. Alan seçmeden günlük Bugün brifingini alabilirsin.
 - Özet alanı seçimi ve bekleyen uyarılar cihazda saklanır. JSON yedeği ve G1 eşitlemesi kayıtların yıldız durumunu taşır.

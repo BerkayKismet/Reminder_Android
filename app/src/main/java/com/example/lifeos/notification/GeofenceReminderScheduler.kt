@@ -73,16 +73,16 @@ class GeofenceReminderScheduler @Inject constructor(
             .addGeofence(geofence)
             .build()
 
-        runCatching {
+        val _ = runCatching {
             client.addGeofences(request, pendingIntent(task.id))
         }
     }
 
     fun cancel(taskId: Long) {
-        runCatching {
+        val _ = runCatching {
             client.removeGeofences(listOf(geofenceRequestId(taskId)))
         }
-        runCatching {
+        val _ = runCatching {
             client.removeGeofences(pendingIntent(taskId))
         }
     }

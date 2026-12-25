@@ -4,6 +4,7 @@ import android.text.format.DateFormat
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -67,6 +68,7 @@ class PlanAvailabilityFlowTest {
             }
         }
 
+        compose.onNodeWithContentDescription(context.getString(R.string.plan_tools_menu)).performClick()
         compose.onNodeWithText(context.getString(R.string.plan_availability_title)).performClick()
         val overlap = context.getString(
             R.string.plan_availability_conflict_row,

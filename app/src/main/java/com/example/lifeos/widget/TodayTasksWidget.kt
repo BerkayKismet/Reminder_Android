@@ -30,6 +30,7 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.material3.ColorProviders
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextDecoration
@@ -45,9 +46,13 @@ import com.example.lifeos.domain.TodayWidgetSummaryCalculator
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.notification.AlarmScheduleResult
 import com.example.lifeos.notification.TaskAlarmScheduler
+import com.example.lifeos.ui.theme.DarkColorScheme
+import com.example.lifeos.ui.theme.LightColorScheme
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
+
+private val WidgetColors = ColorProviders(light = LightColorScheme, dark = DarkColorScheme)
 
 class TodayTasksWidget : GlanceAppWidget() {
 
@@ -88,7 +93,7 @@ class TodayTasksWidget : GlanceAppWidget() {
         val journalLabel = context.getString(R.string.widget_open_journal)
 
         provideContent {
-            GlanceTheme {
+            GlanceTheme(colors = WidgetColors) {
                 WidgetContent(
                     items = items,
                     title = title,

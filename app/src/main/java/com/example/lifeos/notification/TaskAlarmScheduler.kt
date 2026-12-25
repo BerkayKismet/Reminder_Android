@@ -185,28 +185,8 @@ class TaskAlarmScheduler @Inject constructor(
     }
 
     @Synchronized
-    fun deliverOneTimeReminder(task: Task, expectedMillis: Long, deferredMillis: Long?, deliver: () -> Unit) {
+    fun deliverOneTimeReminder(task: Task, expectedMillis: Long, deliver: () -> Unit) {
         if (reminderStore.pending(task) != expectedMillis || System.currentTimeMillis() < expectedMillis) return
-        if (deferredMillis != null && HabitReminderRules.isPausedAt(task, deferredMillis)) {
-            reminderStore.removePending(task.id)
-            return
-        }
-        if (deferredMillis != null) {
-            val result = scheduleOneTimeAlarm(task, deferredMillis)
-            if (result == AlarmScheduleResult.Scheduled) {
-                reminderStore.record(
-                    task,
-                    TaskReminderStatus(TaskReminderState.SNOOZED, deferredMillis, TaskReminderReason.QUIET_HOURS),
-                    pendingMillis = deferredMillis,
-                )
-                return
-            }
-            if (result != AlarmScheduleResult.SkippedPastTime) {
-                reminderStore.removePending(task.id)
-                recordSkipped(task, result)
-                return
-            }
-        }
         reminderStore.removePending(task.id)
         deliver()
     }
@@ -251,6 +231,21 @@ class TaskAlarmScheduler @Inject constructor(
         notifications.cancel(bluetoothNotificationId(taskId))
     }
 
+    /** Eski sürümün görevler arasında çakışabilen, veri adressiz alarmlarını kaldırır. */
+    fun cancelLegacyAlarms(taskIds: Collection<Long>) {
+        val intent = Intent(context, NotificationReceiver::class.java).setAction(NotificationReceiver.ACTION_SHOW)
+        for (taskId in taskIds) {
+            for (index in 0..CONTEXT_DEFER_REMINDER_INDEX) {
+                PendingIntent.getBroadcast(
+                    context,
+                    legacyRequestCodeFor(taskId, index),
+                    intent,
+                    PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+                )?.let(alarmManager::cancel)
+            }
+        }
+    }
+
     fun requestDisplay(task: Task, notify: () -> Unit): Boolean {
         if (!canDeliverTaskReminders(context)) {
             recordSkipped(task, AlarmScheduleResult.SkippedNoPermission)
@@ -263,14 +258,6 @@ class TaskAlarmScheduler @Inject constructor(
         } catch (_: SecurityException) {
             recordSkipped(task, AlarmScheduleResult.SkippedNoPermission)
             false
-        }
-    }
-
-    fun recordQuietHoursResult(task: Task, millis: Long, result: AlarmScheduleResult) {
-        if (result == AlarmScheduleResult.Scheduled) {
-            reminderStore.record(task, TaskReminderStatus(TaskReminderState.SNOOZED, millis, TaskReminderReason.QUIET_HOURS))
-        } else if (result != AlarmScheduleResult.SkippedPastTime) {
-            recordSkipped(task, result)
         }
     }
 
@@ -345,6 +332,8 @@ class TaskAlarmScheduler @Inject constructor(
                 ONE_TIME_REMINDER_INDEX -> data = Uri.fromParts("lifeos-reminder", taskId.toString(), null)
                 LOCATION_FALLBACK_REMINDER_INDEX ->
                     data = Uri.fromParts("lifeos-location-fallback", taskId.toString(), null)
+                // Adres, alarmı başka görevin alarmıyla eşleşmekten korur.
+                else -> data = Uri.fromParts("lifeos-task-alarm", "$taskId/$reminderIndex", null)
             }
             putExtra(NotificationReceiver.EXTRA_TASK_ITEM, taskItem)
             putExtra(NotificationReceiver.EXTRA_TASK_DESCRIPTION, description)
@@ -364,16 +353,22 @@ class TaskAlarmScheduler @Inject constructor(
     companion object {
         const val DEFAULT_SNOOZE_MINUTES = 10
 
-        /** Slot for quiet-hours deferral of geofence/Wi‑Fi context alerts (avoids clobbering timed reminders). */
+        /** Eski sürümde ertelenmiş bağlam uyarılarının slotu; bekleyenleri iptal edebilmek için korunur. */
         val CONTEXT_DEFER_REMINDER_INDEX: Int = ReminderOffsets.MAX_COUNT
         val ONE_TIME_REMINDER_INDEX: Int = CONTEXT_DEFER_REMINDER_INDEX + 1
         val LOCATION_FALLBACK_REMINDER_INDEX: Int = ONE_TIME_REMINDER_INDEX + 1
+
+        private val REMINDER_SLOT_COUNT: Int = LOCATION_FALLBACK_REMINDER_INDEX + 1
 
         private const val GEOFENCE_NOTIFICATION_BASE = 0x6E0F_0000L
         private const val WIFI_NOTIFICATION_BASE = 0x6E1F_0000L
         private const val BLUETOOTH_NOTIFICATION_BASE = 0x6E2F_0000L
 
-        fun requestCodeFor(taskId: Long, reminderIndex: Int = 0): Int {
+        /** Her görev ve hatırlatma sırası için ayrı kimlik; bildirim kimliği olarak da kullanılır. */
+        fun requestCodeFor(taskId: Long, reminderIndex: Int = 0): Int =
+            ((taskId * REMINDER_SLOT_COUNT + reminderIndex.coerceAtLeast(0)) and 0x7FFFFFFF).toInt()
+
+        private fun legacyRequestCodeFor(taskId: Long, reminderIndex: Int): Int {
             if (reminderIndex <= 0) {
                 return taskId.hashCode() and 0x7FFFFFFF
             }

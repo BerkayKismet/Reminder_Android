@@ -52,6 +52,12 @@ object TimeBlockPlanner {
     internal fun timedBlockStart(task: Task, deviceZone: ZoneId = ZoneId.systemDefault()): LocalDateTime? =
         task.timedPlanStart(deviceZone)?.takeIf { task.kind in timedKinds }
 
+    /** Görev satırındaki plan aralığı; cihaz saatine çevrilir, gün sınırında bölünmez. */
+    fun plannedTimeRange(task: Task, deviceZone: ZoneId = ZoneId.systemDefault()): Pair<LocalTime, LocalTime>? {
+        val start = timedBlockStart(task, deviceZone) ?: return null
+        return start.toLocalTime() to start.plusMinutes(task.plannedDurationMinutes().toLong()).toLocalTime()
+    }
+
     fun allDayEventsForDay(tasks: List<Task>, date: LocalDate): List<Task> =
         tasks.filter {
             !it.isArchived && !it.isSkipped && !it.isInTrash &&

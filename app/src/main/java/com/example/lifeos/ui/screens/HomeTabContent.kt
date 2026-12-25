@@ -2,11 +2,14 @@ package com.example.lifeos.ui.screens
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
@@ -45,7 +48,6 @@ internal fun HomeSearchAndFilters(
     uiState: TaskUiState,
     catalog: CatalogUiState,
     filtersExpanded: Boolean,
-    onToggleFilters: () -> Unit,
     onAction: (TaskUserAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -55,7 +57,6 @@ internal fun HomeSearchAndFilters(
         onSearchQueryChanged = { onAction(TaskUserAction.SearchQueryChanged(it)) },
         filtersExpanded = filtersExpanded,
         activeFilterCount = filters.activeCount,
-        onToggleFilters = onToggleFilters,
         showClearNarrowingFilters = uiState.searchQuery.isNotBlank() &&
             uiState.hasNarrowingFilters &&
             uiState.filteredTasks.isEmpty() &&
@@ -112,35 +113,10 @@ internal fun HomeSearchAndFilters(
                 },
             )
         }
-        PlaceFilterRow(
-            places = catalog.places.filterNot { it.isArchived },
-            selectedPlaceKey = filters.placeKey,
-            onPlaceSelected = {
-                onAction(TaskUserAction.SetPlaceKeyFilter(it))
-            },
-        )
-        DurationFilterRow(
-            selectedMaxMinutes = filters.maxEstimatedMinutes,
-            onSelected = {
-                onAction(TaskUserAction.SetMaxEstimatedMinutesFilter(it))
-            },
-        )
-        GtdFilterRow(
-            selected = filters.gtdStatus,
-            onSelected = { onAction(TaskUserAction.SetGtdStatusFilter(it)) },
-        )
         ProjectFilterRow(
             projects = catalog.projects,
             selectedProjectId = filters.projectId,
             onSelected = { onAction(TaskUserAction.SetProjectFilter(it)) },
-        )
-        StarredFilterRow(
-            showStarredOnly = filters.starredOnly,
-            onToggle = { onAction(TaskUserAction.ToggleStarredFilter) },
-        )
-        ArchiveFilterRow(
-            showArchivedOnly = filters.archivedOnly,
-            onToggle = { onAction(TaskUserAction.ToggleArchivedFilter) },
         )
         SortOrderRow(
             selected = uiState.sortOrder,
@@ -148,6 +124,45 @@ internal fun HomeSearchAndFilters(
             hideCompleted = filters.hideCompleted,
         ) {
             onAction(TaskUserAction.ToggleHideCompleted)
+        }
+        var showMore by rememberSaveable { mutableStateOf(false) }
+        // Etkin bir filtre kapalı bölümde gizli kalmasın.
+        val moreActive = filters.placeKey != null ||
+            filters.maxEstimatedMinutes != null ||
+            filters.gtdStatus != null ||
+            filters.starredOnly ||
+            filters.archivedOnly
+        if (!moreActive) {
+            TextButton(onClick = { showMore = !showMore }) {
+                Text(stringResource(if (showMore) R.string.filters_less else R.string.filters_more))
+            }
+        }
+        if (showMore || moreActive) {
+            PlaceFilterRow(
+                places = catalog.places.filterNot { it.isArchived },
+                selectedPlaceKey = filters.placeKey,
+                onPlaceSelected = {
+                    onAction(TaskUserAction.SetPlaceKeyFilter(it))
+                },
+            )
+            DurationFilterRow(
+                selectedMaxMinutes = filters.maxEstimatedMinutes,
+                onSelected = {
+                    onAction(TaskUserAction.SetMaxEstimatedMinutesFilter(it))
+                },
+            )
+            GtdFilterRow(
+                selected = filters.gtdStatus,
+                onSelected = { onAction(TaskUserAction.SetGtdStatusFilter(it)) },
+            )
+            StarredFilterRow(
+                showStarredOnly = filters.starredOnly,
+                onToggle = { onAction(TaskUserAction.ToggleStarredFilter) },
+            )
+            ArchiveFilterRow(
+                showArchivedOnly = filters.archivedOnly,
+                onToggle = { onAction(TaskUserAction.ToggleArchivedFilter) },
+            )
         }
     }
 }
@@ -243,9 +258,6 @@ internal fun HomeTodayContent(
         onApplyRoutine = { slot ->
             onAction(TaskUserAction.ApplyRoutine(slot))
         },
-        onAddKind = { kind ->
-            onAction(TaskUserAction.ShowTaskEditorForKind(kind))
-        },
         onMarkPersonContacted = { personId ->
             onCatalogAction(CatalogUserAction.MarkPersonContacted(personId))
         },
@@ -314,7 +326,6 @@ internal fun HomeAreasContent(
     uiState: TaskUiState,
     catalog: CatalogUiState,
     navigation: HomeScreenNavigation,
-    onAction: (TaskUserAction) -> Unit,
 ) {
     LifeAreasSection(
         categories = catalog.categories,
@@ -322,13 +333,6 @@ internal fun HomeAreasContent(
         projects = catalog.projects,
         goals = catalog.goals,
         habitCompletions = catalog.habitCompletions,
-        selectedAreaIds = uiState.filters.categoryIds,
-        onAreaClick = {
-            onAction(TaskUserAction.ToggleCategoryFilter(it))
-        },
-        onClearFilter = {
-            onAction(TaskUserAction.ClearCategoryFilter)
-        },
         onManageAreas = navigation.onOpenCategories,
         onTaskClick = navigation.onOpenEditTask,
         onOpenGoals = navigation.onOpenGoals,

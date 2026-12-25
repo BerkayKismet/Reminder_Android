@@ -27,7 +27,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import java.time.LocalDate
 import java.time.LocalTime
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -51,14 +50,11 @@ class DefaultUserPreferencesRepository @Inject constructor(
     }
 
     override val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
-        val weekdayStart = prefs.readTime(Keys.QUIET_HOURS_START_HOUR, Keys.QUIET_HOURS_START_MINUTE, LocalTime.of(22, 0))
-        val weekdayEnd = prefs.readTime(Keys.QUIET_HOURS_END_HOUR, Keys.QUIET_HOURS_END_MINUTE, LocalTime.of(7, 0))
         UserPreferences(
             workAvailability = WorkAvailabilityCodec.decode(prefs[workAvailabilityKey].orEmpty()),
             themeMode = ThemeMode.entries.find {
                 it.name == prefs[Keys.THEME_MODE]
             } ?: ThemeMode.SYSTEM,
-            useDynamicColor = prefs[Keys.USE_DYNAMIC_COLOR] ?: false,
             defaultNotificationTime = prefs.readTime(
                 hourKey = Keys.DEFAULT_NOTIFICATION_HOUR,
                 minuteKey = Keys.DEFAULT_NOTIFICATION_MINUTE,
@@ -68,13 +64,6 @@ class DefaultUserPreferencesRepository @Inject constructor(
             defaultCategoryId = prefs[Keys.DEFAULT_CATEGORY_ID]?.takeIf { it > 0L },
             snoozeMinutes = prefs[Keys.SNOOZE_MINUTES] ?: 10,
             appLockEnabled = prefs[Keys.APP_LOCK_ENABLED] ?: false,
-            quietHoursEnabled = prefs[Keys.QUIET_HOURS_ENABLED] ?: false,
-            quietHoursStart = weekdayStart,
-            quietHoursEnd = weekdayEnd,
-            quietHoursWeekendStart = prefs[Keys.QUIET_HOURS_WEEKEND_START]?.let { LocalTime.ofSecondOfDay(it * 60L) }
-                ?: weekdayStart,
-            quietHoursWeekendEnd = prefs[Keys.QUIET_HOURS_WEEKEND_END]?.let { LocalTime.ofSecondOfDay(it * 60L) }
-                ?: weekdayEnd,
             dailyDigestEnabled = prefs[digestEnabledKey] ?: false,
             dailyDigestCategoryIds = prefs[digestCategoryIdsKey].orEmpty().mapNotNull(String::toLongOrNull).toSet(),
             dailyDigestTime = prefs.readTime(
@@ -83,9 +72,6 @@ class DefaultUserPreferencesRepository @Inject constructor(
                 fallback = LocalTime.of(8, 0),
             ),
             locationRemindersEnabled = prefs[Keys.LOCATION_REMINDERS_ENABLED] ?: false,
-            awayModeEnabled = prefs[Keys.AWAY_MODE_ENABLED] ?: false,
-            awayReturnDate = prefs[Keys.AWAY_RETURN_DATE]?.let(LocalDate::ofEpochDay),
-            awayStartedAt = prefs[Keys.AWAY_STARTED_AT] ?: 0L,
             homeLatitude = prefs[Keys.HOME_LATITUDE],
             homeLongitude = prefs[Keys.HOME_LONGITUDE],
             workLatitude = prefs[Keys.WORK_LATITUDE],
@@ -111,7 +97,6 @@ class DefaultUserPreferencesRepository @Inject constructor(
                 ?: setOfNotNull(prefs[Keys.CALENDAR_ID]?.takeIf { it > 0L }),
             calendarLastSyncAt = prefs[Keys.CALENDAR_LAST_SYNC_AT]?.takeIf { it > 0L },
             healthConnectEnabled = prefs[Keys.HEALTH_CONNECT_ENABLED] ?: false,
-            onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
             moreFavorites = MoreTool.decodeFavorites(prefs[Keys.MORE_FAVORITES]),
             todaySectionOrder = TodaySection.decodeOrder(prefs[Keys.TODAY_SECTION_ORDER]),
             lastBackupAtEpochMillis = prefs[Keys.LAST_BACKUP_AT]?.takeIf { it > 0L },
@@ -124,10 +109,6 @@ class DefaultUserPreferencesRepository @Inject constructor(
 
     override suspend fun setThemeMode(mode: ThemeMode) {
         context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
-    }
-
-    override suspend fun setUseDynamicColor(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.USE_DYNAMIC_COLOR] = enabled }
     }
 
     override suspend fun setDefaultNotificationTime(time: LocalTime) {
@@ -159,32 +140,6 @@ class DefaultUserPreferencesRepository @Inject constructor(
         context.dataStore.edit { it[Keys.APP_LOCK_ENABLED] = enabled }
     }
 
-    override suspend fun setQuietHoursEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.QUIET_HOURS_ENABLED] = enabled }
-    }
-
-    override suspend fun setQuietHoursStart(time: LocalTime, weekend: Boolean) {
-        context.dataStore.edit { prefs ->
-            if (weekend) {
-                prefs[Keys.QUIET_HOURS_WEEKEND_START] = time.toSecondOfDay() / 60
-            } else {
-                prefs[Keys.QUIET_HOURS_START_HOUR] = time.hour
-                prefs[Keys.QUIET_HOURS_START_MINUTE] = time.minute
-            }
-        }
-    }
-
-    override suspend fun setQuietHoursEnd(time: LocalTime, weekend: Boolean) {
-        context.dataStore.edit { prefs ->
-            if (weekend) {
-                prefs[Keys.QUIET_HOURS_WEEKEND_END] = time.toSecondOfDay() / 60
-            } else {
-                prefs[Keys.QUIET_HOURS_END_HOUR] = time.hour
-                prefs[Keys.QUIET_HOURS_END_MINUTE] = time.minute
-            }
-        }
-    }
-
     override suspend fun setDailyDigestEnabled(enabled: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[digestEnabledKey] = enabled
@@ -212,25 +167,6 @@ class DefaultUserPreferencesRepository @Inject constructor(
 
     override suspend fun setLocationRemindersEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.LOCATION_REMINDERS_ENABLED] = enabled }
-    }
-
-    override suspend fun setAwayModeEnabled(enabled: Boolean) {
-        context.dataStore.edit { prefs ->
-            prefs[Keys.AWAY_MODE_ENABLED] = enabled
-            prefs.remove(Keys.AWAY_RETURN_DATE)
-            if (enabled) prefs[Keys.AWAY_STARTED_AT] = System.currentTimeMillis()
-        }
-    }
-
-    override suspend fun setAwayReturnDate(date: LocalDate?) {
-        context.dataStore.edit { prefs ->
-            if (prefs[Keys.AWAY_MODE_ENABLED] != true) return@edit
-            if (date != null) {
-                prefs[Keys.AWAY_RETURN_DATE] = date.toEpochDay()
-            } else {
-                prefs.remove(Keys.AWAY_RETURN_DATE)
-            }
-        }
     }
 
     override suspend fun setSyncOptInEnabled(enabled: Boolean) {
@@ -377,10 +313,6 @@ class DefaultUserPreferencesRepository @Inject constructor(
         context.dataStore.edit { it[Keys.HEALTH_CONNECT_ENABLED] = enabled }
     }
 
-    override suspend fun setOnboardingCompleted(completed: Boolean) {
-        context.dataStore.edit { it[Keys.ONBOARDING_COMPLETED] = completed }
-    }
-
     override suspend fun setTodaySectionOrder(sections: List<TodaySection>) {
         context.dataStore.edit { prefs ->
             if (sections == TodaySection.defaultOrder) {
@@ -439,26 +371,15 @@ class DefaultUserPreferencesRepository @Inject constructor(
 
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
-        val USE_DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
         val DEFAULT_NOTIFICATION_HOUR = intPreferencesKey("default_notification_hour")
         val DEFAULT_NOTIFICATION_MINUTE = intPreferencesKey("default_notification_minute")
         val DEFAULT_REMIND_BEFORE = intPreferencesKey("default_remind_before")
         val DEFAULT_CATEGORY_ID = longPreferencesKey("default_category_id")
         val SNOOZE_MINUTES = intPreferencesKey("snooze_minutes")
         val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
-        val QUIET_HOURS_WEEKEND_START = intPreferencesKey("quiet_hours_weekend_start")
-        val QUIET_HOURS_WEEKEND_END = intPreferencesKey("quiet_hours_weekend_end")
-        val QUIET_HOURS_ENABLED = booleanPreferencesKey("quiet_hours_enabled")
-        val QUIET_HOURS_START_HOUR = intPreferencesKey("quiet_hours_start_hour")
-        val QUIET_HOURS_START_MINUTE = intPreferencesKey("quiet_hours_start_minute")
-        val QUIET_HOURS_END_HOUR = intPreferencesKey("quiet_hours_end_hour")
-        val QUIET_HOURS_END_MINUTE = intPreferencesKey("quiet_hours_end_minute")
         val DAILY_DIGEST_HOUR = intPreferencesKey("daily_digest_hour")
         val DAILY_DIGEST_MINUTE = intPreferencesKey("daily_digest_minute")
         val LOCATION_REMINDERS_ENABLED = booleanPreferencesKey("location_reminders_enabled")
-        val AWAY_RETURN_DATE = longPreferencesKey("away_return_date")
-        val AWAY_STARTED_AT = longPreferencesKey("away_started_at")
-        val AWAY_MODE_ENABLED = booleanPreferencesKey("away_mode_enabled")
         val HOME_LATITUDE = doublePreferencesKey("home_latitude")
         val HOME_LONGITUDE = doublePreferencesKey("home_longitude")
         val WORK_LATITUDE = doublePreferencesKey("work_latitude")
@@ -480,7 +401,6 @@ class DefaultUserPreferencesRepository @Inject constructor(
         val CALENDAR_READ_IDS = stringSetPreferencesKey("calendar_read_ids")
         val CALENDAR_LAST_SYNC_AT = longPreferencesKey("calendar_last_sync_at")
         val HEALTH_CONNECT_ENABLED = booleanPreferencesKey("health_connect_enabled")
-        val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val MORE_FAVORITES = stringPreferencesKey("more_favorites")
         val TODAY_SECTION_ORDER = stringPreferencesKey("today_section_order")
         val LAST_BACKUP_AT = longPreferencesKey("last_backup_at")

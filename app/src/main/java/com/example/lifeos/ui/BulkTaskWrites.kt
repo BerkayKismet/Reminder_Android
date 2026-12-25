@@ -98,7 +98,7 @@ class BulkTaskWrites @Inject constructor(
                 failedIds += id
                 return@forEach
             }
-            runCatching { rescheduleTaskDateUseCase.toThisEvening(id) }
+            runCatchingCancellable { rescheduleTaskDateUseCase.toThisEvening(id) }
                 .onSuccess { updated ->
                     if (updated != null) {
                         succeeded += updated
@@ -129,7 +129,7 @@ class BulkTaskWrites @Inject constructor(
                 succeeded += existing
                 return@forEach
             }
-            runCatching { rescheduleTaskDateUseCase(id, targetDate) }
+            runCatchingCancellable { rescheduleTaskDateUseCase(id, targetDate) }
                 .onSuccess { updated ->
                     if (updated != null) {
                         succeeded += updated
@@ -171,7 +171,7 @@ class BulkTaskWrites @Inject constructor(
                 succeeded += existing
                 return@forEach
             }
-            runCatching {
+            runCatchingCancellable {
                 taskRepository.updateTask(existing.copy(categoryId = categoryId))
                 existing.copy(categoryId = categoryId)
             }
@@ -203,7 +203,7 @@ class BulkTaskWrites @Inject constructor(
                 succeeded += existing
                 return@forEach
             }
-            runCatching {
+            runCatchingCancellable {
                 taskRepository.updateTask(existing.copy(projectId = projectId))
                 existing.copy(projectId = projectId)
             }

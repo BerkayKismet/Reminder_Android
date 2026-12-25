@@ -1,6 +1,7 @@
 package com.example.lifeos.notification
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
@@ -73,7 +74,7 @@ class BluetoothContextMonitor @Inject constructor(
     private fun registerReceiver() {
         if (registered) return
         val filter = IntentFilter(BluetoothDevice.ACTION_ACL_CONNECTED)
-        runCatching {
+        val _ = runCatching {
             ContextCompat.registerReceiver(
                 context,
                 receiver,
@@ -87,7 +88,7 @@ class BluetoothContextMonitor @Inject constructor(
 
     private fun unregisterReceiver() {
         if (!registered) return
-        runCatching { context.unregisterReceiver(receiver) }
+        val _ = runCatching { context.unregisterReceiver(receiver) }
         registered = false
     }
 
@@ -101,16 +102,17 @@ class BluetoothContextMonitor @Inject constructor(
             }
 
         for (task in matches) {
-            val title = PrivateNotificationCopy.title(context, task)
             val body = PrivateNotificationCopy.contextBody(
                 context, task, ContextReminderBodies.whyLine(context, task, bluetoothName = deviceName),
             )
-            contextDelivery.deliver(task, eventMillis, title, body) {
+            contextDelivery.deliver(task, eventMillis) {
                 showBluetoothNotification(task, body)
             }
         }
     }
 
+    // requestDisplay izni denetler ve SecurityException yakalar.
+    @SuppressLint("MissingPermission")
     private fun showBluetoothNotification(task: Task, body: String): Boolean {
         NotificationChannels.ensureTaskRemindersChannel(context)
         val taskId = task.id

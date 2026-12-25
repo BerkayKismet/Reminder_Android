@@ -1,5 +1,6 @@
 package com.example.lifeos.notification
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -51,17 +52,18 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
                 }
                 if (transition != expected) continue
 
-                val title = PrivateNotificationCopy.title(context, task)
                 val body = PrivateNotificationCopy.contextBody(
                     context, task, ContextReminderBodies.whyLine(context, task),
                 )
-                contextDelivery.deliver(task, eventMillis, title, body) {
+                contextDelivery.deliver(task, eventMillis) {
                     showContextNotification(context, task, body)
                 }
             }
         }
     }
 
+    // requestDisplay izni denetler ve SecurityException yakalar.
+    @SuppressLint("MissingPermission")
     private fun showContextNotification(
         context: Context,
         task: Task,

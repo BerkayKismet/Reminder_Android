@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -67,7 +68,6 @@ fun QuickAddBar(
     selectedDate: LocalDate,
     modifier: Modifier = Modifier,
     suggestions: List<AssistantSuggestion> = emptyList(),
-    showExamples: Boolean = true,
     onApplyRoutine: (RoutineSlot) -> Unit = {},
     onApplyTemplate: (String) -> Unit = {},
     onExpand: (QuickAddDraft) -> Unit = {},
@@ -79,6 +79,8 @@ fun QuickAddBar(
     ) -> Unit = { _, _, _, _ -> },
 ) {
     var title by rememberSaveable { mutableStateOf("") }
+    var focused by remember { mutableStateOf(false) }
+    val showOptions = focused || title.isNotBlank()
     var preset by rememberSaveable { mutableStateOf(QuickAddPreset.TODAY) }
     var ignoredCueKinds by remember { mutableStateOf(emptySet<String>()) }
     var multilinePreview by remember { mutableStateOf<MultilineAddPreview?>(null) }
@@ -203,57 +205,52 @@ fun QuickAddBar(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            OutlinedTextField(
-                value = title,
-                onValueChange = {
-                    title = it
-                    ignoredCueKinds = emptySet()
-                },
-                modifier = Modifier.weight(1f),
-                singleLine = false,
-                maxLines = 6,
-                placeholder = {
-                    Text(
-                        text = stringResource(R.string.quick_add_hint_nl),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-                shape = MaterialTheme.shapes.large,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                    unfocusedBorderColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                        .copy(alpha = 0.35f),
-                ),
-            )
-            IconButton(onClick = ::startVoiceInput) {
-                Icon(
-                    imageVector = Icons.Default.Mic,
-                    contentDescription = stringResource(R.string.quick_add_voice_cd),
-                    tint = MaterialTheme.colorScheme.primary,
+        OutlinedTextField(
+            value = title,
+            onValueChange = {
+                title = it
+                ignoredCueKinds = emptySet()
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { focused = it.isFocused },
+            singleLine = false,
+            maxLines = 6,
+            placeholder = {
+                Text(
+                    text = stringResource(R.string.quick_add_placeholder),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            }
-            IconButton(
-                onClick = { submit() },
-                enabled = title.isNotBlank(),
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = stringResource(R.string.add_task_cd),
-                    tint = if (title.isNotBlank()) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-            }
-        }
+            },
+            trailingIcon = {
+                Row {
+                    IconButton(onClick = ::startVoiceInput) {
+                        Icon(
+                            imageVector = Icons.Default.Mic,
+                            contentDescription = stringResource(R.string.quick_add_voice_cd),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (title.isNotBlank()) {
+                        IconButton(onClick = { submit() }) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = stringResource(R.string.add_task_cd),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
+            },
+            shape = MaterialTheme.shapes.large,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                unfocusedBorderColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                    .copy(alpha = 0.35f),
+            ),
+        )
 
         if (title.isNotBlank()) {
             Row(
@@ -330,6 +327,9 @@ fun QuickAddBar(
             )
         }
 
+        // Alan boşta tek satır kalır; seçenekler yazmaya başlayınca gelir.
+        if (!showOptions) return@Column
+
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(start = 2.dp),
@@ -350,35 +350,6 @@ fun QuickAddBar(
                         )
                     },
                 )
-            }
-        }
-
-        if (showExamples && title.isBlank()) {
-            val examples = listOf(
-                R.string.quick_add_example_doctor,
-                R.string.quick_add_example_swim,
-                R.string.quick_add_example_habit,
-                R.string.quick_add_example_context,
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = stringResource(R.string.quick_add_examples_label),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 2.dp),
-                )
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(start = 2.dp),
-                ) {
-                    items(examples, key = { it }) { exampleRes ->
-                        val example = stringResource(exampleRes)
-                        SuggestionChip(
-                            onClick = { title = example },
-                            label = { Text(example) },
-                        )
-                    }
-                }
             }
         }
 

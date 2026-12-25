@@ -45,7 +45,7 @@ internal fun LifeReviewReportDialog(
     onStart: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var excludedAreas by rememberSaveable { mutableStateOf(arrayListOf<Long>()) }
+    var excludedAreas by rememberSaveable { mutableStateOf(emptyList<Long>()) }
     var showShare by rememberSaveable { mutableStateOf(false) }
     val areaNames = categories.associate { it.id to it.name }
     val areaIds = review.report.areas.keys.sortedBy { areaNames[it].orEmpty() }
@@ -126,9 +126,7 @@ internal fun LifeReviewReportDialog(
                     areaIds.forEach { id ->
                         val checked = id in selected
                         ReviewCheckbox(areaNames[id] ?: unknownArea, checked) { include ->
-                            excludedAreas = ArrayList(
-                                if (include) excludedAreas - id else excludedAreas + id,
-                            )
+                            excludedAreas = if (include) excludedAreas - id else excludedAreas + id
                         }
                         if (checked) {
                             val totals = review.report.areas.getValue(id)

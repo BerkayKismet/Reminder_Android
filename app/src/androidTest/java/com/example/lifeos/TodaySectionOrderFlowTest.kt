@@ -11,8 +11,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.lifeos.domain.model.TodaySection
-import com.example.lifeos.ui.components.TodaySectionOrderControl
+import com.example.lifeos.ui.components.TodaySectionOrderDialog
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 
@@ -25,13 +26,13 @@ class TodaySectionOrderFlowTest {
         val order = mutableStateOf(TodaySection.defaultOrder)
         var attempts = 0
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val edit = context.getString(R.string.today_section_order)
+        val open = mutableStateOf(true)
         val save = context.getString(R.string.save)
         val reset = context.getString(R.string.today_section_order_reset)
 
         compose.setContent {
             MaterialTheme {
-                TodaySectionOrderControl(
+                if (open.value) TodaySectionOrderDialog(
                     order = order.value,
                     onSave = { sections, onSaved ->
                         attempts++
@@ -42,15 +43,15 @@ class TodaySectionOrderFlowTest {
                             onSaved(true)
                         }
                     },
+                    onClose = { open.value = false },
                 )
             }
         }
 
-        compose.onNodeWithText(edit).performClick()
         compose.onNodeWithContentDescription(
             context.getString(
                 R.string.today_section_move_down,
-                context.getString(R.string.today_section_planning),
+                context.getString(R.string.today_now_title),
             ),
         ).performClick()
         compose.onNodeWithText(save).performClick()
@@ -59,10 +60,11 @@ class TodaySectionOrderFlowTest {
 
         compose.onNodeWithText(save).performClick()
         compose.runOnIdle {
-            assertEquals(listOf(TodaySection.NOW, TodaySection.PLANNING), order.value.take(2))
+            assertEquals(listOf(TodaySection.OVERDUE, TodaySection.NOW), order.value.take(2))
+            assertFalse(open.value)
+            open.value = true
         }
 
-        compose.onNodeWithText(edit).performClick()
         compose.onNode(hasScrollAction()).performScrollToNode(hasText(reset))
         compose.onNodeWithText(reset).performClick()
         compose.onNodeWithText(save).performClick()

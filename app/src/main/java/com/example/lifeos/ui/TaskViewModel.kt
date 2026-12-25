@@ -303,7 +303,7 @@ class TaskViewModel @Inject constructor(
         refreshStats()
         refreshHealthHabitContext()
         viewModelScope.launch {
-            runCatching { deleteTaskUseCase.purgeExpired() }
+            val _ = runCatchingCancellable { deleteTaskUseCase.purgeExpired() }
         }
     }
 
@@ -531,7 +531,8 @@ class TaskViewModel @Inject constructor(
                 )
             }
             is TaskUserAction.ApplyAssistantTemplate -> launchWrite {
-                taskWrites.applyAssistantTemplate(action.templateId, plan.selectedDate)
+                // Şablon önerisi yalnız Bugün'de görünür; Plan'da seçili güne yazılmaz.
+                taskWrites.applyAssistantTemplate(action.templateId, LocalDate.now())
             }
             TaskUserAction.RequestTodayBrief -> requestTodayBrief()
             TaskUserAction.RequestOpenJournal -> requestOpenJournal()
@@ -805,7 +806,7 @@ class TaskViewModel @Inject constructor(
 
     private fun launchWrite(block: suspend () -> TaskWriteOutcome) {
         viewModelScope.launch {
-            applyWriteOutcome(block())
+            applyWriteOutcome(guardTaskWrite(block))
         }
     }
 
@@ -843,7 +844,7 @@ class TaskViewModel @Inject constructor(
         selection.exitSelectionMode()
         controls.update { it.copy(homeTab = HomeTab.CALENDAR) }
         viewModelScope.launch {
-            runCatching {
+            val _ = runCatchingCancellable {
                 val created = ensureRepeatingTasks(date)
                 schedule.reschedule(created.filter { it.hasNotification && !it.isCompleted })
                 if (created.isNotEmpty()) {
@@ -857,7 +858,7 @@ class TaskViewModel @Inject constructor(
 
     private fun reschedulePendingNotifications() {
         viewModelScope.launch {
-            runCatching { schedule.reschedulePending() }
+            val _ = runCatchingCancellable { schedule.reschedulePending() }
         }
     }
 
@@ -888,7 +889,7 @@ class TaskViewModel @Inject constructor(
             if (task.isInTrash) return@launch
             val taskDate = task.date
             if (taskDate != null) {
-                runCatching {
+                val _ = runCatchingCancellable {
                     val created = ensureRepeatingTasks(taskDate)
                     schedule.reschedule(created.filter { it.hasNotification && !it.isCompleted })
                     if (created.isNotEmpty()) {

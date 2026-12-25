@@ -58,10 +58,6 @@ fun SettingsScreen(
     timeTarget?.let { target ->
         key(target) {
             val initialTime = when (target) {
-                SettingsTimeTarget.QuietStart -> preferences.quietHoursStart
-                SettingsTimeTarget.QuietWeekendStart -> preferences.quietHoursWeekendStart
-                SettingsTimeTarget.QuietEnd -> preferences.quietHoursEnd
-                SettingsTimeTarget.QuietWeekendEnd -> preferences.quietHoursWeekendEnd
                 SettingsTimeTarget.Digest -> preferences.dailyDigestTime
                 SettingsTimeTarget.DefaultNotification -> preferences.defaultNotificationTime
             }
@@ -105,14 +101,6 @@ fun SettingsScreen(
                                                 SettingsUserAction.SetDefaultNotificationTime(
                                                     selected,
                                                 ),
-                                            )
-                                        SettingsTimeTarget.QuietStart, SettingsTimeTarget.QuietWeekendStart ->
-                                            onAction(
-                                                SettingsUserAction.SetQuietHoursStart(selected, target == SettingsTimeTarget.QuietWeekendStart),
-                                            )
-                                        SettingsTimeTarget.QuietEnd, SettingsTimeTarget.QuietWeekendEnd ->
-                                            onAction(
-                                                SettingsUserAction.SetQuietHoursEnd(selected, target == SettingsTimeTarget.QuietWeekendEnd),
                                             )
                                         SettingsTimeTarget.Digest ->
                                             onAction(

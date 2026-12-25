@@ -4,18 +4,18 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- LifeOS ink teal brand fill -->
+    <!-- LifeOS blue brand fill -->
     <path
-        android:fillColor="#0F766E"
+        android:fillColor="#1D4ED8"
         android:pathData="M0,0h108v108h-108z" />
     <!-- Soft depth wash (upper-left highlight) -->
     <path
-        android:fillColor="#14B8A6"
+        android:fillColor="#3B82F6"
         android:fillAlpha="0.22"
         android:pathData="M-12,-8c28,6 52,22 68,48c10,16 14,34 12,52L-12,92Z" />
     <!-- Quiet lower shadow -->
     <path
-        android:fillColor="#134E4A"
+        android:fillColor="#1E3A8A"
         android:fillAlpha="0.35"
         android:pathData="M108,48c-18,10 -34,28 -42,50c-4,12 -4,22 -2,28h44V48Z" />
 </vector>

@@ -1,8 +1,8 @@
 package com.example.lifeos.ui.components
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -11,16 +11,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -29,12 +35,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.lifeos.R
 import com.example.lifeos.domain.BackupFreshness
 import com.example.lifeos.domain.BackupFreshnessStatus
-import com.example.lifeos.domain.NowSuggestion
 import com.example.lifeos.domain.model.HealthHabitContext
 import com.example.lifeos.domain.model.JournalEntry
 import com.example.lifeos.domain.model.Task
@@ -52,7 +60,7 @@ internal fun TodayLoadCard(
     healthHabitContext: HealthHabitContext,
 ) {
 
-    TodayHubCard(title = stringResource(R.string.today_load_title)) {
+    TodayCollapsibleCard(title = stringResource(R.string.today_load_title)) {
         if (estimatedLoadTaskCount > 0) {
             TodayBodyText(
                 stringResource(
@@ -154,21 +162,12 @@ internal fun TodayLoadCard(
 
 @Composable
 internal fun TodayNowSuggestionCard(
-    suggestion: NowSuggestion,
-    hasBlockedTasks: Boolean,
-    onRelaxFilters: (() -> Unit)?,
+    /** Null ise öneri, önkoşul bekleyen görevleri açıklar. */
+    habit: Task?,
     onOpenHabitCalendar: (Task) -> Unit,
     onToggleHabit: (Long) -> Unit,
-    onAdd: () -> Unit,
 ) {
-    val habit = (suggestion as? NowSuggestion.ToggleHabit)?.habit
     TodayHubCard(title = stringResource(R.string.today_now_title)) {
-        if (onRelaxFilters != null) {
-            TodayBodyText(stringResource(R.string.today_focus_no_match))
-            TextButton(onClick = onRelaxFilters) {
-                Text(stringResource(R.string.today_focus_relax))
-            }
-        }
         if (habit != null) {
             TodayBodyText(stringResource(R.string.today_now_habit, habit.title))
             Row {
@@ -179,65 +178,9 @@ internal fun TodayNowSuggestionCard(
                     Text(stringResource(R.string.today_now_complete))
                 }
             }
-        } else if (onRelaxFilters == null) {
-            if (hasBlockedTasks) {
-                TodayBodyText(stringResource(R.string.today_now_blocked))
-            } else {
-                TodayBodyText(stringResource(R.string.today_now_empty))
-                TextButton(onClick = onAdd) {
-                    Text(stringResource(R.string.today_now_add))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun TodayStarterCard(
-    showExamples: Boolean,
-    onAddTask: () -> Unit,
-    onShowExamples: () -> Unit,
-    onRemoveExamples: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    TodayHubCard(title = stringResource(R.string.today_starter_title), modifier = modifier) {
-        if (showExamples) {
-            TodayBodyText(stringResource(R.string.today_starter_examples_body))
-            TodayStarterExample(stringResource(R.string.today_starter_example_task))
-            TodayStarterExample(stringResource(R.string.today_starter_example_habit))
-        }
-        Button(onClick = onAddTask) {
-            Text(stringResource(R.string.today_starter_add_task))
-        }
-        if (showExamples) {
-            TextButton(onClick = onRemoveExamples) {
-                Text(stringResource(R.string.today_starter_remove_examples))
-            }
         } else {
-            TextButton(onClick = onShowExamples) {
-                Text(stringResource(R.string.today_starter_show_examples))
-            }
+            TodayBodyText(stringResource(R.string.today_now_blocked))
         }
-    }
-}
-
-@Composable
-private fun TodayStarterExample(title: String) {
-    var checked by rememberSaveable { mutableStateOf(false) }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(
-                value = checked,
-                role = Role.Checkbox,
-                onValueChange = { checked = it },
-            )
-            .heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Checkbox(checked = checked, onCheckedChange = null)
-        Text(text = title, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -258,21 +201,22 @@ internal fun TodayBackupReminderCard(
             )
         BackupFreshnessStatus.FRESH -> return
     }
-    TodayHubCard(title = stringResource(R.string.today_backup_remind_title)) {
+    val title = stringResource(R.string.today_backup_remind_title)
+    TodayHubCard(
+        title = title,
+        trailing = {
+            TodayMenuButton(
+                contentDescription = stringResource(R.string.task_actions, title),
+                actions = listOf(
+                    stringResource(R.string.today_backup_remind_postpone) to onPostpone,
+                    stringResource(R.string.today_backup_remind_mute) to onMute,
+                ),
+            )
+        },
+    ) {
         TodayBodyText(body)
         TextButton(onClick = onOpenBackup) {
             Text(stringResource(R.string.today_backup_remind_action))
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            TextButton(onClick = onPostpone) {
-                Text(stringResource(R.string.today_backup_remind_postpone))
-            }
-            TextButton(onClick = onMute) {
-                Text(stringResource(R.string.today_backup_remind_mute))
-            }
         }
     }
 }
@@ -282,64 +226,112 @@ internal fun TodayHubCard(
     title: String,
     modifier: Modifier = Modifier,
     titleColor: Color = MaterialTheme.colorScheme.onSurface,
+    trailing: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     AppSurface(modifier = modifier, contentPadding = 16.dp) {
-        TodayGroupTitle(text = title, color = titleColor)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TodayGroupTitle(text = title, color = titleColor, modifier = Modifier.weight(1f))
+            trailing?.invoke()
+        }
         Spacer(modifier = Modifier.height(8.dp))
         content()
     }
 }
 
+/** İkincil bölümler kapalı başlar; başlık ne beklediğini tek satırda söyler. */
 @Composable
-internal fun TodayHubBlock(
+internal fun TodayCollapsibleCard(
     title: String,
     modifier: Modifier = Modifier,
-    titleColor: Color = MaterialTheme.colorScheme.onSurface,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        TodayGroupTitle(text = title, color = titleColor)
-        Spacer(modifier = Modifier.height(6.dp))
-        content()
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val state = stringResource(if (expanded) R.string.section_expanded else R.string.section_collapsed)
+    AppSurface(modifier = modifier, contentPadding = 0.dp) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button) { expanded = !expanded }
+                .semantics { stateDescription = state }
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TodayGroupTitle(text = title, modifier = Modifier.weight(1f))
+            Icon(
+                imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (expanded) {
+            Column(
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                content = content,
+            )
+        }
     }
 }
 
 @Composable
-internal fun TodayActionChip(
-    label: String,
-    onClick: () -> Unit,
-    containerColor: Color,
-    labelColor: Color,
+internal fun TodayMenuButton(
+    contentDescription: String,
+    actions: List<Pair<String, () -> Unit>>,
 ) {
-    AssistChip(
-        onClick = onClick,
-        label = {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Medium,
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(
+                imageVector = Icons.Default.MoreVert,
+                contentDescription = contentDescription,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        },
-        shape = MaterialTheme.shapes.small,
-        colors = AssistChipDefaults.assistChipColors(
-            containerColor = containerColor,
-            labelColor = labelColor,
-        ),
-        border = AssistChipDefaults.assistChipBorder(
-            enabled = true,
-            borderColor = Color.Transparent,
-        ),
-    )
+        }
+        TodayActionsMenu(expanded, actions) { expanded = false }
+    }
+}
+
+@Composable
+internal fun TodayActionsMenu(
+    expanded: Boolean,
+    actions: List<Pair<String, () -> Unit>>,
+    onDismiss: () -> Unit,
+) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.large,
+    ) {
+        actions.forEach { action ->
+            DropdownMenuItem(
+                text = { Text(action.first) },
+                onClick = {
+                    onDismiss()
+                    action.second()
+                },
+            )
+        }
+    }
+}
+
+@Composable
+internal fun TodayToolChip(label: String, onClick: () -> Unit) {
+    AssistChip(onClick = onClick, label = { Text(label) })
 }
 
 @Composable
 internal fun TodayGroupTitle(
     text: String,
+    modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.onSurface,
 ) {
     Text(
         text = text,
+        modifier = modifier.semantics { heading() },
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.SemiBold,
         color = color,

@@ -190,5 +190,5 @@ private fun Context.openAccessSettings(access: DeviceAccess) {
         DeviceAccess.LOCATION, DeviceAccess.BLUETOOTH, DeviceAccess.CALENDAR ->
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
     }
-    runCatching { startActivity(intent) }
+    val _ = runCatching { startActivity(intent) }
 }

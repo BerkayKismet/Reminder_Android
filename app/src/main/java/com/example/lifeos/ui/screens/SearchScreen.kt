@@ -92,19 +92,6 @@ fun SearchScreen(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             )
-            if (query.isBlank()) {
-                val examples = listOf(
-                    R.string.search_example_waiting,
-                    R.string.search_example_availability,
-                    R.string.search_example_move,
-                )
-                examples.forEach { example ->
-                    val label = stringResource(example)
-                    TextButton(onClick = { query = label }, modifier = Modifier.fillMaxWidth()) {
-                        Text(label, Modifier.fillMaxWidth())
-                    }
-                }
-            }
             if (move != null) {
                 key(query, move) {
                     SearchMoveResults(move, tasks, projectTitles, onMove)

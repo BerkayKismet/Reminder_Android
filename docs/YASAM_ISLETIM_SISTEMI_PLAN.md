@@ -15,7 +15,7 @@ LifeOS’un amacı, aklıma geleni kaydetmekten günün planını değiştirmeye
 
 ### Ortak ürün kuralları
 
-- Bugün, Plan, Alanlar ve Daha fazla sekmelerini koru. Arama, hızlı ekleme ve şablon kitaplığını kullan. Haftalık değerlendirmeyi haftalık özetten, toplantı notunu etkinlikten aç. Karşılamada örnek kayıtlarla ilerle. Aynı iş için ikinci kayıt veya ayrı asistan gelen kutusu oluşturma.
+- Bugün, Plan, Alanlar ve Daha fazla sekmelerini koru. Arama, hızlı ekleme ve şablon kitaplığını kullan. Haftalık değerlendirmeyi haftalık özetten, toplantı notunu etkinlikten aç. Aynı iş için ikinci kayıt veya ayrı asistan gelen kutusu oluşturma.
 - Önerinin dayandığı kaydı ve gerekçeyi göster. Toplu değişiklikte önce etkilenecek kayıtları göster, onay anında yeniden kontrol et. Vazgeçince hiçbir şeyi değiştirme. Geri alırken sonraki elle düzenlemeleri koru.
 - Temel akışlar çevrimdışı çalışsın. Günlük, sağlık ve özel kayıtları kendiliğinden ortak listelere, dış özetlere veya öneri metinlerine taşıma.
 - [Veri, yedek ve eşitleme rehberini](data-backup-sync.md) izle. Cihaza özgü tercihleri belirt. Bildirim izni yoksa ilgili iş uygulamada bulunabilsin.

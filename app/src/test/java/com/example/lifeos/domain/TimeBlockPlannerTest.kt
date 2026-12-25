@@ -79,6 +79,29 @@ class TimeBlockPlannerTest {
     }
 
     @Test
+    fun plannedTimeRange_usesDeviceZoneAndSkipsUntimedItems() {
+        val istanbul = ZoneId.of("Europe/Istanbul")
+        val task = Task(
+            title = "Blok",
+            date = date,
+            categoryId = 1,
+            planTime = LocalTime.of(10, 0),
+            estimatedMinutes = 45,
+        )
+        assertEquals(
+            LocalTime.of(10, 0) to LocalTime.of(10, 45),
+            TimeBlockPlanner.plannedTimeRange(task, istanbul),
+        )
+        assertEquals(
+            LocalTime.of(4, 0) to LocalTime.of(4, 45),
+            TimeBlockPlanner.plannedTimeRange(task.copy(scheduleZoneId = "Asia/Tokyo"), istanbul),
+        )
+        assertEquals(null, TimeBlockPlanner.plannedTimeRange(task.copy(planTime = null), istanbul))
+        val allDay = task.copy(kind = LifeItemKind.EVENT, allDayEventDays = 1)
+        assertEquals(null, TimeBlockPlanner.plannedTimeRange(allDay, istanbul))
+    }
+
+    @Test
     fun blocksForDay_ignoresDatedTaskWithOnlyDefaultReminderTime() {
         val task = Task(title = "Saatsiz", date = LocalDate.of(2026, 12, 10), categoryId = 1)
         assertTrue(TimeBlockPlanner.blocksForDay(listOf(task), date).isEmpty())

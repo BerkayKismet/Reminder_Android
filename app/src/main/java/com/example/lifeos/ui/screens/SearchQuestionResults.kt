@@ -1,5 +1,6 @@
 package com.example.lifeos.ui.screens
 
+import androidx.compose.runtime.mutableLongStateOf
 import com.example.lifeos.domain.WorkAvailability
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,8 +40,8 @@ internal fun WaitingQuestionResults(
     people: List<Person>,
     onOpenTask: (Task) -> Unit,
 ) {
-    var fromDay by rememberSaveable { mutableStateOf(question.from.toEpochDay()) }
-    var throughDay by rememberSaveable { mutableStateOf(question.through.toEpochDay()) }
+    var fromDay by rememberSaveable { mutableLongStateOf(question.from.toEpochDay()) }
+    var throughDay by rememberSaveable { mutableLongStateOf(question.through.toEpochDay()) }
     var person by rememberSaveable { mutableStateOf(question.person) }
     val filters = SearchQuestion.Waiting(
         LocalDate.ofEpochDay(fromDay),
@@ -97,7 +98,7 @@ internal fun AvailabilityQuestionResults(
     onOpenSlot: (PlanInterval, Int) -> Unit,
     workAvailability: WorkAvailability,
 ) {
-    var epochDay by rememberSaveable { mutableStateOf(question.date.toEpochDay()) }
+    var epochDay by rememberSaveable { mutableLongStateOf(question.date.toEpochDay()) }
     var duration by rememberSaveable { mutableStateOf(question.minutes.toString()) }
     val date = LocalDate.ofEpochDay(epochDay)
     val minutes = duration.toIntOrNull()?.takeIf { it in 1..SearchQuestionRules.MAX_DURATION_MINUTES }

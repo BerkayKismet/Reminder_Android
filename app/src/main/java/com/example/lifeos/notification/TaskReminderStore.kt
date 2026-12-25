@@ -1,6 +1,7 @@
 package com.example.lifeos.notification
 
 import android.content.Context
+import androidx.core.content.edit
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.model.TaskReminderReason
 import com.example.lifeos.domain.model.TaskReminderState
@@ -21,13 +22,14 @@ class TaskReminderStore @Inject constructor(@ApplicationContext context: Context
     fun observe(task: Task) = revision.map { status(task) }.distinctUntilChanged()
 
     fun record(task: Task, status: TaskReminderStatus, pendingMillis: Long? = null) {
-        val edit = preferences.edit().putString(
-            "status_${task.id}",
-            listOf(task.createdAt, status.state.name, status.timeMillis, status.reason?.name.orEmpty())
-                .joinToString("|"),
-        )
-        if (pendingMillis != null) edit.putString("pending_${task.id}", "${task.createdAt}|$pendingMillis")
-        edit.apply()
+        preferences.edit {
+            putString(
+                "status_${task.id}",
+                listOf(task.createdAt, status.state.name, status.timeMillis, status.reason?.name.orEmpty())
+                    .joinToString("|"),
+            )
+            if (pendingMillis != null) putString("pending_${task.id}", "${task.createdAt}|$pendingMillis")
+        }
         revision.update { it + 1 }
     }
 
@@ -48,15 +50,15 @@ class TaskReminderStore @Inject constructor(@ApplicationContext context: Context
     }
 
     fun recordContextDelivery(task: Task, millis: Long) {
-        preferences.edit().putString("context_delivery_${task.id}", "${task.createdAt}|$millis").apply()
+        preferences.edit { putString("context_delivery_${task.id}", "${task.createdAt}|$millis") }
     }
 
     fun removePending(taskId: Long) {
-        preferences.edit().remove("pending_$taskId").apply()
+        preferences.edit { remove("pending_$taskId") }
     }
 
     fun clear() {
-        preferences.edit().clear().apply()
+        preferences.edit { clear() }
         revision.update { it + 1 }
     }
 

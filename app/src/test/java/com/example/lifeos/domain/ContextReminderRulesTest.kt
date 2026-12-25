@@ -67,25 +67,6 @@ class ContextReminderRulesTest {
     }
 
     @Test
-    fun returnDateOnlyAllowsFreshContextEvents() {
-        val returnDate = friday.plusDays(1)
-        val vacation = enabled.copy(
-            awayModeEnabled = true,
-            awayStartedAt = at(friday, 12),
-            awayReturnDate = returnDate,
-        )
-        val allDay = task.copy(contextReminderPolicy = ContextReminderPolicy())
-        val midnight = at(returnDate, 0)
-
-        assertFalse(allows(allDay, at(friday, 18), preferences = vacation))
-        assertFalse(allows(allDay, at(friday, 11), midnight, vacation))
-        assertFalse(allows(allDay, at(friday, 18), midnight, vacation))
-        assertTrue(allows(allDay, midnight, preferences = vacation))
-        assertFalse(allows(allDay, midnight, preferences = vacation.copy(awayReturnDate = null)))
-        assertFalse(allows(allDay, at(friday, 11), midnight, vacation.copy(awayModeEnabled = false)))
-    }
-
-    @Test
     fun aBlockedDeliveryDoesNotPreventANewEligibleEvent() {
         val firstEvent = at(friday, 19)
         assertFalse(allows(event = firstEvent, preferences = enabled.copy(locationRemindersEnabled = false)))

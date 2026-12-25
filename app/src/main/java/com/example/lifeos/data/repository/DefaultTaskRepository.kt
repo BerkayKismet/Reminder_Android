@@ -174,7 +174,7 @@ class DefaultTaskRepository @Inject constructor(
     override suspend fun updateTaskArchived(id: Long, isArchived: Boolean) =
         taskDao.updateTaskArchived(id, isArchived)
 
-    override suspend fun reorderTasks(orderedIds: List<Long>) {
+    override suspend fun reorderTasks(orderedIds: List<Long>) = database.withTransaction {
         orderedIds.forEachIndexed { index, id ->
             taskDao.updateManualOrder(id, index)
         }

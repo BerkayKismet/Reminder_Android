@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -27,7 +28,6 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.format.TextStyle
-import java.util.Locale
 
 @StringRes
 internal fun RepeatType.repeatLabel(): Int = when (this) {
@@ -42,7 +42,7 @@ internal fun RepeatType.repeatLabel(): Int = when (this) {
 
 @Composable
 internal fun AddTaskRepeatOptions(state: AddTaskEditorState, onPickEndDate: () -> Unit) {
-    val locale = Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     val formatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (state.repeatType == RepeatType.WEEKLY) {

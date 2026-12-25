@@ -5,16 +5,16 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,36 +34,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.lifeos.R
-import com.example.lifeos.domain.TaskPlanningRules
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.ui.PlanPane
 import com.example.lifeos.ui.TaskSortOrder
 import com.example.lifeos.ui.TaskUiState
 import com.example.lifeos.ui.TaskUserAction
 import com.example.lifeos.ui.catalog.CatalogUiState
-import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.ui.components.AgendaSection
 import com.example.lifeos.ui.components.CalendarView
 import com.example.lifeos.ui.components.TaskList
-import com.example.lifeos.ui.components.TimeBlocksSection
 import com.example.lifeos.ui.components.WeeklyDensityRow
 import java.time.LocalDate
-
-@Composable
-internal fun CreateKindMenuItem(
-    labelRes: Int,
-    kind: LifeItemKind,
-    onSelect: (LifeItemKind) -> Unit,
-) {
-    DropdownMenuItem(
-        text = { Text(stringResource(labelRes)) },
-        onClick = { onSelect(kind) },
-    )
-}
 
 @Composable
 internal fun PlanTabContent(
@@ -108,6 +92,8 @@ internal fun PlanTabContent(
             }
         }
 
+        var showWorkHours by rememberSaveable { mutableStateOf(false) }
+        var showAvailability by rememberSaveable { mutableStateOf(false) }
         PlanDailyCapacity(
             date = uiState.selectedDate,
             tasks = uiState.activeTasks,
@@ -115,15 +101,16 @@ internal fun PlanTabContent(
             workMinutes = uiState.preferences.workAvailability.windowsOn(uiState.selectedDate)?.sumOf { it.minutes },
             onAvailableMinutesChange = { onAction(TaskUserAction.SetPlanDailyCapacity(it)) },
             modifier = Modifier.padding(horizontal = 20.dp),
+            trailing = {
+                PlanToolsMenu(
+                    canReplanDay = uiState.selectedDate >= LocalDate.now(),
+                    onReplanDay = { onAction(TaskUserAction.OpenDayRecovery(uiState.selectedDate)) },
+                    onOpenAvailability = { showAvailability = true },
+                    onOpenWorkHours = { showWorkHours = true },
+                )
+            },
         )
 
-        var showWorkHours by rememberSaveable { mutableStateOf(false) }
-        TextButton(
-            onClick = { showWorkHours = true },
-            modifier = Modifier.padding(horizontal = 20.dp),
-        ) {
-            Text(stringResource(R.string.work_availability_title))
-        }
         if (showWorkHours) {
             WorkAvailabilityDialog(
                 initialDate = uiState.selectedDate,
@@ -133,13 +120,6 @@ internal fun PlanTabContent(
             )
         }
 
-        var showAvailability by rememberSaveable { mutableStateOf(false) }
-        TextButton(
-            onClick = { showAvailability = true },
-            modifier = Modifier.padding(horizontal = 20.dp),
-        ) {
-            Text(stringResource(R.string.plan_availability_title))
-        }
         if (showAvailability) {
             PlanAvailabilityDialog(
                 initialDate = uiState.selectedDate,
@@ -149,13 +129,6 @@ internal fun PlanTabContent(
             )
         }
 
-        TextButton(
-            enabled = uiState.selectedDate >= LocalDate.now(),
-            onClick = { onAction(TaskUserAction.OpenDayRecovery(uiState.selectedDate)) },
-            modifier = Modifier.padding(horizontal = 20.dp),
-        ) {
-            Text(stringResource(R.string.day_recovery_title))
-        }
         uiState.dayRecovery?.let { DayRecoveryDialog(it, onAction) }
 
         when (uiState.planPane) {
@@ -171,6 +144,11 @@ internal fun PlanTabContent(
                 )
             }
             PlanPane.WEEK -> {
+                WeeklyDensityRow(
+                    tasks = uiState.activeTasks,
+                    anchorDate = uiState.selectedDate,
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                )
                 WeeklySchedule(
                     uiState = uiState,
                     onAction = onAction,
@@ -230,6 +208,53 @@ internal fun PlanTabContent(
 }
 
 @Composable
+private fun PlanToolsMenu(
+    canReplanDay: Boolean,
+    onReplanDay: () -> Unit,
+    onOpenAvailability: () -> Unit,
+    onOpenWorkHours: () -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(
+                imageVector = Icons.Default.MoreVert,
+                contentDescription = stringResource(R.string.plan_tools_menu),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            shape = MaterialTheme.shapes.large,
+        ) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.day_recovery_title)) },
+                enabled = canReplanDay,
+                onClick = {
+                    expanded = false
+                    onReplanDay()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.plan_availability_title)) },
+                onClick = {
+                    expanded = false
+                    onOpenAvailability()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.work_availability_title)) },
+                onClick = {
+                    expanded = false
+                    onOpenWorkHours()
+                },
+            )
+        }
+    }
+}
+
+@Composable
 private fun CalendarDestination(
     uiState: TaskUiState,
     catalog: CatalogUiState,
@@ -239,11 +264,6 @@ private fun CalendarDestination(
     useTwoPane: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val timeBlockTasks = remember(uiState.activeTasks, uiState.filteredTasks) {
-        val splitSourceIds = TaskPlanningRules.workPartSourceIds(uiState.activeTasks)
-        uiState.filteredTasks.filterNot { it.id in splitSourceIds }
-    }
-
     @Composable
     fun TaskPane(listModifier: Modifier) {
         TaskList(
@@ -289,6 +309,8 @@ private fun CalendarDestination(
                 (!uiState.selectionMode),
             onReorder = { onAction(TaskUserAction.ReorderTasks(it)) },
             categories = catalog.categories,
+            showProgress = false,
+            useCard = false,
             modifier = listModifier,
         )
     }
@@ -313,11 +335,6 @@ private fun CalendarDestination(
                     specialDayDatesIn = { catalog.specialDaysIn(it).keys },
                 ) { onAction(TaskUserAction.MonthChanged(it)) }
                 SelectedSpecialDays(catalog, uiState.selectedDate)
-                WeeklyDensityRow(
-                    tasks = uiState.activeTasks,
-                    anchorDate = uiState.selectedDate,
-                )
-                TimeBlocksSection(tasks = timeBlockTasks, date = uiState.selectedDate)
             }
             TaskPane(Modifier.weight(1f))
         }
@@ -337,16 +354,6 @@ private fun CalendarDestination(
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
             SelectedSpecialDays(catalog, uiState.selectedDate, Modifier.padding(horizontal = 20.dp))
-            WeeklyDensityRow(
-                tasks = uiState.activeTasks,
-                anchorDate = uiState.selectedDate,
-                modifier = Modifier.padding(horizontal = 20.dp),
-            )
-            TimeBlocksSection(
-                tasks = timeBlockTasks,
-                date = uiState.selectedDate,
-                modifier = Modifier.padding(horizontal = 20.dp),
-            )
             TaskPane(
                 Modifier
                     .fillMaxWidth()
@@ -375,7 +382,6 @@ internal fun SearchAndFilterSection(
     onSearchQueryChanged: (String) -> Unit,
     filtersExpanded: Boolean,
     activeFilterCount: Int,
-    onToggleFilters: () -> Unit,
     modifier: Modifier = Modifier,
     showClearNarrowingFilters: Boolean = false,
     onClearNarrowingFilters: () -> Unit = {},
@@ -385,15 +391,11 @@ internal fun SearchAndFilterSection(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        if (filtersExpanded || searchQuery.isNotBlank()) {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchQueryChanged,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 placeholder = {
                     Text(
@@ -418,36 +420,6 @@ internal fun SearchAndFilterSection(
                         .copy(alpha = 0.35f),
                 ),
             )
-            IconButton(
-                onClick = onToggleFilters,
-                modifier = Modifier
-                    .clip(MaterialTheme.shapes.medium)
-                    .background(
-                        if (filtersExpanded || (activeFilterCount > 0)) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerLowest
-                        },
-                    ),
-            ) {
-                Icon(
-                    imageVector = if (filtersExpanded) {
-                        Icons.Default.ExpandLess
-                    } else {
-                        Icons.Outlined.Tune
-                    },
-                    contentDescription = if (activeFilterCount > 0) {
-                        stringResource(R.string.filters_active, activeFilterCount)
-                    } else {
-                        stringResource(R.string.filters_label)
-                    },
-                    tint = if (filtersExpanded || (activeFilterCount > 0)) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-            }
         }
 
         if (showClearNarrowingFilters) {
@@ -458,6 +430,20 @@ internal fun SearchAndFilterSection(
             )
             TextButton(onClick = onClearNarrowingFilters) {
                 Text(stringResource(R.string.search_clear_narrowing_filters))
+            }
+        } else if (activeFilterCount > 0) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = stringResource(R.string.filters_active, activeFilterCount),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                TextButton(onClick = onClearNarrowingFilters) {
+                    Text(stringResource(R.string.search_clear_narrowing_filters))
+                }
             }
         }
 

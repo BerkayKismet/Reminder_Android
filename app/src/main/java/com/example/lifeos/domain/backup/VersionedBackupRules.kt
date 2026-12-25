@@ -80,7 +80,7 @@ object VersionedBackupRules {
                 Result.success(created)
             }
         } catch (error: Exception) {
-            runCatching { deleteNew(created) }
+            val _ = runCatching { deleteNew(created) }
             Result.failure(error)
         }
     }

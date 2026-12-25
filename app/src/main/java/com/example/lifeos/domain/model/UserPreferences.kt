@@ -2,7 +2,6 @@ package com.example.lifeos.domain.model
 
 import com.example.lifeos.domain.WorkAvailability
 import java.time.LocalTime
-import java.time.LocalDate
 
 enum class ThemeMode {
     SYSTEM,
@@ -12,27 +11,15 @@ enum class ThemeMode {
 
 data class UserPreferences(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val useDynamicColor: Boolean = false,
     val defaultNotificationTime: LocalTime = LocalTime.of(9, 0),
     val defaultRemindBeforeMinutes: Int = 0,
     val defaultCategoryId: Long? = null,
     val snoozeMinutes: Int = 10,
     val appLockEnabled: Boolean = false,
-    val quietHoursEnabled: Boolean = false,
-    val quietHoursStart: LocalTime = LocalTime.of(22, 0),
-    val quietHoursEnd: LocalTime = LocalTime.of(7, 0),
-    val quietHoursWeekendStart: LocalTime = quietHoursStart,
-    val quietHoursWeekendEnd: LocalTime = quietHoursEnd,
     val dailyDigestEnabled: Boolean = false,
     val dailyDigestTime: LocalTime = LocalTime.of(8, 0),
     /** Bağlamlı (konum + Wi‑Fi) hatırlatmalar; Ayarlar’dan kapatılabilir. */
     val locationRemindersEnabled: Boolean = false,
-    /**
-     * Away / tatil: geofence · Wi‑Fi · BT tetiklerini susturur; exact alarm devam eder.
-     */
-    val awayModeEnabled: Boolean = false,
-    val awayReturnDate: LocalDate? = null,
-    val awayStartedAt: Long = 0L,
     val homeLatitude: Double? = null,
     val homeLongitude: Double? = null,
     val workLatitude: Double? = null,
@@ -66,8 +53,6 @@ data class UserPreferences(
     val calendarLastSyncAt: Long? = null,
     /** Health Connect opt-in; kapalıyken adım/okuma yok. */
     val healthConnectEnabled: Boolean = false,
-    /** İlk açılış rehberi tamamlandı mı. */
-    val onboardingCompleted: Boolean = false,
     /** Son başarılı JSON/şifreli yedek zamanı (epoch ms); null = hiç yok. */
     val lastBackupAtEpochMillis: Long? = null,
     /**
@@ -84,6 +69,3 @@ data class UserPreferences(
     val workAvailability: WorkAvailability = WorkAvailability(),
     val todaySectionOrder: List<TodaySection> = TodaySection.defaultOrder,
 )
-
-fun UserPreferences.isAwayOn(date: LocalDate): Boolean =
-    awayModeEnabled && (awayReturnDate == null || date < awayReturnDate)

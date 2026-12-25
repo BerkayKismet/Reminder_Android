@@ -17,6 +17,6 @@ class TodayTasksWidgetRefresher @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : WidgetRefresher {
     override suspend fun refreshTodayTasks() {
-        runCatching { TodayTasksWidget.refreshAll(context) }
+        val _ = runCatching { TodayTasksWidget.refreshAll(context) }
     }
 }

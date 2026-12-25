@@ -18,6 +18,8 @@
 
 - Yeni veya değişen domain mantığını JVM unit test ile doğrula (`app/src/test/`). Cihaz gerektiren davranış için `app/src/androidTest/` kullan.
 - JUnit4 + `org.junit.Assert`; kotest / mockk şart değilse ekleme.
+- Saf JVM testlerinde `org.json` için gerçek `org.json:json` kütüphanesi kullanılır. `Context`, Room, DataStore veya `android.util.JsonReader` gereken testler `@RunWith(RobolectricTestRunner::class)` ile emülatörsüz çalışır (SDK 36 ve Hilt'siz `Application`: `app/src/test/resources/robolectric.properties`). Birim testleri Java 21 ile koşar; ilk Robolectric çalışması Android jar'ını indirir.
+- ViewModel testlerinde `ui/MainDispatcherRule` kullan; kurucusunda coroutine başlatan ViewModel'i `by lazy` ile oluştur.
 - Fake repository; deterministik `java.time` (`LocalDate.of`); `LocalDate.now()` yok.
 - Yeni UseCase ve calculator testlerini aynı pakette `*Test` adıyla yaz.
 

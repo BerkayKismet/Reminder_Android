@@ -30,7 +30,7 @@ class ToggleTaskCompletionUseCaseTest {
 
         assertTrue(result.isCompleted)
         assertTrue(result.task!!.isCompleted)
-        assertTrue(result.task!!.subtasks.isEmpty())
+        assertTrue(result.task.subtasks.isEmpty())
     }
 
     @Test
@@ -52,7 +52,7 @@ class ToggleTaskCompletionUseCaseTest {
         val result = useCase(task.id, isCompleted = true)
 
         assertTrue(result.task!!.isCompleted)
-        assertTrue(result.task!!.subtasks.all { it.isCompleted })
+        assertTrue(result.task.subtasks.all { it.isCompleted })
     }
 
     @Test
@@ -75,7 +75,7 @@ class ToggleTaskCompletionUseCaseTest {
         val result = useCase(task.id, isCompleted = false)
 
         assertFalse(result.task!!.isCompleted)
-        assertEquals(listOf(false, false), result.task!!.subtasks.map { it.isCompleted })
+        assertEquals(listOf(false, false), result.task.subtasks.map { it.isCompleted })
     }
 
     @Test

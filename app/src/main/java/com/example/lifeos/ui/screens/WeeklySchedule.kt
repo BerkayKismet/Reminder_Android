@@ -27,6 +27,7 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -213,7 +214,7 @@ private fun MovePlanBlockDialog(
     onCancel: () -> Unit,
     onConfirm: (LocalDate, LocalTime) -> Unit,
 ) {
-    var dayIndex by rememberSaveable { mutableStateOf(dates.indexOf(initialDay)) }
+    var dayIndex by rememberSaveable { mutableIntStateOf(dates.indexOf(initialDay)) }
     var showDays by remember { mutableStateOf(false) }
     val picker = rememberTimePickerState(
         initialHour = initialTime.hour,

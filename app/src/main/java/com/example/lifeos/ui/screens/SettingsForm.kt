@@ -22,8 +22,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -32,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import com.example.lifeos.R
-import com.example.lifeos.domain.QuietHoursCalculator
 import com.example.lifeos.domain.ReminderOffsets
 import com.example.lifeos.domain.model.CalendarConflictPolicy
 import com.example.lifeos.domain.model.Category
@@ -41,23 +38,15 @@ import com.example.lifeos.domain.model.ThemeMode
 import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.ui.settings.SettingsUiState
 import com.example.lifeos.ui.settings.SettingsUserAction
-import java.time.Instant
 import java.time.LocalTime
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import kotlinx.coroutines.delay
 
 private val remindBeforeOptions = ReminderOffsets.OPTIONS
 private val snoozeOptions = listOf(5, 10, 15, 30)
 private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-private val quietHoursEndFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
 
 internal enum class SettingsTimeTarget {
     DefaultNotification,
-    QuietStart,
-    QuietEnd,
-    QuietWeekendStart,
-    QuietWeekendEnd,
     Digest,
 }
 
@@ -80,10 +69,6 @@ internal fun SettingsForm(
     onPickTime: (SettingsTimeTarget) -> Unit,
     settingsUi: SettingsUiState,
 ) {
-            TextButton(onClick = { onAction(SettingsUserAction.SetOnboardingCompleted(completed = false)) }) {
-                Text(stringResource(R.string.settings_replay_onboarding))
-            }
-
             Text(
                 text = stringResource(R.string.settings_security),
                 fontWeight = FontWeight.Medium,
@@ -159,25 +144,6 @@ internal fun SettingsForm(
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.settings_dynamic_color))
-                    Text(
-                        text = stringResource(R.string.settings_dynamic_color_hint),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = preferences.useDynamicColor,
-                    onCheckedChange = { onAction(SettingsUserAction.SetUseDynamicColor(it)) },
-                )
-            }
-
             Text(
                 text = stringResource(R.string.settings_notifications),
                 fontWeight = FontWeight.Medium,
@@ -188,7 +154,7 @@ internal fun SettingsForm(
                     val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
                         putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                     }
-                    runCatching { context.startActivity(intent) }
+                    val _ = runCatching { context.startActivity(intent) }
                 },
             ) {
                 Text(stringResource(R.string.settings_open_notification_settings))
@@ -198,7 +164,7 @@ internal fun SettingsForm(
                     val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
                         data = "package:${context.packageName}".toUri()
                     }
-                    runCatching { context.startActivity(intent) }
+                    val _ = runCatching { context.startActivity(intent) }
                 },
             ) {
                 Text(stringResource(R.string.settings_open_exact_alarm_settings))
@@ -206,7 +172,7 @@ internal fun SettingsForm(
             TextButton(
                 onClick = {
                     val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                    runCatching { context.startActivity(intent) }
+                    val _ = runCatching { context.startActivity(intent) }
                 },
             ) {
                 Text(stringResource(R.string.settings_open_battery_settings))
@@ -229,66 +195,6 @@ internal fun SettingsForm(
                         label = {
                             Text(stringResource(R.string.settings_snooze_minutes, minutes))
                         },
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.settings_quiet_hours))
-                    Text(
-                        text = stringResource(R.string.settings_quiet_hours_hint),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = preferences.quietHoursEnabled,
-                    onCheckedChange = { onAction(SettingsUserAction.SetQuietHoursEnabled(it)) },
-                )
-            }
-            if (preferences.quietHoursEnabled) {
-                Text(stringResource(R.string.settings_quiet_hours_weekday))
-                TimeSettingField(
-                    label = stringResource(R.string.settings_quiet_hours_start),
-                    time = preferences.quietHoursStart,
-                    onClick = { onPickTime(SettingsTimeTarget.QuietStart) },
-                )
-                TimeSettingField(
-                    label = stringResource(R.string.settings_quiet_hours_end),
-                    time = preferences.quietHoursEnd,
-                    onClick = { onPickTime(SettingsTimeTarget.QuietEnd) },
-                )
-                Text(stringResource(R.string.settings_quiet_hours_weekend))
-                TimeSettingField(
-                    label = stringResource(R.string.settings_quiet_hours_start),
-                    time = preferences.quietHoursWeekendStart,
-                    onClick = { onPickTime(SettingsTimeTarget.QuietWeekendStart) },
-                )
-                TimeSettingField(
-                    label = stringResource(R.string.settings_quiet_hours_end),
-                    time = preferences.quietHoursWeekendEnd,
-                    onClick = { onPickTime(SettingsTimeTarget.QuietWeekendEnd) },
-                )
-                val now by produceState(System.currentTimeMillis()) {
-                    while (true) {
-                        value = System.currentTimeMillis()
-                        delay(30_000)
-                    }
-                }
-                val zone = ZoneId.systemDefault()
-                val release = QuietHoursCalculator.deferIfNeeded(now, preferences, zone)
-                if (release > now) {
-                    Text(
-                        stringResource(
-                            R.string.settings_quiet_hours_release,
-                            Instant.ofEpochMilli(release).atZone(zone).format(quietHoursEndFormatter),
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
                     )
                 }
             }
@@ -361,7 +267,6 @@ internal fun SettingsForm(
                     },
                 )
             }
-            AwayModeSettings(preferences, onAction)
             Text(
                 text = stringResource(R.string.settings_location_permission_needed),
                 fontSize = 12.sp,

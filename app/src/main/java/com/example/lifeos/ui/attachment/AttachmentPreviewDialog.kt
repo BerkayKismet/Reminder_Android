@@ -16,6 +16,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -46,7 +47,7 @@ internal fun AttachmentPreviewDialog(
     val context = LocalContext.current
     val reader = remember(context) { AttachmentPreviewReader(context.applicationContext) }
     val scope = rememberCoroutineScope()
-    var pageIndex by rememberSaveable { mutableStateOf(initialPage) }
+    var pageIndex by rememberSaveable { mutableIntStateOf(initialPage) }
     var editText by rememberSaveable { mutableStateOf(false) }
     var cropImage by rememberSaveable { mutableStateOf(false) }
     var opening by remember { mutableStateOf(false) }

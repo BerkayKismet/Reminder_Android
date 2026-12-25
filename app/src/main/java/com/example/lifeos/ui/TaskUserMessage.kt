@@ -23,6 +23,7 @@ sealed interface TaskUserMessage {
     data class TaskDeleted(val count: Int = 1) : TaskUserMessage
     data object OccurrenceSkipped : TaskUserMessage
     data object TaskRestored : TaskUserMessage
+    data object UndoFailed : TaskUserMessage
     data object TaskCompleted : TaskUserMessage
     data class PlanBlockMoved(val move: com.example.lifeos.domain.usecase.PlanBlockMove) : TaskUserMessage
     data object PlanBlockMoveReverted : TaskUserMessage

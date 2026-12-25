@@ -125,6 +125,21 @@ internal fun UserMessageEffect(
                     if (result == SnackbarResult.ActionPerformed) onUndoPlanBlockMove(message.move)
                     return@LaunchedEffect
                 }
+                TaskUserMessage.UndoFailed -> {
+                    val result = snackbarHostState.showSnackbar(
+                        message = resources.getString(R.string.task_undo_failed),
+                        actionLabel = resources.getString(R.string.task_undo_retry),
+                        duration = SnackbarDuration.Long,
+                    )
+                    // Önce mesaj tüketilir; yeniden deneme aynı mesajı tekrar üretebilir.
+                    onMessageShown()
+                    if (result == SnackbarResult.ActionPerformed) {
+                        onUndoDelete()
+                    } else {
+                        onDiscardUndoDelete()
+                    }
+                    return@LaunchedEffect
+                }
                 is TaskUserMessage.TaskDeleted -> {
                     val text = if (message.count <= 1) {
                         taskDeletedMessage

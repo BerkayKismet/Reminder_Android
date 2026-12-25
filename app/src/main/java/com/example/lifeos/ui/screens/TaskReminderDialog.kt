@@ -14,7 +14,8 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -48,10 +49,10 @@ internal fun TaskReminderDialog(viewModel: TaskViewModel) {
     val zone = ZoneId.systemDefault()
     val initial = remember(id) { ZonedDateTime.now(zone).plusHours(1) }
     var dateMillis by rememberSaveable(id) {
-        mutableStateOf(initial.toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
+        mutableLongStateOf(initial.toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
     }
-    var step by rememberSaveable(id) { mutableStateOf(0) }
-    var timeMinutes by rememberSaveable(id) { mutableStateOf(initial.hour * 60 + initial.minute) }
+    var step by rememberSaveable(id) { mutableIntStateOf(0) }
+    var timeMinutes by rememberSaveable(id) { mutableIntStateOf(initial.hour * 60 + initial.minute) }
     val close: () -> Unit = { if (!saving) viewModel.onAction(TaskUserAction.CloseReminder) }
 
     when (step) {
@@ -107,7 +108,6 @@ internal fun TaskReminderDialog(viewModel: TaskViewModel) {
                         val reason = when (entry.reason) {
                             TaskReminderReason.PAST_TIME -> R.string.reminder_past
                             TaskReminderReason.NOTIFICATIONS_DISABLED -> R.string.reminder_blocked
-                            TaskReminderReason.QUIET_HOURS -> R.string.reminder_quiet
                             TaskReminderReason.TASK_INACTIVE -> R.string.reminder_inactive
                             null -> null
                         }

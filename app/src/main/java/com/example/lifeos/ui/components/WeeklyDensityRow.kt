@@ -79,6 +79,10 @@ fun WeeklyDensityRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp),
                     )
+                    Text(
+                        text = day.estimatedMinutes.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
                 }
             }
         }

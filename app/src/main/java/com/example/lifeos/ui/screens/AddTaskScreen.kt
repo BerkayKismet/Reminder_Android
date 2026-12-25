@@ -707,7 +707,6 @@ private fun AddTaskEditorForm(
             }
             AddTaskNotificationSection(
                 state = state,
-                preferences = preferences,
                 includeNewOccurrences = !isEditing,
                 onPickTime = onPickTime,
                 onPickDate = onPickOtherDate,

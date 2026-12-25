@@ -1,5 +1,6 @@
 package com.example.lifeos.ui.screens
 
+import androidx.compose.runtime.mutableLongStateOf
 import com.example.lifeos.domain.WorkAvailability
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,7 +50,7 @@ internal fun PlanAvailabilityDialog(
     selectedInterval: PlanInterval? = null,
     workAvailability: WorkAvailability = WorkAvailability(),
 ) {
-    var dateEpochDay by rememberSaveable { mutableStateOf(initialDate.toEpochDay()) }
+    var dateEpochDay by rememberSaveable { mutableLongStateOf(initialDate.toEpochDay()) }
     var pickingDate by rememberSaveable { mutableStateOf(false) }
     var duration by rememberSaveable { mutableStateOf(initialDurationMinutes.toString()) }
     var preparation by rememberSaveable { mutableStateOf("0") }

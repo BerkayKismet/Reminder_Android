@@ -44,13 +44,11 @@ import com.example.lifeos.domain.FocusSessionRules
 import com.example.lifeos.domain.model.FocusPhase
 import com.example.lifeos.domain.model.FocusSession
 import com.example.lifeos.domain.model.Task
-import com.example.lifeos.domain.model.UserPreferences
 import kotlinx.coroutines.delay
 
 @Composable
 fun FocusScreen(
     task: Task?,
-    preferences: UserPreferences,
     session: FocusSession?,
     ready: Boolean,
     onStart: (taskId: Long, workMinutes: Int, breakMinutes: Int, rounds: Int) -> Unit,
@@ -89,8 +87,6 @@ fun FocusScreen(
             it.plannedDurationMillis == 0L
     }
     val allRoundsDone = finishedSession != null
-
-    val quietNote = FocusSessionRules.quietHoursNote(preferences, nowMillis)
 
     LaunchedEffect(session) {
         val active = session ?: return@LaunchedEffect
@@ -241,14 +237,6 @@ fun FocusScreen(
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold,
             )
-
-            if (quietNote.quietHoursActive) {
-                Text(
-                    text = stringResource(R.string.focus_quiet_hours_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
 
             if (totalLogged > 0 || estimate != null) {
                 FocusComparisonText(

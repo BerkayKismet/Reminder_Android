@@ -1,29 +1,48 @@
 package com.example.lifeos.ui.screens
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Book
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.example.lifeos.R
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.ui.HomeTab
@@ -38,31 +57,13 @@ import java.util.Locale
 internal fun HomeTopBar(
     homeTab: HomeTab,
     navigation: HomeScreenNavigation,
+    activeFilterCount: Int,
+    onToggleFilters: () -> Unit,
+    onEditTodaySections: () -> Unit,
     onAction: (TaskUserAction) -> Unit,
 ) {
-    var showDropdownMenu by remember { mutableStateOf(value = false) }
-    val todayLabel = remember {
-        LocalDate.now()
-            .format(DateTimeFormatter.ofPattern("d MMM · EEE", Locale.forLanguageTag("tr")))
-            .replaceFirstChar {
-                if (it.isLowerCase()) it.titlecase(Locale.forLanguageTag("tr")) else it.toString()
-            }
-    }
     TopAppBar(
-        title = {
-            Column {
-                Text(
-                    text = stringResource(R.string.home_greeting),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = todayLabel,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        },
+        title = { HomeTitle(homeTab) },
         actions = {
             if (homeTab == HomeTab.TODAY) {
                 navigation.onResumeFocus?.let { onResumeFocus ->
@@ -77,46 +78,21 @@ internal fun HomeTopBar(
                     contentDescription = stringResource(R.string.search_cd),
                 )
             }
-            IconButton(onClick = { showDropdownMenu = true }) {
-                Icon(
-                    imageVector = Icons.Default.MoreVert,
-                    contentDescription = stringResource(R.string.menu),
-                )
+            if (homeTab == HomeTab.CALENDAR) {
+                IconButton(onClick = onToggleFilters) {
+                    BadgedBox(
+                        badge = {
+                            if (activeFilterCount > 0) Badge { Text(activeFilterCount.toString()) }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Tune,
+                            contentDescription = stringResource(R.string.filters_label),
+                        )
+                    }
+                }
             }
-            DropdownMenu(
-                expanded = showDropdownMenu,
-                onDismissRequest = { showDropdownMenu = false },
-                shape = MaterialTheme.shapes.large,
-            ) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.selection_mode_cd)) },
-                    onClick = {
-                        showDropdownMenu = false
-                        onAction(TaskUserAction.EnterSelectionMode())
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.life_review_menu)) },
-                    onClick = {
-                        showDropdownMenu = false
-                        onAction(TaskUserAction.OpenLifeReview)
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.settings_menu)) },
-                    onClick = {
-                        showDropdownMenu = false
-                        navigation.onOpenSettings()
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.backup_menu)) },
-                    onClick = {
-                        showDropdownMenu = false
-                        navigation.onOpenBackup()
-                    },
-                )
-            }
+            HomeOverflowMenu(homeTab, navigation, onEditTodaySections, onAction)
         },
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = MaterialTheme.colorScheme.background,
@@ -127,106 +103,151 @@ internal fun HomeTopBar(
 }
 
 @Composable
+private fun HomeTitle(homeTab: HomeTab) {
+    val today = LocalDate.now()
+    val todayLabel = remember(today) {
+        val locale = Locale.forLanguageTag("tr")
+        today.format(DateTimeFormatter.ofPattern("d MMMM EEEE", locale))
+    }
+    Column {
+        Text(
+            text = stringResource(
+                when (homeTab) {
+                    HomeTab.TODAY -> R.string.tab_today
+                    HomeTab.CALENDAR -> R.string.tab_calendar
+                    HomeTab.AREAS -> R.string.tab_areas
+                    HomeTab.MORE -> R.string.tab_more
+                },
+            ),
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
+        )
+        if (homeTab == HomeTab.TODAY) {
+            Text(
+                text = todayLabel,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeOverflowMenu(
+    homeTab: HomeTab,
+    navigation: HomeScreenNavigation,
+    onEditTodaySections: () -> Unit,
+    onAction: (TaskUserAction) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    @Composable
+    fun Item(@StringRes label: Int, onClick: () -> Unit) {
+        DropdownMenuItem(
+            text = { Text(stringResource(label)) },
+            onClick = {
+                expanded = false
+                onClick()
+            },
+        )
+    }
+
+    IconButton(onClick = { expanded = true }) {
+        Icon(
+            imageVector = Icons.Default.MoreVert,
+            contentDescription = stringResource(R.string.menu),
+        )
+    }
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = { expanded = false },
+        shape = MaterialTheme.shapes.large,
+    ) {
+        when (homeTab) {
+            HomeTab.TODAY -> {
+                Item(R.string.today_section_order, onEditTodaySections)
+                Item(R.string.life_review_menu) { onAction(TaskUserAction.OpenLifeReview) }
+            }
+            HomeTab.CALENDAR -> {
+                Item(R.string.selection_mode_cd) { onAction(TaskUserAction.EnterSelectionMode()) }
+            }
+            HomeTab.AREAS, HomeTab.MORE -> Unit
+        }
+        Item(R.string.settings_menu, navigation.onOpenSettings)
+    }
+}
+
+/** Tek oluşturma girişi: her öğe doğrudan formunu açar, en sık kullanılan en üstte. */
+@Composable
 internal fun HomeCreateFab(
     expanded: Boolean,
     navigation: HomeScreenNavigation,
     onJournalAction: (JournalUserAction) -> Unit,
 ) {
-    var showCreateMenu by remember { mutableStateOf(value = false) }
-    Column(horizontalAlignment = Alignment.End) {
-        DropdownMenu(
-            expanded = showCreateMenu,
-            onDismissRequest = {
-                showCreateMenu = false
-            },
-            shape = MaterialTheme.shapes.large,
-        ) {
-            CreateKindMenuItem(
-                labelRes = R.string.kind_habit,
-                kind = LifeItemKind.HABIT,
-            ) {
-                showCreateMenu = false
-                navigation.onOpenAddKind(it)
-            }
-            CreateKindMenuItem(
-                labelRes = R.string.kind_event,
-                kind = LifeItemKind.EVENT,
-            ) {
-                showCreateMenu = false
-                navigation.onOpenAddKind(it)
-            }
-            CreateKindMenuItem(
-                labelRes = R.string.kind_reminder,
-                kind = LifeItemKind.REMINDER,
-            ) {
-                showCreateMenu = false
-                navigation.onOpenAddKind(it)
-            }
-            CreateKindMenuItem(
-                labelRes = R.string.kind_note,
-                kind = LifeItemKind.NOTE,
-            ) {
-                showCreateMenu = false
-                navigation.onOpenAddKind(it)
-            }
-            HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.create_person)) },
-                onClick = {
-                    showCreateMenu = false
-                    navigation.onOpenPeople()
-                },
+    var showCreateSheet by rememberSaveable { mutableStateOf(false) }
+    ExtendedFloatingActionButton(
+        onClick = { showCreateSheet = true },
+        expanded = expanded,
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        shape = MaterialTheme.shapes.large,
+        icon = {
+            Icon(
+                imageVector = Icons.Default.Add,
+                contentDescription = stringResource(R.string.create_menu_cd),
             )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.create_asset)) },
-                onClick = {
-                    showCreateMenu = false
-                    navigation.onOpenAssets()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.create_project)) },
-                onClick = {
-                    showCreateMenu = false
-                    navigation.onOpenProjects()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.create_goal)) },
-                onClick = {
-                    showCreateMenu = false
-                    navigation.onOpenGoals()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.create_journal)) },
-                onClick = {
-                    showCreateMenu = false
-                    onJournalAction(JournalUserAction.Show)
-                },
-            )
-        }
-        TextButton(
-            onClick = { showCreateMenu = true },
-        ) {
-            Text(stringResource(R.string.create_other_types))
-        }
-        ExtendedFloatingActionButton(
-            onClick = {
-                showCreateMenu = false
-                navigation.onOpenAddKind(LifeItemKind.TASK)
-            },
-            expanded = expanded,
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            shape = MaterialTheme.shapes.large,
-            icon = {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = stringResource(R.string.create_menu_cd),
-                )
-            },
-            text = { Text(stringResource(R.string.add_task_cd)) },
+        },
+        text = { Text(stringResource(R.string.add_task_cd)) },
+    )
+    if (showCreateSheet) {
+        CreateSheet(
+            onDismiss = { showCreateSheet = false },
+            navigation = navigation,
+            onOpenJournal = { onJournalAction(JournalUserAction.Show) },
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CreateSheet(
+    onDismiss: () -> Unit,
+    navigation: HomeScreenNavigation,
+    onOpenJournal: () -> Unit,
+) {
+    @Composable
+    fun Item(@StringRes label: Int, icon: ImageVector, onClick: () -> Unit) {
+        DropdownMenuItem(
+            text = { Text(stringResource(label), style = MaterialTheme.typography.bodyLarge) },
+            leadingIcon = { Icon(icon, contentDescription = null) },
+            onClick = {
+                onDismiss()
+                onClick()
+            },
+        )
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
+    ) {
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 8.dp)
+                .padding(bottom = 16.dp),
+        ) {
+            Item(R.string.kind_task, Icons.Outlined.TaskAlt) { navigation.onOpenAddKind(LifeItemKind.TASK) }
+            Item(R.string.kind_event, Icons.Outlined.Event) { navigation.onOpenAddKind(LifeItemKind.EVENT) }
+            Item(R.string.kind_reminder, Icons.Outlined.Notifications) {
+                navigation.onOpenAddKind(LifeItemKind.REMINDER)
+            }
+            Item(R.string.kind_habit, Icons.Outlined.Repeat) { navigation.onOpenAddKind(LifeItemKind.HABIT) }
+            Item(R.string.kind_note, Icons.Outlined.Description) { navigation.onOpenAddKind(LifeItemKind.NOTE) }
+            Item(R.string.create_journal, Icons.Outlined.Book, onOpenJournal)
+        }
     }
 }

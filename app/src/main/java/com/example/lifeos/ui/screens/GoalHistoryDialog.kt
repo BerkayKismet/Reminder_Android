@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -68,7 +69,7 @@ internal fun GoalHistoryDialog(
     var dateInput by rememberSaveable(goal.id) { mutableStateOf(lastDay.format(goalDateFormatter)) }
     var amountInput by rememberSaveable(goal.id) { mutableStateOf("") }
     var originalDate by rememberSaveable(goal.id) { mutableStateOf<String?>(null) }
-    var originalAmount by rememberSaveable(goal.id) { mutableStateOf(0) }
+    var originalAmount by rememberSaveable(goal.id) { mutableIntStateOf(0) }
     var saving by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val original = originalDate?.let { GoalProgressEntry(LocalDate.parse(it), originalAmount) }

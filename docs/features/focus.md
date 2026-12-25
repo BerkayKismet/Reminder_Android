@@ -4,11 +4,11 @@
 
 ## Güne başlarken
 
-- Bugün’ün başlangıç kartından **Kendi görevimi ekle** ile görev formu açılır veya **Örneklerle başla** ile kartta bir görev ve alışkanlık denenir. **Örnekleri kaldır** kişisel kayıtları korur. Karşılama kartı Ayarlar’dan yeniden açılabilir.
-- **Bugün** hub: gecikenler (toplu bugüne/yarına), görevler, etkinlikler, alışkanlıklar (üst üste gün), not inbox, bağlamlı hatırlatmalar, iletişim / bakım şeritleri, yük özeti, **bugün bitti** boş hali; tür/rutin chip’ler “Daha fazla” altında
+- **Bugün** hub: gecikenler (toplu bugüne/yarına), görevler, etkinlikler, alışkanlıklar (üst üste gün), not inbox, bağlamlı hatırlatmalar, iletişim / bakım şeritleri, günün özeti, **bugün bitti** boş hali. Sıra önceliğe göredir: gecikenler ve bugünün işleri açık gelir; gelen kutusu, notlar, iletişim, bakım, bağlamlı hatırlatmalar ve **Günün özeti** başlığa dokununca açılır. Rutinler, **Dışarı çıkmadan** ve **Not defterleri**, başlığa dokununca açılan **Araçlar** kartındadır.
+- Gecikenlerin ilk üçü görünür, kalanı **Tümünü göster** ile açılır. Toplu taşıma ve **Haftaya dağıt** kart başlığındaki **Yeniden planla** menüsündedir. Tek görevi ertelemek için satırdaki ⋮ menüsünü kullan. Süre, enerji ve sabitleme seçenekleri odak kartının ayar düğmesiyle açılır; etkin sınır varken açık kalır
 - **Şimdi ne? (AH-A)** önce Bugün odak için sabitlediğin, başlayabileceğin ilk görevi vurgular. Diğer öneriler seçtiğin azami süre ve enerjiye uyar. Eşleşen gecikmiş görevler bugünkü görevlerden önce gelir. Açık önkoşullar görev satırında adlarıyla görünür. Uygun görev kalmadığında **Filtreleri gevşet** ile iki sınırı da kaldırabilir veya sıradaki alışkanlığın takvimini açabilirsin. Alışkanlığı öneri kartından da tamamlayabilirsin.
 
-- **Bölüm sırasını düzenle (AF-A)** seçeneğiyle Bugün’deki bölümleri yukarı ve aşağı taşı. **Kaydet** seçilen sırayı bu cihazda saklar. **Varsayılan sıraya dön** ile ilk sırayı geri getirip kaydedebilirsin. Koşula bağlı kartlar gösterilmeye başladığında seçtiğin konuma yerleşir. Karşılama kartı ve hızlı kayıt alanı üstte kalır.
+- Üst çubuktaki ⋮ menüsünde **Bölüm sırasını düzenle (AF-A)** seçeneğiyle Bugün’deki bölümleri yukarı ve aşağı taşı. **Kaydet** seçilen sırayı bu cihazda saklar. **Varsayılan sıraya dön** ile ilk sırayı geri getirip kaydedebilirsin. Koşula bağlı kartlar gösterilmeye başladığında seçtiğin konuma yerleşir. Hızlı kayıt alanı üstte kalır.
 
 ## Bugün odak (X-A, eski X5 ve X4)
 
@@ -30,8 +30,7 @@
 
 ## Alanlar, Daha fazla ve oluşturma menüsü
 
-- **Alanlar** yaşam alanı omurgası; **Daha fazla** hub (İnsanlar, Varlıklar, Finans, Projeler, Yerler, paylaşılan listeler, yedek, ayarlar)
+- **Alanlar** yaşam alanı omurgası. Alana dokununca hedefleri, ilerlemesi ve işleri kartın altında açılır, Plan filtreleri değişmez; **Daha fazla** hub (İnsanlar, Varlıklar, Finans, Projeler, Yerler, paylaşılan listeler, yedek, ayarlar)
 - **Daha fazla** bölümünde en fazla üç favori seçilebilir, sıralanabilir ve kaldırılabilir. Tüm araçlar aynı ekrandaki tam listeden açılabilir.
 - Daha fazla: **Sık kullanılan** (yedek · paylaşılan · insanlar) + **Diğer**
-- FAB **Oluştur** menüsü: görev / alışkanlık / etkinlik / hatırlatma / not / kişi / varlık / proje / hedef / günlük
-- FAB birincil **Ekle** = görev; **Diğer…** ile alışkanlık/etkinlik/kişi/…
+- **Ekle** düğmesi tek oluşturma sayfasını açar: görev / etkinlik / hatırlatma / alışkanlık / not / günlük. Proje, hedef, kişi ve varlık **Daha fazla**’daki kendi ekranlarından eklenir

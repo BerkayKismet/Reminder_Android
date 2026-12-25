@@ -199,7 +199,6 @@ class MainActivity : FragmentActivity() {
 
             LifeOsTheme(
                 darkTheme = darkTheme,
-                dynamicColor = uiState.preferences.useDynamicColor,
             ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),

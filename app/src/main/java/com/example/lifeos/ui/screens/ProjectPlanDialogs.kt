@@ -22,6 +22,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -59,9 +60,9 @@ internal fun MilestoneEditor(
 ) {
     var title by rememberSaveable(milestoneId) { mutableStateOf(initial?.title.orEmpty()) }
     var day by rememberSaveable(milestoneId) {
-        mutableStateOf((initial?.date ?: LocalDate.now()).toEpochDay())
+        mutableLongStateOf((initial?.date ?: LocalDate.now()).toEpochDay())
     }
-    var selected by rememberSaveable(milestoneId) { mutableStateOf(ArrayList(initial?.taskIds.orEmpty())) }
+    var selected by rememberSaveable(milestoneId) { mutableStateOf(initial?.taskIds.orEmpty().toList()) }
     var preview by remember(milestoneId) { mutableStateOf<MilestonePreview?>(null) }
     var removing by rememberSaveable(milestoneId) { mutableStateOf(false) }
     val date = LocalDate.ofEpochDay(day)
@@ -126,7 +127,7 @@ internal fun MilestoneEditor(
                 Row(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         .toggleable(checked, role = Role.Checkbox) {
-                            selected = ArrayList(if (it) selected + task.id else selected - task.id)
+                            selected = if (it) selected + task.id else selected - task.id
                         },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -155,7 +156,7 @@ internal fun ProjectTemplateDialog(
     onCreate: (ProjectTemplatePreview) -> Unit,
 ) {
     var title by rememberSaveable { mutableStateOf("") }
-    var day by rememberSaveable { mutableStateOf(LocalDate.now().toEpochDay()) }
+    var day by rememberSaveable { mutableLongStateOf(LocalDate.now().toEpochDay()) }
     var preview by remember { mutableStateOf<ProjectTemplatePreview?>(null) }
     val date = LocalDate.ofEpochDay(day)
     val currentPreview = preview

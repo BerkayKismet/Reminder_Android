@@ -57,6 +57,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlin.coroutines.cancellation.CancellationException
 
 class TaskWritesTest {
 
@@ -922,6 +923,76 @@ class TaskWritesTest {
         val task = tasks.insertTask(Task(title = "Görev", categoryId = 1))
 
         assertFalse(attachmentWrites.saveVoiceNote(task.id, "ses.m4a", byteArrayOf(1)))
+    }
+
+    @Test
+    fun guardTaskWrite_reportsFailureAndRefreshes() = runBlocking {
+        val outcome = guardTaskWrite { error("db") }
+
+        assertEquals(TaskUserMessage.TaskUpdateFailed, outcome.message)
+        assertTrue(outcome.reloadDates)
+        assertTrue(outcome.refreshWidget)
+        assertFalse(outcome.closeEditor)
+    }
+
+    @Test(expected = CancellationException::class)
+    fun guardTaskWrite_rethrowsCancellation(): Unit = runBlocking {
+        guardTaskWrite { throw CancellationException() }
+    }
+
+    @Test(expected = CancellationException::class)
+    fun quickAdd_rethrowsCancellation(): Unit = runBlocking {
+        val repository = object : FakeTaskRepository() {
+            override suspend fun insertTask(task: Task): Task = throw CancellationException()
+        }
+        harness(repository).writes.quickAdd(
+            title = "Ara",
+            date = date,
+            notificationTime = null,
+            selectedDate = date,
+        )
+    }
+
+    @Test
+    fun undoDelete_failureKeepsRecordForRetry() = runBlocking {
+        var failRestore = true
+        val repository = object : FakeTaskRepository() {
+            override suspend fun restoreTask(task: Task): Task {
+                if (failRestore) error("disk full")
+                return super.restoreTask(task)
+            }
+        }
+        val (tasks, writes) = harness(repository)
+        val task = tasks.insertTask(Task(title = "Call", date = date, categoryId = 1L))
+        writes.delete(task)
+
+        assertEquals(TaskUserMessage.UndoFailed, writes.undo().message)
+        assertTrue(tasks.getTaskById(task.id)!!.isInTrash)
+
+        failRestore = false
+        assertEquals(TaskUserMessage.TaskRestored, writes.undo().message)
+        assertFalse(tasks.getTaskById(task.id)!!.isInTrash)
+    }
+
+    @Test
+    fun undoCompletion_failureKeepsRecordForRetry() = runBlocking {
+        var failRead = false
+        val repository = object : FakeTaskRepository() {
+            override suspend fun getTaskById(id: Long): Task? {
+                if (failRead) error("db")
+                return super.getTaskById(id)
+            }
+        }
+        val (tasks, writes) = harness(repository)
+        val task = tasks.insertTask(Task(title = "Tik", date = date, categoryId = 1L))
+        writes.updateCompletion(task.id, isCompleted = true, forceBlocked = false)
+
+        failRead = true
+        assertEquals(TaskUserMessage.UndoFailed, writes.undo().message)
+
+        failRead = false
+        assertEquals(TaskUserMessage.TaskRestored, writes.undo().message)
+        assertFalse(tasks.getTaskById(task.id)!!.isCompleted)
     }
 
     private data class Harness(

@@ -46,7 +46,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -123,7 +123,7 @@ fun SharedListsScreen(
     val editingAssignment = familyBoard.openItems.firstOrNull { it.task.id == assignmentTaskId }
     val transfer by packageViewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val openPackage = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { packageViewModel.open(it.toString()) }
     }
@@ -133,7 +133,7 @@ fun SharedListsScreen(
     LaunchedEffect(transfer.preview, transfer.message, editingAssignment, shoppingListId) {
         val message = transfer.message
         if (transfer.preview == null && editingAssignment == null && shoppingListId == null && message != null) {
-            snackbar.showSnackbar(context.getString(message))
+            snackbar.showSnackbar(resources.getString(message))
             packageViewModel.clearMessage()
         }
     }

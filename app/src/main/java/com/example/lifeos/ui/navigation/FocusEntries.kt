@@ -51,7 +51,6 @@ internal fun EntryProviderScope<NavKey>.focusEntries(
             onLogMinutes = { taskId, minutes ->
                 onAction(TaskUserAction.LogFocusMinutes(taskId, minutes))
             },
-            preferences = uiState.preferences,
             onBack = dropUnlessResumed { navigator.goBack() },
             onComplete = { taskId, elapsedMinutes ->
                 if (elapsedMinutes > 0) {

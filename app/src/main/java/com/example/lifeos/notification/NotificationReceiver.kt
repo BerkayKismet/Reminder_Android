@@ -1,5 +1,6 @@
 package com.example.lifeos.notification
 
+import android.annotation.SuppressLint
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -13,7 +14,6 @@ import com.example.lifeos.data.preferences.AreaDigestQueue
 import com.example.lifeos.domain.AreaDigestRules
 import com.example.lifeos.domain.DailyDigestBriefing
 import com.example.lifeos.domain.PrivateContentRules
-import com.example.lifeos.domain.QuietHoursCalculator
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.domain.model.canSetOneTimeReminder
@@ -176,7 +176,7 @@ class NotificationReceiver : BroadcastReceiver() {
                     val body = PrivateNotificationCopy.contextBody(
                         context, task, ContextReminderBodies.whyLine(context, task),
                     )
-                    contextDelivery.deliver(task, eventMillis, title, body) {
+                    contextDelivery.deliver(task, eventMillis) {
                         NotificationChannels.ensureTaskRemindersChannel(context)
                         showNotification(context, task, title, body, reminderIndex)
                     }
@@ -205,10 +205,6 @@ class NotificationReceiver : BroadcastReceiver() {
                     if (oneTime) alarmScheduler.discardOneTimeReminder(task, trigger)
                     return@goAsyncWithCoroutine
                 }
-                val deferredMillis = QuietHoursCalculator.deferIfNeeded(
-                    nowEpochMilli = now,
-                    preferences = preferences,
-                )
                 val privatePlaceholder = context.getString(R.string.private_notification_title)
                 val safeTitle = PrivateContentRules.externalTitle(task, privatePlaceholder)
                 val safeDescription = if (isLocationFallback && !task.isPrivate) {
@@ -226,9 +222,8 @@ class NotificationReceiver : BroadcastReceiver() {
                         alarmScheduler.deliverOneTimeReminder(
                             task,
                             intent.getLongExtra(EXTRA_TRIGGER_MILLIS, 0L),
-                            deferredMillis.takeIf { it > now },
                         ) {
-                            deliver()
+                            val _ = deliver()
                             deliveredSeparately = true
                         }
                         if (deliveredSeparately && preferences.dailyDigestCategoryIds.isNotEmpty()) {
@@ -238,19 +233,6 @@ class NotificationReceiver : BroadcastReceiver() {
                     return@goAsyncWithCoroutine
                 }
                 if (alarmScheduler.hasOneTimeReminder(task)) return@goAsyncWithCoroutine
-                if (deferredMillis > now) {
-                    if (HabitReminderRules.isPausedAt(task, deferredMillis)) return@goAsyncWithCoroutine
-                    val scheduled = alarmScheduler.scheduleAtMillis(
-                        taskId = taskId,
-                        taskItem = safeTitle,
-                        description = safeDescription,
-                        triggerMillis = deferredMillis,
-                        reminderIndex = reminderIndex,
-                        contextEventMillis = if (task.supportsHabitPause) original else originalFallbackMillis,
-                    )
-                    alarmScheduler.recordQuietHoursResult(task, deferredMillis, scheduled)
-                    if (scheduled != AlarmScheduleResult.SkippedPastTime) return@goAsyncWithCoroutine
-                }
                 if (reminderIndex < TaskAlarmScheduler.CONTEXT_DEFER_REMINDER_INDEX &&
                     AreaDigestRules.includes(task, preferences) &&
                     canDeliverAreaDigest(context)
@@ -262,7 +244,7 @@ class NotificationReceiver : BroadcastReceiver() {
                     }
                     if (queued) return@goAsyncWithCoroutine
                 }
-                deliver()
+                val _ = deliver()
             }
         }
     }
@@ -387,6 +369,8 @@ class NotificationReceiver : BroadcastReceiver() {
         }
     }
 
+    // requestDisplay izni denetler ve SecurityException yakalar.
+    @SuppressLint("MissingPermission")
     private fun showNotification(
         context: Context,
         task: Task,

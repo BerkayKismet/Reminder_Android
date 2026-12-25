@@ -10,6 +10,7 @@ import com.example.lifeos.ui.SessionRefreshKind
 import com.example.lifeos.ui.TaskScheduleSync
 import com.example.lifeos.ui.TaskUserMessage
 import com.example.lifeos.ui.UserMessageCenter
+import com.example.lifeos.ui.runCatchingCancellable
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,7 +32,7 @@ class TrashViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            runCatching { deleteTaskUseCase.purgeExpired() }
+            val _ = runCatchingCancellable { deleteTaskUseCase.purgeExpired() }
         }
     }
 

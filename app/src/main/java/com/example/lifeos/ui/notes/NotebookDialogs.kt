@@ -16,6 +16,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -82,7 +83,7 @@ private fun NotebookManagerDialog(
     onArchive: (Task) -> Unit,
     onClose: () -> Unit,
 ) {
-    var filter by rememberSaveable { mutableStateOf(ALL) }
+    var filter by rememberSaveable { mutableLongStateOf(ALL) }
     var archived by rememberSaveable { mutableStateOf(false) }
     var creating by rememberSaveable { mutableStateOf(false) }
     var moveId by rememberSaveable { mutableStateOf<Long?>(null) }

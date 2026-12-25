@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import com.example.lifeos.R
 import com.example.lifeos.domain.TaskCopyRules
 import com.example.lifeos.domain.TaskDueStatus
+import com.example.lifeos.domain.TimeBlockPlanner
 import com.example.lifeos.domain.model.Category
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.RepeatType
@@ -328,7 +329,14 @@ internal fun TaskItemContent(
     )
     val metaColor = MaterialTheme.colorScheme.onSurfaceVariant
     val category = categories.find { (id) -> id == task.categoryId }
+    val planRange = TimeBlockPlanner.plannedTimeRange(task)
     val metaParts = buildList {
+        // Satır tek satıra kısalır; plan saati en başta kalır.
+        if (task.kind == LifeItemKind.EVENT && task.allDayEventDays != null) {
+            add(stringResource(R.string.plan_week_all_day))
+        } else if (planRange != null) {
+            add(stringResource(R.string.plan_week_range, planRange.first.toString(), planRange.second.toString()))
+        }
         if (task.kind == LifeItemKind.EVENT) {
             add(stringResource(R.string.kind_event))
         }
@@ -360,10 +368,15 @@ internal fun TaskItemContent(
         if (task.sharedListId != null) {
             add(stringResource(R.string.shared_lists_menu))
         }
-        if (task.hasNotification) {
+        if (task.hasNotification && planRange == null) {
             add(task.notificationTime.toString())
+        } else if (task.hasNotification && task.notificationTime != task.planTime) {
+            add(stringResource(R.string.notification_time_value, task.notificationTime.toString()))
         }
-        task.scheduleZoneId?.let { add(it.replace('_', ' ')) }
+        task.scheduleZoneId?.replace('_', ' ')?.let { zone ->
+            // Aralık cihaz saatindedir; dilim adı kendi yerel saatiyle yazılır.
+            add(if (planRange != null) "${task.planTime} $zone" else zone)
+        }
         if (task.isRepeating) {
             add(repeatTypeLabel(task.repeatType))
         }
