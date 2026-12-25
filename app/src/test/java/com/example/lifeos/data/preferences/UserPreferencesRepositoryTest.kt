@@ -1,7 +1,6 @@
 package com.example.lifeos.data.preferences
 
 import androidx.test.core.app.ApplicationProvider
-import com.example.lifeos.domain.model.SyncCarrier
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -19,15 +18,9 @@ class UserPreferencesRepositoryTest {
     @Test
     fun valuesAreNormalizedOnWrite() = runBlocking {
         repository.setSnoozeMinutes(0)
-        repository.setWebDavUrl("  https://ornek.test/dav  ")
-        repository.setSyncCarrier(SyncCarrier.WEBDAV)
 
         assertEquals(1, current().snoozeMinutes)
-        assertEquals("https://ornek.test/dav", current().webDavUrl)
-        assertEquals(SyncCarrier.WEBDAV, current().syncCarrier)
 
-        repository.setWebDavUrl(" ")
-        assertNull(current().webDavUrl)
     }
 
     @Test

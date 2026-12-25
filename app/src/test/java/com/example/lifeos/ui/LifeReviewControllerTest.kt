@@ -1,20 +1,16 @@
 package com.example.lifeos.ui
 
 import com.example.lifeos.domain.FakeTaskRepository
-import com.example.lifeos.domain.FakeUserPreferencesRepository
 import com.example.lifeos.domain.LifeReviewItem
 import com.example.lifeos.domain.model.Project
 import com.example.lifeos.domain.model.Task
-import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.domain.repository.GoalRepository
 import com.example.lifeos.domain.repository.HabitRepository
 import com.example.lifeos.domain.repository.LifeReviewProgressRepository
 import com.example.lifeos.domain.repository.ProjectRepository
 import com.example.lifeos.domain.usecase.GetWeeklyInsightUseCase
-import com.example.lifeos.domain.usecase.GoalSessionResult
 import com.example.lifeos.domain.usecase.WeeklyGoalPlanningUseCase
 import java.lang.reflect.Proxy
-import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -36,10 +32,8 @@ class LifeReviewControllerTest {
     private val progress = FakeProgress()
     private var loadFails = false
     private var editorFails = false
-    private var session: () -> GoalSessionResult = { GoalSessionResult(emptyList(), saved = true) }
     private val opened = mutableListOf<LifeReviewItem>()
     private val messages = mutableListOf<TaskUserMessage>()
-    private val outcomes = mutableListOf<TaskWriteOutcome>()
 
     private val projects = emptyListRepository<ProjectRepository> {
         check(!loadFails)
@@ -49,7 +43,6 @@ class LifeReviewControllerTest {
         taskRepository = tasks,
         projectRepository = projects,
         progressRepository = progress,
-        userPreferencesRepository = FakeUserPreferencesRepository(UserPreferences()),
         getWeeklyInsight = GetWeeklyInsightUseCase(tasks),
         weeklyGoalPlanning = WeeklyGoalPlanningUseCase(
             goals = emptyListRepository<GoalRepository>(),
@@ -63,8 +56,6 @@ class LifeReviewControllerTest {
             opened += it
         },
         showUserMessage = messages::add,
-        applyWriteOutcome = outcomes::add,
-        scheduleSession = { _, _, _ -> session() },
     )
 
     @After
@@ -129,37 +120,6 @@ class LifeReviewControllerTest {
         assertEquals(listOf<LifeReviewItem>(LifeReviewItem.ProjectWithoutNextStep(project)), opened)
         assertNull(controller.state.value.review)
         assertFalse(controller.state.value.busy)
-    }
-
-    @Test
-    fun goalSessionStaysOpenUntilSaved() {
-        val start = LocalDateTime.of(2026, 8, 3, 10, 0)
-        controller.openGoalSession(4)
-
-        session = { error("db") }
-        controller.scheduleGoalSession(start)
-        assertGoalSessionFailed()
-        session = { GoalSessionResult(emptyList(), saved = false) }
-        controller.scheduleGoalSession(start)
-        assertGoalSessionFailed()
-        assertTrue(outcomes.isEmpty())
-
-        session = { GoalSessionResult(emptyList(), saved = true) }
-        controller.scheduleGoalSession(start)
-        assertNull(controller.state.value.sessionGoalId)
-        assertFalse(controller.state.value.sessionSaveFailed)
-        assertFalse(controller.state.value.busy)
-        assertEquals(
-            listOf(TaskWriteOutcome(reloadDates = true, refreshWidget = true)),
-            outcomes,
-        )
-    }
-
-    private fun assertGoalSessionFailed() {
-        val state = controller.state.value
-        assertEquals(4L, state.sessionGoalId)
-        assertTrue(state.sessionSaveFailed)
-        assertFalse(state.busy)
     }
 
     private class FakeProgress : LifeReviewProgressRepository {

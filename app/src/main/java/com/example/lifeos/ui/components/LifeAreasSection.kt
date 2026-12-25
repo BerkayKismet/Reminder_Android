@@ -97,9 +97,6 @@ fun LifeAreasSection(
                     GoalProgressCalculator.openProjectsForArea(area.id, projects)
                 }
                 val areaGoals = goals.filter { it.categoryId == area.id && !it.isArchived }
-                val weeklyMinutes = remember(tasks, area.id, today) {
-                    GoalProgressCalculator.weeklyLoadMinutes(area.id, tasks, today)
-                }
                 val selected = area.id in expandedAreaIds
                 Column(
                     modifier = Modifier
@@ -158,7 +155,6 @@ fun LifeAreasSection(
                                         R.string.life_area_dashboard,
                                         openProjectCount,
                                         areaGoals.size,
-                                        weeklyMinutes,
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,

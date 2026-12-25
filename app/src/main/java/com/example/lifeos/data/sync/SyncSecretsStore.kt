@@ -30,6 +30,8 @@ class SyncSecretsStore @Inject constructor(
     }.getOrNull()
 
     init {
+        // Kaldirilan WebDAV tasiyicisinin parolasi cihazda kalmasin.
+        prefs.edit { remove(REMOVED_KEY_WEBDAV_PASSWORD) }
         migrateLegacyIfNeeded()
     }
 
@@ -45,20 +47,6 @@ class SyncSecretsStore @Inject constructor(
 
     fun clearPassphrase() {
         prefs.edit { remove(KEY_PASSPHRASE) }
-    }
-
-    fun hasWebDavPassword(): Boolean =
-        !prefs.getString(KEY_WEBDAV_PASSWORD, null).isNullOrEmpty()
-
-    fun readWebDavPassword(): CharArray? =
-        readSecret(KEY_WEBDAV_PASSWORD)
-
-    fun saveWebDavPassword(password: CharArray) {
-        saveSecret(KEY_WEBDAV_PASSWORD, password)
-    }
-
-    fun clearWebDavPassword() {
-        prefs.edit { remove(KEY_WEBDAV_PASSWORD) }
     }
 
     private fun readSecret(key: String): CharArray? {
@@ -80,25 +68,16 @@ class SyncSecretsStore @Inject constructor(
     }
 
     private fun migrateLegacyIfNeeded() {
-        if (hasPassphrase() || hasWebDavPassword()) return
+        if (hasPassphrase()) return
 
-        val legacyPassphrase = readLegacyPassphrase()
-        val legacyWebDav = readLegacyWebDavPassword()
-        if ((legacyPassphrase == null) && (legacyWebDav == null)) return
-
-        legacyPassphrase?.let { savePassphrase(it) }
-        legacyWebDav?.let { saveWebDavPassword(it) }
+        val legacyPassphrase = readLegacyPassphrase() ?: return
+        savePassphrase(legacyPassphrase)
         clearLegacyStores()
     }
 
     private fun readLegacyPassphrase(): CharArray? {
         readFromEncryptedPrefs(LEGACY_KEY_PASSPHRASE)?.let { return it }
         return readFromPlainFallback(LEGACY_KEY_PASSPHRASE)
-    }
-
-    private fun readLegacyWebDavPassword(): CharArray? {
-        readFromEncryptedPrefs(LEGACY_KEY_WEBDAV_PASSWORD)?.let { return it }
-        return readFromPlainFallback(LEGACY_KEY_WEBDAV_PASSWORD)
     }
 
     @Suppress("DEPRECATION")
@@ -142,14 +121,14 @@ class SyncSecretsStore @Inject constructor(
             )
             encrypted.edit {
                 remove(LEGACY_KEY_PASSPHRASE)
-                remove(LEGACY_KEY_WEBDAV_PASSWORD)
+                remove(REMOVED_KEY_WEBDAV_PASSWORD)
             }
         }.onFailure {
             // Eski ESP yoksa veya açılamıyorsa sessizce devam et.
         }
         context.getSharedPreferences(LEGACY_FALLBACK_FILE, Context.MODE_PRIVATE).edit {
             remove(LEGACY_KEY_PASSPHRASE)
-            remove(LEGACY_KEY_WEBDAV_PASSWORD)
+            remove(REMOVED_KEY_WEBDAV_PASSWORD)
         }
     }
 
@@ -160,12 +139,11 @@ class SyncSecretsStore @Inject constructor(
         private const val MASTER_KEY_URI = "android-keystore://reminder_sync_secrets_master"
 
         private const val KEY_PASSPHRASE = "auto_sync_passphrase"
-        private const val KEY_WEBDAV_PASSWORD = "webdav_password"
 
         private const val LEGACY_ENCRYPTED_FILE = "sync_secrets"
         private const val LEGACY_FALLBACK_FILE = "sync_secrets_fallback"
         private const val LEGACY_KEY_PASSPHRASE = "auto_sync_passphrase"
-        private const val LEGACY_KEY_WEBDAV_PASSWORD = "webdav_password"
+        private const val REMOVED_KEY_WEBDAV_PASSWORD = "webdav_password"
 
         @Throws(Exception::class)
         private fun createAead(context: Context): Aead {

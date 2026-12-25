@@ -14,7 +14,7 @@ import org.junit.runner.RunWith
 class BackupTaskPlanningTest {
     @Test
     fun workPartLinksAndMutedSuggestionsRoundTrip() {
-        val source = Task(id = 1, title = "Report", categoryId = 1, mutedPlanningSuggestion = Suggestion.SPLIT.name)
+        val source = Task(id = 1, title = "Report", categoryId = 1, mutedPlanningSuggestion = Suggestion.CHANGE_TIME.name)
         val part = Task(id = 2, title = "Report (1/2)", categoryId = 1, workPartSourceId = source.id)
         val tasks = listOf(source, part)
 

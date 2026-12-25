@@ -2,7 +2,6 @@ package com.example.lifeos.ui.settings
 
 import com.example.lifeos.domain.model.AutoSyncInterval
 import com.example.lifeos.domain.model.CalendarConflictPolicy
-import com.example.lifeos.domain.model.SyncCarrier
 import com.example.lifeos.domain.model.ThemeMode
 import java.time.LocalTime
 
@@ -14,12 +13,7 @@ sealed interface SettingsUserAction {
     data class SetSnoozeMinutes(val minutes: Int) : SettingsUserAction
     data class SetAppLockEnabled(val enabled: Boolean) : SettingsUserAction
     data class SetSyncOptInEnabled(val enabled: Boolean) : SettingsUserAction
-    data class SetSyncCarrier(val carrier: SyncCarrier) : SettingsUserAction
     data class SetSyncFolderUri(val uri: String?) : SettingsUserAction
-    data class SetWebDavUrl(val url: String?) : SettingsUserAction
-    data class SetWebDavUsername(val username: String?) : SettingsUserAction
-    data class SaveWebDavPassword(val password: String) : SettingsUserAction
-    data object ClearWebDavPassword : SettingsUserAction
     data class SetAutoSyncInterval(val interval: AutoSyncInterval) : SettingsUserAction
     data class SaveAutoSyncPassphrase(val passphrase: String) : SettingsUserAction
     data object ClearAutoSyncPassphrase : SettingsUserAction
@@ -28,7 +22,6 @@ sealed interface SettingsUserAction {
     data object ConfirmSyncPull : SettingsUserAction
     data object CancelSyncPullPreview : SettingsUserAction
     /** S8: hedef erişimini yeniden kontrol et (onarım sonrası). */
-    data object CheckSyncConnection : SettingsUserAction
     data class SetDailyDigestEnabled(val enabled: Boolean) : SettingsUserAction
     data class SetDailyDigestTime(val time: LocalTime) : SettingsUserAction
     data class SetDailyDigestCategorySelected(val categoryId: Long, val selected: Boolean) : SettingsUserAction

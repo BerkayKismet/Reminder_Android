@@ -2,7 +2,6 @@ package com.example.lifeos.domain.sync
 
 import com.example.lifeos.domain.backup.BackupEnvelope
 import com.example.lifeos.domain.backup.BackupFormats
-import com.example.lifeos.domain.model.SyncCarrier
 import com.example.lifeos.domain.repository.BackupRepository
 import com.example.lifeos.domain.repository.UserPreferencesRepository
 import com.example.lifeos.domain.usecase.BuildSyncConflictPreviewUseCase
@@ -121,12 +120,7 @@ class EncryptedSnapshotSync @Inject constructor(
     private suspend fun destinationFingerprint(): String? {
         val prefs = preferences.preferencesFlow.first()
         if (!prefs.syncOptInEnabled) return null
-        return when (prefs.syncCarrier) {
-            SyncCarrier.SAF -> prefs.syncFolderUri?.let { fingerprint("SAF", it) }
-            SyncCarrier.WEBDAV -> prefs.webDavUrl?.let {
-                fingerprint("WEBDAV", fingerprint(it, prefs.webDavUsername.orEmpty()))
-            }
-        }
+        return prefs.syncFolderUri?.let { fingerprint("SAF", it) }
     }
 
     private fun fingerprint(prefix: String, value: String): String {

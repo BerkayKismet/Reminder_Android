@@ -4,8 +4,7 @@ import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Project
 import com.example.lifeos.domain.model.ProjectMilestone
 import com.example.lifeos.domain.model.Task
-import com.example.lifeos.domain.model.isOpenPrerequisite
-import com.example.lifeos.domain.model.prerequisiteIds
+import com.example.lifeos.domain.model.isOpenWork
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
@@ -35,7 +34,7 @@ fun previewMilestone(
     }.sortedBy(Task::id)
     val days = previous?.let { ChronoUnit.DAYS.between(it.date, draft.date) } ?: 0L
     val changes = if (previous == null || days == 0L) emptyList() else selected
-        .filter { it.isOpenPrerequisite && it.id in previous.taskIds }
+        .filter { it.isOpenWork && it.id in previous.taskIds }
         .mapNotNull { task ->
             val moved = task.date?.let { UndatedInboxRules.planOntoDate(task, it.plusDays(days)) } ?: task
             val updated = moved.copy(deadlineDate = task.deadlineDate?.plusDays(days))
@@ -57,7 +56,6 @@ data class ProjectTemplateTask(
     val planTime: LocalTime?,
     val estimatedMinutes: Int?,
     val checklist: List<String>,
-    val prerequisiteIds: List<Long>,
 )
 
 data class ProjectTemplatePreview(
@@ -105,7 +103,6 @@ fun previewProjectTemplate(
                 ProjectTemplateTask(
                     task.id, task.title, task.date?.plusDays(days), task.deadlineDate?.plusDays(days),
                     task.planTime, task.estimatedMinutes, task.subtasks.map { it.title },
-                    task.prerequisiteIds.filter(ids::contains),
                 )
             },
         milestones = milestones.map { it.copy(date = it.date.plusDays(days)) },

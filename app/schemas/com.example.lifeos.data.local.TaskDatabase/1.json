@@ -1,12 +1,12 @@
 {
   "formatVersion": 1,
   "database": {
-    "version": 41,
-    "identityHash": "5bdd998d7fb176f68f5f81240d12363a",
+    "version": 1,
+    "identityHash": "255557acefc9650b9a4585c0fee5f584",
     "entities": [
       {
         "tableName": "tasks",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `description` TEXT NOT NULL, `date` TEXT, `isCompleted` INTEGER NOT NULL, `isRepeating` INTEGER NOT NULL, `repeatInterval` INTEGER NOT NULL, `repeatType` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `notificationTime` TEXT NOT NULL, `hasNotification` INTEGER NOT NULL, `remindBeforeOffsets` TEXT NOT NULL, `categoryId` INTEGER NOT NULL, `isStarred` INTEGER NOT NULL, `isPrivate` INTEGER NOT NULL, `isArchived` INTEGER NOT NULL, `manualOrder` INTEGER NOT NULL, `seriesId` INTEGER, `kind` TEXT NOT NULL, `estimatedMinutes` INTEGER, `loggedMinutes` INTEGER NOT NULL, `rescheduleCount` INTEGER NOT NULL, `habitTargetPerDay` INTEGER NOT NULL, `habitUnit` TEXT NOT NULL DEFAULT 'COUNT', `habitPauses` TEXT NOT NULL DEFAULT '', `habitTargetPerWeek` INTEGER NOT NULL, `isSkipped` INTEGER NOT NULL, `isMedication` INTEGER NOT NULL, `doseLabel` TEXT, `doseWindowMinutes` INTEGER, `contextTrigger` TEXT NOT NULL, `contextTag` TEXT, `tags` TEXT NOT NULL, `placeKey` TEXT, `placeLabel` TEXT, `latitude` REAL, `longitude` REAL, `geofenceRadiusMeters` INTEGER NOT NULL, `wifiSsid` TEXT, `bluetoothName` TEXT, `contextReminderPolicy` TEXT, `personId` INTEGER, `assetId` INTEGER, `sharedListId` INTEGER, `projectId` INTEGER, `gtdStatus` TEXT NOT NULL, `blockedByTaskId` INTEGER, `additionalPrerequisiteIds` TEXT, `subtasks` TEXT NOT NULL, `deletedAt` INTEGER, `planTime` TEXT, `deadlineDate` TEXT, `allDayEventDays` INTEGER, `scheduleZoneId` TEXT, `icsEventKey` TEXT, `decisionNoteJson` TEXT, `decisionSourceId` INTEGER, `workPartSourceId` INTEGER, `personCommitment` TEXT, `assetDateKind` TEXT, `sharedAssignmentJson` TEXT, `sharedRowReceivedAt` INTEGER, `sharedCompletionJson` TEXT, `shoppingItemJson` TEXT, `mutedPlanningSuggestion` TEXT, `repeatOptions` TEXT, `notebookId` INTEGER, `isNotePinned` INTEGER NOT NULL DEFAULT 0, `textRevisionsJson` TEXT NOT NULL DEFAULT '[]', FOREIGN KEY(`categoryId`) REFERENCES `categories`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`personId`) REFERENCES `people`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`assetId`) REFERENCES `assets`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`sharedListId`) REFERENCES `shared_lists`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`projectId`) REFERENCES `projects`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`blockedByTaskId`) REFERENCES `tasks`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `description` TEXT NOT NULL, `date` TEXT, `isCompleted` INTEGER NOT NULL, `isRepeating` INTEGER NOT NULL, `repeatInterval` INTEGER NOT NULL, `repeatType` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `notificationTime` TEXT NOT NULL, `hasNotification` INTEGER NOT NULL, `remindBeforeOffsets` TEXT NOT NULL, `categoryId` INTEGER NOT NULL, `isStarred` INTEGER NOT NULL, `isPrivate` INTEGER NOT NULL, `isArchived` INTEGER NOT NULL, `manualOrder` INTEGER NOT NULL, `seriesId` INTEGER, `kind` TEXT NOT NULL, `estimatedMinutes` INTEGER, `loggedMinutes` INTEGER NOT NULL, `rescheduleCount` INTEGER NOT NULL, `habitTargetPerDay` INTEGER NOT NULL, `habitUnit` TEXT NOT NULL DEFAULT 'COUNT', `habitPauses` TEXT NOT NULL DEFAULT '', `habitTargetPerWeek` INTEGER NOT NULL, `isSkipped` INTEGER NOT NULL, `isMedication` INTEGER NOT NULL, `doseLabel` TEXT, `doseWindowMinutes` INTEGER, `contextTrigger` TEXT NOT NULL, `contextTag` TEXT, `tags` TEXT NOT NULL, `placeKey` TEXT, `placeLabel` TEXT, `latitude` REAL, `longitude` REAL, `geofenceRadiusMeters` INTEGER NOT NULL, `wifiSsid` TEXT, `bluetoothName` TEXT, `contextReminderPolicy` TEXT, `personId` INTEGER, `assetId` INTEGER, `sharedListId` INTEGER, `projectId` INTEGER, `gtdStatus` TEXT NOT NULL, `subtasks` TEXT NOT NULL, `deletedAt` INTEGER, `planTime` TEXT, `deadlineDate` TEXT, `allDayEventDays` INTEGER, `scheduleZoneId` TEXT, `icsEventKey` TEXT, `decisionNoteJson` TEXT, `decisionSourceId` INTEGER, `workPartSourceId` INTEGER, `personCommitment` TEXT, `assetDateKind` TEXT, `sharedAssignmentJson` TEXT, `sharedRowReceivedAt` INTEGER, `sharedCompletionJson` TEXT, `shoppingItemJson` TEXT, `mutedPlanningSuggestion` TEXT, `repeatOptions` TEXT, `notebookId` INTEGER, `isNotePinned` INTEGER NOT NULL DEFAULT 0, `textRevisionsJson` TEXT NOT NULL DEFAULT '[]', FOREIGN KEY(`categoryId`) REFERENCES `categories`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`personId`) REFERENCES `people`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`assetId`) REFERENCES `assets`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`sharedListId`) REFERENCES `shared_lists`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`projectId`) REFERENCES `projects`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -270,16 +270,6 @@
             "notNull": true
           },
           {
-            "fieldPath": "blockedByTaskId",
-            "columnName": "blockedByTaskId",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "additionalPrerequisiteIds",
-            "columnName": "additionalPrerequisiteIds",
-            "affinity": "TEXT"
-          },
-          {
             "fieldPath": "subtasks",
             "columnName": "subtasks",
             "affinity": "TEXT",
@@ -453,15 +443,6 @@
             "createSql": "CREATE INDEX IF NOT EXISTS `index_tasks_projectId` ON `${TABLE_NAME}` (`projectId`)"
           },
           {
-            "name": "index_tasks_blockedByTaskId",
-            "unique": false,
-            "columnNames": [
-              "blockedByTaskId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_tasks_blockedByTaskId` ON `${TABLE_NAME}` (`blockedByTaskId`)"
-          },
-          {
             "name": "index_tasks_gtdStatus",
             "unique": false,
             "columnNames": [
@@ -531,17 +512,6 @@
             "onUpdate": "NO ACTION",
             "columns": [
               "projectId"
-            ],
-            "referencedColumns": [
-              "id"
-            ]
-          },
-          {
-            "table": "tasks",
-            "onDelete": "SET NULL",
-            "onUpdate": "NO ACTION",
-            "columns": [
-              "blockedByTaskId"
             ],
             "referencedColumns": [
               "id"
@@ -1898,7 +1868,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '5bdd998d7fb176f68f5f81240d12363a')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '255557acefc9650b9a4585c0fee5f584')"
     ]
   }
 }

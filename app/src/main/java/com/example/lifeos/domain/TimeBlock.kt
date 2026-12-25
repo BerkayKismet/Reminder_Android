@@ -68,7 +68,7 @@ object TimeBlockPlanner {
 internal const val DEFAULT_TASK_DURATION_MINUTES = 30
 
 internal fun Task.plannedDurationMinutes(): Int =
-    estimatedMinutes?.takeIf { it > 0 } ?: if (kind == LifeItemKind.EVENT) 60 else DEFAULT_TASK_DURATION_MINUTES
+    if (kind == LifeItemKind.EVENT) estimatedMinutes?.takeIf { it > 0 } ?: 60 else DEFAULT_TASK_DURATION_MINUTES
 
 private fun Task.timedPlanStart(deviceZone: ZoneId = ZoneId.systemDefault()): LocalDateTime? {
     val startDate = date ?: return null
@@ -105,3 +105,10 @@ fun Task.eventSpans(day: LocalDate): Boolean {
     val last = eventLastDate() ?: return false
     return day in start..last
 }
+
+internal fun Task.movedToPlanSlot(date: LocalDate, time: LocalTime): Task = copy(
+    date = date,
+    planTime = time,
+    notificationTime = if (notificationTime == planTime) time else notificationTime,
+    rescheduleCount = rescheduleCount + 1,
+)

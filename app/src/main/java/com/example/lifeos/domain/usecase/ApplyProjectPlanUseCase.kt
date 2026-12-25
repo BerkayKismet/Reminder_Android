@@ -63,15 +63,6 @@ class ApplyProjectPlanUseCase @Inject constructor(
                 ),
             )
         }
-        current.tasks.filter { it.prerequisiteIds.isNotEmpty() }.forEach { template ->
-            val ids = template.prerequisiteIds.map { copies.getValue(it).id }
-            tasks.updateTask(
-                copies.getValue(template.sourceId).copy(
-                    blockedByTaskId = ids.first(),
-                    additionalPrerequisiteIds = ids.drop(1),
-                ),
-            )
-        }
         projects.updateProject(
             draft.copy(
                 id = id,

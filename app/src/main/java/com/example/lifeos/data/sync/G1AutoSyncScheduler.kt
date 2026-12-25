@@ -1,13 +1,10 @@
 package com.example.lifeos.data.sync
 
 import android.content.Context
-import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.example.lifeos.domain.model.AutoSyncInterval
-import com.example.lifeos.domain.model.SyncCarrier
 import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.domain.sync.SyncGate
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -25,8 +22,6 @@ class G1AutoSyncScheduler @Inject constructor(
             SyncGate.isEnabled(
                 preferences.syncOptInEnabled,
                 preferences.syncFolderUri,
-                preferences.syncCarrier,
-                preferences.webDavUrl,
             ) &&
             hasPassphrase
         if (!enabled) {
@@ -36,16 +31,7 @@ class G1AutoSyncScheduler @Inject constructor(
         val hours = preferences.autoSyncInterval.hours.coerceAtLeast(
             AutoSyncInterval.EVERY_6_HOURS.hours,
         )
-        val networkType = when (preferences.syncCarrier) {
-            SyncCarrier.WEBDAV -> NetworkType.CONNECTED
-            SyncCarrier.SAF -> NetworkType.NOT_REQUIRED
-        }
         val request = PeriodicWorkRequestBuilder<G1AutoSyncWorker>(hours, TimeUnit.HOURS)
-            .setConstraints(
-                Constraints.Builder()
-                    .setRequiredNetworkType(networkType)
-                    .build(),
-            )
             .build()
         workManager.enqueueUniquePeriodicWork(
             UNIQUE_WORK_NAME,

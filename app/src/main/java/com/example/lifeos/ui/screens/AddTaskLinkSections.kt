@@ -31,21 +31,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.lifeos.R
 import com.example.lifeos.domain.LifeLinkRules
-import com.example.lifeos.domain.model.Asset
 import com.example.lifeos.domain.model.Category
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Person
 import com.example.lifeos.domain.model.Project
-import com.example.lifeos.domain.model.SharedList
-import com.example.lifeos.domain.model.Task
-import com.example.lifeos.domain.model.isOpenPrerequisite
 
 @Composable
 internal fun AddTaskLinkSection(
     state: AddTaskEditorState,
     people: List<Person>,
-    assets: List<Asset>,
-    sharedLists: List<SharedList>,
 ) {
     if (LifeLinkRules.canLinkToPerson(state.itemKind)) {
         LinkedEntityPicker(
@@ -55,26 +49,6 @@ internal fun AddTaskLinkSection(
             itemId = Person::id,
             itemText = Person::displayName,
             onSelect = { state.selectedPersonId = it },
-        )
-    }
-    if (LifeLinkRules.canLinkToAsset(state.itemKind)) {
-        LinkedEntityPicker(
-            title = stringResource(R.string.asset_picker_label),
-            items = assets,
-            selectedId = state.selectedAssetId,
-            itemId = Asset::id,
-            itemText = Asset::displayName,
-            onSelect = { state.selectedAssetId = it },
-        )
-    }
-    if (LifeLinkRules.canLinkToSharedList(state.itemKind) && sharedLists.isNotEmpty()) {
-        LinkedEntityPicker(
-            title = stringResource(R.string.shared_list_picker_label),
-            items = sharedLists,
-            selectedId = state.selectedSharedListId,
-            itemId = SharedList::id,
-            itemText = SharedList::displayName,
-            onSelect = { state.selectedSharedListId = it },
         )
     }
 }
@@ -201,8 +175,6 @@ internal fun <T> LinkedEntityPicker(
 internal fun AddTaskPlanningSection(
     state: AddTaskEditorState,
     projects: List<Project>,
-    linkableTasks: List<Task>,
-    editingTaskId: Long?,
 ) {
     if (projects.isNotEmpty()) {
         LinkedEntityPicker(
@@ -213,64 +185,6 @@ internal fun AddTaskPlanningSection(
             itemText = Project::title,
             onSelect = { state.selectedProjectId = it },
         )
-    }
-    val selectedIds = (listOfNotNull(state.blockedByTaskId) + state.additionalPrerequisiteIds).distinct()
-    val candidates = linkableTasks.filter { it.id != editingTaskId && it.kind == LifeItemKind.TASK }
-    if (candidates.isEmpty() && selectedIds.isEmpty()) return
-
-    val tasksById = linkableTasks.associateBy(Task::id)
-    val remaining = selectedIds.count { tasksById[it]?.isOpenPrerequisite == true }
-    Text(
-        text = stringResource(R.string.blocked_by_picker_label),
-        style = MaterialTheme.typography.titleSmall,
-    )
-    Text(
-        text = stringResource(R.string.prerequisite_progress, remaining, selectedIds.size),
-        style = MaterialTheme.typography.bodySmall,
-    )
-    if (selectedIds.isNotEmpty()) {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(selectedIds, key = { it }) { id ->
-                val prerequisite = tasksById[id]
-                val status = when {
-                    prerequisite == null -> stringResource(R.string.prerequisite_unavailable)
-                    prerequisite.isOpenPrerequisite -> stringResource(R.string.prerequisite_pending)
-                    else -> stringResource(R.string.prerequisite_completed)
-                }
-                FilterChip(
-                    selected = true,
-                    onClick = {
-                        val updated = selectedIds - id
-                        state.blockedByTaskId = updated.firstOrNull()
-                        state.additionalPrerequisiteIds = updated.drop(1)
-                    },
-                    label = { Text(stringResource(R.string.prerequisite_selected, prerequisite?.title ?: "#$id", status)) },
-                )
-            }
-        }
-    }
-    val available = candidates.filter { it.id !in selectedIds }
-    if (available.isNotEmpty()) {
-        Text(
-            text = stringResource(R.string.prerequisite_add),
-            style = MaterialTheme.typography.bodySmall,
-        )
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(bottom = 16.dp),
-        ) {
-            items(available, key = Task::id) { prerequisite ->
-                FilterChip(
-                    selected = false,
-                    onClick = {
-                        val updated = selectedIds + prerequisite.id
-                        state.blockedByTaskId = updated.first()
-                        state.additionalPrerequisiteIds = updated.drop(1)
-                    },
-                    label = { Text(prerequisite.title) },
-                )
-            }
-        }
     }
 }
 

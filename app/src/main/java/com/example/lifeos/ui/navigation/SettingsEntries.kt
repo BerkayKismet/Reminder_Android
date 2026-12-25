@@ -104,8 +104,6 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(
             onConfirmRestore = { onBackupAction(BackupUserAction.ConfirmBackupRestore) },
             onCancelRestore = { onBackupAction(BackupUserAction.CancelBackupRestore) },
             lastBackupAtEpochMillis = uiState.preferences.lastBackupAtEpochMillis,
-            lastSyncAtEpochMillis = uiState.preferences.lastG1SyncAtEpochMillis,
-            lastSyncErrorAtEpochMillis = uiState.preferences.lastSyncErrorAtEpochMillis,
             onOpenStorage = dropUnlessResumed { navigator.navigate(StorageRoute) },
             deviceCheckContent = {
                 DeviceCheckSection(
@@ -122,10 +120,10 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(
                     onOpenAppSettings = dropUnlessResumed { navigator.navigate(SettingsRoute) },
                 )
             },
+            syncNeedsAttention = settingsUi.syncConnection?.isBroken == true,
             syncContent = {
                 DataSyncSection(
                     preferences = uiState.preferences,
-                    hasWebDavPassword = settingsUi.hasWebDavPassword,
                     syncConflictPreview = settingsUi.syncConflictPreview,
                     syncConnection = settingsUi.syncConnection,
                     syncConnectionChecking = settingsUi.syncConnectionChecking,

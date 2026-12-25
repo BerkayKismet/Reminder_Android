@@ -3,7 +3,7 @@ package com.example.lifeos.domain
 import com.example.lifeos.domain.model.FocusSession
 
 /**
- * X2 odak geçmişi: oturum süresini göreve işleme ve tahminle karşılaştırma.
+ * X2 odak geçmişi: oturum süresini göreve işleme.
  */
 object FocusHistoryRules {
     /** En az bu kadar dakika işlenmişse yarım oturum kaydet/at seçeneği sunulur. */
@@ -26,22 +26,4 @@ object FocusHistoryRules {
         return (currentLogged.coerceAtLeast(0) + add).coerceAtMost(24 * 60 * 30)
     }
 
-    fun comparison(
-        loggedMinutes: Int,
-        estimatedMinutes: Int?,
-    ): FocusEstimateComparison {
-        val estimate = estimatedMinutes?.takeIf { it > 0 }
-        return FocusEstimateComparison(
-            loggedMinutes = loggedMinutes.coerceAtLeast(0),
-            estimatedMinutes = estimate,
-            deltaMinutes = estimate?.let { loggedMinutes.coerceAtLeast(0) - it },
-        )
-    }
 }
-
-data class FocusEstimateComparison(
-    val loggedMinutes: Int,
-    val estimatedMinutes: Int?,
-    /** Pozitif = tahminden uzun; null = tahmin yok. */
-    val deltaMinutes: Int?,
-)

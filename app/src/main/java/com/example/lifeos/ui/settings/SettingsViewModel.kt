@@ -7,7 +7,6 @@ import com.example.lifeos.domain.backup.BackupWrongPassphraseException
 import com.example.lifeos.domain.model.AutoSyncInterval
 import com.example.lifeos.domain.model.CalendarConflictPolicy
 import com.example.lifeos.domain.model.SavedPlaceKeys
-import com.example.lifeos.domain.model.SyncCarrier
 import com.example.lifeos.domain.repository.UserPreferencesRepository
 import com.example.lifeos.domain.sync.EncryptedSnapshotSync
 import com.example.lifeos.domain.sync.PreparedSyncPull
@@ -58,7 +57,7 @@ class SettingsViewModel @Inject constructor(
     val userMessage: StateFlow<TaskUserMessage?> = userMessageCenter.message
 
     private val _uiState = MutableStateFlow(
-        SettingsUiState(hasWebDavPassword = syncSettings.hasWebDavPassword()),
+        SettingsUiState(),
     )
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
@@ -89,12 +88,7 @@ class SettingsViewModel @Inject constructor(
             is SettingsUserAction.SetAppLockEnabled ->
                 launch { userPreferencesRepository.setAppLockEnabled(action.enabled) }
             is SettingsUserAction.SetSyncOptInEnabled -> setSyncOptInEnabled(action.enabled)
-            is SettingsUserAction.SetSyncCarrier -> setSyncCarrier(action.carrier)
             is SettingsUserAction.SetSyncFolderUri -> setSyncFolderUri(action.uri)
-            is SettingsUserAction.SetWebDavUrl -> setWebDavUrl(action.url)
-            is SettingsUserAction.SetWebDavUsername -> setWebDavUsername(action.username)
-            is SettingsUserAction.SaveWebDavPassword -> saveWebDavPassword(action.password)
-            SettingsUserAction.ClearWebDavPassword -> clearWebDavPassword()
             is SettingsUserAction.SetAutoSyncInterval -> setAutoSyncInterval(action.interval)
             is SettingsUserAction.SaveAutoSyncPassphrase ->
                 saveAutoSyncPassphrase(action.passphrase)
@@ -103,7 +97,6 @@ class SettingsViewModel @Inject constructor(
             is SettingsUserAction.SyncPullEncrypted -> syncPullEncrypted(action.passphrase)
             SettingsUserAction.ConfirmSyncPull -> confirmSyncPull()
             SettingsUserAction.CancelSyncPullPreview -> cancelSyncPullPreview()
-            SettingsUserAction.CheckSyncConnection -> refreshSyncConnection(notifyUser = true)
             is SettingsUserAction.SetDailyDigestEnabled -> setDailyDigestEnabled(action.enabled)
             is SettingsUserAction.SetDailyDigestTime -> setDailyDigestTime(action.time)
             is SettingsUserAction.SetDailyDigestCategorySelected -> launch {
@@ -151,14 +144,6 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun setSyncCarrier(carrier: SyncCarrier) {
-        launch {
-            userPreferencesRepository.setSyncCarrier(carrier)
-            syncSettings.rescheduleAutoSync()
-            refreshSyncConnection(notifyUser = false)
-        }
-    }
-
     private fun setSyncFolderUri(uri: String?) {
         launch {
             if (uri != null) {
@@ -168,49 +153,6 @@ class SettingsViewModel @Inject constructor(
             syncSettings.rescheduleAutoSync()
             // S8: erişim yenilenince hedef tekrar kontrol edilir.
             refreshSyncConnection(notifyUser = uri != null)
-        }
-    }
-
-    private fun setWebDavUrl(url: String?) {
-        launch {
-            userPreferencesRepository.setWebDavUrl(url?.trim()?.takeIf { it.isNotEmpty() })
-            syncSettings.rescheduleAutoSync()
-            refreshSyncConnection(notifyUser = false)
-        }
-    }
-
-    private fun setWebDavUsername(username: String?) {
-        launch {
-            userPreferencesRepository.setWebDavUsername(
-                username?.trim()?.takeIf { it.isNotEmpty() },
-            )
-            syncSettings.rescheduleAutoSync()
-            refreshSyncConnection(notifyUser = false)
-        }
-    }
-
-    private fun saveWebDavPassword(password: String) {
-        launch {
-            val secret = password.toCharArray()
-            try {
-                syncSettings.saveWebDavPassword(secret)
-            } finally {
-                secret.fill('\u0000')
-            }
-            _uiState.update { it.copy(hasWebDavPassword = true) }
-            syncSettings.rescheduleAutoSync()
-            showUserMessage(TaskUserMessage.WebDavPasswordSaved)
-            refreshSyncConnection(notifyUser = true)
-        }
-    }
-
-    private fun clearWebDavPassword() {
-        launch {
-            syncSettings.clearWebDavPassword()
-            _uiState.update { it.copy(hasWebDavPassword = false) }
-            syncSettings.rescheduleAutoSync()
-            showUserMessage(TaskUserMessage.WebDavPasswordCleared)
-            refreshSyncConnection(notifyUser = false)
         }
     }
 

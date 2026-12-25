@@ -186,7 +186,7 @@ private fun AssetDateDialog(
         },
     )
     if (picker) {
-        PlanAvailabilityDatePicker(
+        AppDatePicker(
             date = date ?: purchased ?: LocalDate.now(),
             onDateChange = {
                 date = it

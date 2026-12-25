@@ -27,17 +27,13 @@ object NowSuggestionRules {
         hub: TodayHub,
         pinnedIds: List<Long> = emptyList(),
         filter: TodayFocusFilter = TodayFocusFilter(),
-        openPrerequisites: Map<Long, List<Task>> = TodayFocusRules.openPrerequisites(
-            hub.todayTasks + hub.overdueTasks,
-            hub.todayTasks + hub.overdueTasks,
-        ),
     ): NowSuggestion {
-        val today = TodayFocusRules.eligibleTasks(hub.todayTasks, openPrerequisites)
+        val today = TodayFocusRules.eligibleTasks(hub.todayTasks)
         TodayFocusRules.pinnedTasks(today, pinnedIds).firstOrNull()?.let { task ->
             return NowSuggestion.OpenTask(task = task, overdue = false)
         }
         pickBest(
-            tasks = TodayFocusRules.eligibleTasks(hub.overdueTasks, openPrerequisites).filter(filter::matches),
+            tasks = TodayFocusRules.eligibleTasks(hub.overdueTasks).filter(filter::matches),
             overdue = true,
         )?.let { task ->
             return NowSuggestion.OpenTask(task = task, overdue = true)
@@ -60,10 +56,6 @@ object NowSuggestionRules {
         if (task.isStarred) {
             total += STARRED_BONUS
         }
-        task.estimatedMinutes?.let { minutes ->
-            val capped = minutes.coerceIn(0, MAX_ESTIMATE_FOR_SCORE)
-            total += (MAX_ESTIMATE_FOR_SCORE - capped)
-        }
         total += when (ContextTags.normalize(task.contextTag)) {
             ContextTags.ENERGY_HIGH -> ENERGY_HIGH_BONUS
             ContextTags.ENERGY_MEDIUM -> ENERGY_MEDIUM_BONUS
@@ -79,7 +71,6 @@ object NowSuggestionRules {
 
     private const val OVERDUE_BASE = 1_000
     private const val STARRED_BONUS = 100
-    private const val MAX_ESTIMATE_FOR_SCORE = 90
     private const val ENERGY_HIGH_BONUS = 30
     private const val ENERGY_MEDIUM_BONUS = 15
     private const val ENERGY_LOW_BONUS = 5

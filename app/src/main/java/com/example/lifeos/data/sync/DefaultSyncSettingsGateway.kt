@@ -13,12 +13,6 @@ class DefaultSyncSettingsGateway @Inject constructor(
 ) : SyncSettingsGateway {
     override fun takeFolderPermission(uri: String) = storage.takePersistablePermission(uri)
 
-    override fun hasWebDavPassword(): Boolean = secrets.hasWebDavPassword()
-
-    override fun saveWebDavPassword(password: CharArray) = secrets.saveWebDavPassword(password)
-
-    override fun clearWebDavPassword() = secrets.clearWebDavPassword()
-
     override fun saveAutoSyncPassphrase(passphrase: CharArray) = secrets.savePassphrase(passphrase)
 
     override fun clearAutoSyncPassphrase() = secrets.clearPassphrase()

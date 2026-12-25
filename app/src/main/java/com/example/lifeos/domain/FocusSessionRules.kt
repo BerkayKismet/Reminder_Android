@@ -21,7 +21,6 @@ object FocusSessionRules {
 
     fun resolveDurationMinutes(requested: Int?, task: Task?): Int {
         val fromRequest = requested?.takeIf { it > 0 }
-        val fromEstimate = task?.estimatedMinutes?.takeIf { it > 0 }
-        return (fromRequest ?: fromEstimate ?: DEFAULT_MINUTES).coerceIn(1, 180)
+        return (fromRequest ?: DEFAULT_MINUTES).coerceIn(1, 180)
     }
 }

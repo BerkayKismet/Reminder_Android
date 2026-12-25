@@ -139,7 +139,7 @@ private fun MaintenancePlanDialog(
         NumberField(everyKm, R.string.maintenance_every_km_label) { everyKm = it }
     }
     if (picker) {
-        PlanAvailabilityDatePicker(
+        AppDatePicker(
             date = date ?: LocalDate.now(),
             onDateChange = {
                 date = it
@@ -229,7 +229,7 @@ private fun MaintenanceRecordDialog(
         )
     }
     if (picker) {
-        PlanAvailabilityDatePicker(
+        AppDatePicker(
             date = date,
             onDateChange = {
                 date = minOf(it, LocalDate.now())

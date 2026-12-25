@@ -59,19 +59,6 @@ internal fun LifeReviewReportDialog(
     )
     val unknownArea = stringResource(R.string.life_review_unknown_area)
 
-    val goalId = state.sessionGoalId
-    if (goalId != null) {
-        GoalSessionDialog(
-            goalId = goalId,
-            plan = state.goalPlans.firstOrNull { it.goal.id == goalId },
-            busy = state.busy,
-            saveFailed = state.sessionSaveFailed,
-            onSchedule = { onAction(TaskUserAction.ScheduleGoalSession(it)) },
-            onDismiss = { onAction(TaskUserAction.CloseGoalSession) },
-        )
-        return
-    }
-
     if (showShare) {
         LifeReviewShareDialog(
             title = title,
@@ -107,17 +94,11 @@ internal fun LifeReviewReportDialog(
                     review.activeProjectCount, review.stalledProjects.size,
                 ))
                 review.stalledProjects.forEach { Text(it.title) }
-                if (review.blockedOpenTasks.isNotEmpty()) {
-                    Text(stringResource(R.string.life_review_blocked_body))
-                    review.blockedOpenTasks.forEach { Text(it.title) }
-                }
                 if (review.overdueTasks.isNotEmpty()) {
                     Text(stringResource(R.string.life_review_overdue_tasks))
                     review.overdueTasks.take(5).forEach { Text(it.title) }
                 }
-                WeeklyGoalPlanningSection(state.goalPlans, enabled = !state.busy) {
-                    onAction(TaskUserAction.OpenGoalSession(it))
-                }
+                WeeklyGoalPlanningSection(state.goalPlans)
                 if (areaIds.isEmpty()) {
                     Text(stringResource(R.string.life_review_no_areas))
                 } else {
@@ -217,7 +198,7 @@ private fun ReviewCheckbox(label: String, checked: Boolean, onCheckedChange: (Bo
 
 @Composable
 private fun reviewTime(totals: WeeklyAreaTotals) =
-    stringResource(R.string.life_review_time_totals, totals.plannedMinutes, totals.loggedMinutes)
+    stringResource(R.string.life_review_time_totals, totals.loggedMinutes)
 
 @Composable
 private fun reviewTasks(totals: WeeklyAreaTotals) =

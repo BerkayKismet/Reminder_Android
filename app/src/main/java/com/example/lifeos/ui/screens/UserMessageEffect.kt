@@ -58,8 +58,6 @@ internal fun UserMessageEffect(
         stringResource(R.string.settings_auto_sync_passphrase_saved)
     val autoSyncPassphraseCleared =
         stringResource(R.string.settings_auto_sync_passphrase_cleared)
-    val webDavPasswordSaved = stringResource(R.string.settings_webdav_password_saved)
-    val webDavPasswordCleared = stringResource(R.string.settings_webdav_password_cleared)
     val notificationPastMessage = stringResource(R.string.notification_past_time)
     val notificationPermissionDeniedMessage =
         stringResource(R.string.notification_permission_denied)
@@ -112,7 +110,6 @@ internal fun UserMessageEffect(
     userMessage?.let { message ->
         LaunchedEffect(message) {
             when (message) {
-                is TaskUserMessage.PrerequisiteCycle -> return@LaunchedEffect
                 is TaskUserMessage.PlanBlockMoved -> {
                     val result = snackbarHostState.showSnackbar(
                         message = resources.getString(R.string.plan_block_moved),
@@ -215,10 +212,6 @@ internal fun UserMessageEffect(
                         TaskUserMessage.RepeatReopenConflict -> repeatReopenConflictMessage
                         TaskUserMessage.TaskRestored -> taskRestoredMessage
                         TaskUserMessage.PlanBlockMoveReverted -> resources.getString(R.string.plan_block_move_reverted)
-                        is TaskUserMessage.DayRecoveryApplied ->
-                            resources.getString(R.string.day_recovery_applied, message.count)
-                        is TaskUserMessage.WeeklyDistributionApplied ->
-                            resources.getString(R.string.weekly_distribution_applied, message.count)
                         is TaskUserMessage.TaskRescheduled -> {
                             if (message.count <= 1) {
                                 resources.getString(R.string.task_rescheduled)
@@ -271,31 +264,16 @@ internal fun UserMessageEffect(
                             message.count,
                             message.count,
                         )
-                        is TaskUserMessage.BackupRecoverySuccess -> resources.getString(
-                            R.string.backup_recovery_success,
-                            message.records,
-                            message.attachments,
-                        )
                         TaskUserMessage.BackupFailed -> backupFailed
     TaskUserMessage.DeviceCheckFailed -> resources.getString(R.string.device_check_failed)
                         TaskUserMessage.FocusSaveFailed -> focusSaveFailed
                         TaskUserMessage.TodayFocusSaveFailed -> resources.getString(R.string.today_focus_save_failed)
                         is TaskUserMessage.FocusTimeLogged -> {
-                            val estimate = message.estimatedMinutes?.takeIf { it > 0 }
-                            if (estimate != null) {
-                                resources.getString(
-                                    R.string.focus_time_logged_vs_estimate,
-                                    message.sessionMinutes,
-                                    message.totalLoggedMinutes,
-                                    estimate,
-                                )
-                            } else {
-                                resources.getString(
-                                    R.string.focus_time_logged,
-                                    message.sessionMinutes,
-                                    message.totalLoggedMinutes,
-                                )
-                            }
+                            resources.getString(
+                                R.string.focus_time_logged,
+                                message.sessionMinutes,
+                                message.totalLoggedMinutes,
+                            )
                         }
                         TaskUserMessage.BackupWrongPassphrase -> backupWrongPassphrase
                         TaskUserMessage.SyncPushSuccess -> syncPushSuccess
@@ -306,8 +284,6 @@ internal fun UserMessageEffect(
                         TaskUserMessage.SyncConnectionBroken -> syncConnectionBroken
                         TaskUserMessage.AutoSyncPassphraseSaved -> autoSyncPassphraseSaved
                         TaskUserMessage.AutoSyncPassphraseCleared -> autoSyncPassphraseCleared
-                        TaskUserMessage.WebDavPasswordSaved -> webDavPasswordSaved
-                        TaskUserMessage.WebDavPasswordCleared -> webDavPasswordCleared
                         TaskUserMessage.NotificationPastTime -> notificationPastMessage
                         TaskUserMessage.NotificationPermissionDenied ->
                             notificationPermissionDeniedMessage
@@ -392,7 +368,6 @@ internal fun UserMessageEffect(
                             message.openTasks,
                             message.habitsDue,
                             message.overdue,
-                            message.loadMinutes,
                         )
                     }
                     snackbarHostState.showSnackbar(text)

@@ -54,8 +54,6 @@ class AddTaskFormTest {
         assertEquals(form.sharedListId, params.sharedListId)
         assertEquals(form.projectId, params.projectId)
         assertEquals(form.gtdStatus, params.gtdStatus)
-        assertEquals(form.blockedByTaskId, params.blockedByTaskId)
-        assertEquals(form.additionalPrerequisiteIds, params.additionalPrerequisiteIds)
         assertEquals(form.subtasks, params.subtasks)
     }
 
@@ -112,8 +110,6 @@ class AddTaskFormTest {
         sharedListId = null,
         projectId = 9L,
         gtdStatus = GtdStatus.NEXT,
-        blockedByTaskId = 11L,
-        additionalPrerequisiteIds = listOf(12L, 13L),
         subtasks = listOf(SubTask(id = "a", title = "Store")),
     )
 }

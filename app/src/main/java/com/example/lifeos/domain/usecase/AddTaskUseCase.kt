@@ -60,8 +60,6 @@ data class AddTaskParams(
     val sharedListId: Long? = null,
     val projectId: Long? = null,
     val gtdStatus: GtdStatus = GtdStatus.INBOX,
-    val blockedByTaskId: Long? = null,
-    val additionalPrerequisiteIds: List<Long> = emptyList(),
     val subtasks: List<SubTask> = emptyList(),
     val planTime: LocalTime? = null,
     val deadlineDate: LocalDate? = null,
@@ -202,8 +200,6 @@ class AddTaskUseCase @Inject constructor(
             sharedListId = LifeLinkRules.resolveSharedListId(params.kind, params.sharedListId),
             projectId = params.projectId,
             gtdStatus = params.gtdStatus,
-            blockedByTaskId = params.blockedByTaskId,
-            additionalPrerequisiteIds = params.additionalPrerequisiteIds,
             subtasks = if (isHabit || isNote || isContextReminder) {
                 emptyList()
             } else {
@@ -215,7 +211,7 @@ class AddTaskUseCase @Inject constructor(
             },
         )
         var inserted = taskRepository.withTaskTransaction {
-            taskRepository.insertTask(taskRepository.validatePrerequisites(draft))
+            taskRepository.insertTask(draft)
         }
 
         if (!repeating || repeatType == RepeatType.AFTER_COMPLETION) {

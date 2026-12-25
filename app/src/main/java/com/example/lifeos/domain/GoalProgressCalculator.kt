@@ -110,18 +110,6 @@ object GoalProgressCalculator {
             it.status != ProjectStatus.DONE
     }
 
-    fun weeklyLoadMinutes(
-        categoryId: Long,
-        tasks: List<Task>,
-        anchor: LocalDate = LocalDate.now(),
-    ): Int {
-        val splitSourceIds = TaskPlanningRules.workPartSourceIds(tasks)
-        val density = WeeklyDensityCalculator.forWeek(
-            tasks = tasks.filter { it.categoryId == categoryId && it.id !in splitSourceIds },
-            anchor = anchor,
-        )
-        return density.days.sumOf { it.estimatedMinutes }
-    }
 
     private fun defaultHabitTarget(goal: Goal, today: LocalDate): Int {
         val end = goal.endDate ?: today

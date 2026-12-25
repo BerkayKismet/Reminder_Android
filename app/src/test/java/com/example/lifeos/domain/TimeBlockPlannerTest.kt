@@ -89,11 +89,11 @@ class TimeBlockPlannerTest {
             estimatedMinutes = 45,
         )
         assertEquals(
-            LocalTime.of(10, 0) to LocalTime.of(10, 45),
+            LocalTime.of(10, 0) to LocalTime.of(10, 30),
             TimeBlockPlanner.plannedTimeRange(task, istanbul),
         )
         assertEquals(
-            LocalTime.of(4, 0) to LocalTime.of(4, 45),
+            LocalTime.of(4, 0) to LocalTime.of(4, 30),
             TimeBlockPlanner.plannedTimeRange(task.copy(scheduleZoneId = "Asia/Tokyo"), istanbul),
         )
         assertEquals(null, TimeBlockPlanner.plannedTimeRange(task.copy(planTime = null), istanbul))
@@ -108,14 +108,14 @@ class TimeBlockPlannerTest {
     }
 
     @Test
-    fun blocksForDay_usesEstimatedMinutes() {
+    fun blocksForDay_usesEventDuration() {
         val task = Task(
             title = "Blok",
             date = LocalDate.of(2026, 12, 10),
             categoryId = 1,
             planTime = LocalTime.of(10, 0),
             estimatedMinutes = 45,
-            kind = LifeItemKind.TASK,
+            kind = LifeItemKind.EVENT,
         )
         val blocks = TimeBlockPlanner.blocksForDay(listOf(task), date)
         assertEquals(1, blocks.size)

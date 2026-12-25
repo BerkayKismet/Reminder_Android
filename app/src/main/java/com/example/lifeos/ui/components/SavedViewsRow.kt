@@ -172,35 +172,3 @@ fun PlaceFilterRow(
         }
     }
 }
-
-@Composable
-fun DurationFilterRow(
-    selectedMaxMinutes: Int?,
-    onSelected: (Int?) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    LazyRow(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(horizontal = 4.dp),
-    ) {
-        item(key = "all_durations") {
-            FilterChip(
-                selected = selectedMaxMinutes == null,
-                onClick = { onSelected(null) },
-                label = { Text(stringResource(R.string.duration_filter_all)) },
-            )
-        }
-        items(SavedViewRules.DURATION_PRESETS_MINUTES, key = { it }) { minutes ->
-            FilterChip(
-                selected = selectedMaxMinutes == minutes,
-                onClick = {
-                    onSelected(if (selectedMaxMinutes == minutes) null else minutes)
-                },
-                label = {
-                    Text(stringResource(R.string.duration_filter_max, minutes))
-                },
-            )
-        }
-    }
-}

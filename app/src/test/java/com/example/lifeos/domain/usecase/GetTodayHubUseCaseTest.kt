@@ -126,8 +126,6 @@ class GetTodayHubUseCaseTest {
         assertEquals(journal, hub.todayJournal)
 
         // Açık timed: todayTask(30) + todayEvent(45); completedTimed yük hesabına girmez
-        assertEquals(75, hub.estimatedLoadMinutes)
-        assertEquals(2, hub.estimatedLoadTaskCount)
     }
 
     @Test
@@ -183,8 +181,6 @@ class GetTodayHubUseCaseTest {
         assertTrue(hub.contactDuePeople.isEmpty())
         assertTrue(hub.maintenanceDueAssets.isEmpty())
         assertNull(hub.todayJournal)
-        assertEquals(0, hub.estimatedLoadMinutes)
-        assertEquals(0, hub.estimatedLoadTaskCount)
     }
 
     @Test

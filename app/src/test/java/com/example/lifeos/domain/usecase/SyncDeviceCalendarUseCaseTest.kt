@@ -250,10 +250,6 @@ class SyncDeviceCalendarUseCaseTest {
         private val state = MutableStateFlow(initial)
         override val preferencesFlow: Flow<UserPreferences> = state
 
-        override suspend fun setWorkWindows(
-            day: com.example.lifeos.domain.WorkDay,
-            windows: List<com.example.lifeos.domain.WorkWindow>?,
-        ) = Unit
         override suspend fun setThemeMode(mode: ThemeMode) = Unit
         override suspend fun setDefaultNotificationTime(time: LocalTime) = Unit
         override suspend fun setDefaultRemindBeforeMinutes(minutes: Int) = Unit
@@ -265,13 +261,8 @@ class SyncDeviceCalendarUseCaseTest {
         override suspend fun setDailyDigestCategorySelected(categoryId: Long, selected: Boolean) = Unit
         override suspend fun setLocationRemindersEnabled(enabled: Boolean) = Unit
         override suspend fun setSyncOptInEnabled(enabled: Boolean) = Unit
-        override suspend fun setSyncCarrier(
-            carrier: com.example.lifeos.domain.model.SyncCarrier,
-        ) = Unit
         override suspend fun setSyncFolderUri(uri: String?) = Unit
         override suspend fun setVersionedBackupFolderUri(uri: String?) = Unit
-        override suspend fun setWebDavUrl(url: String?) = Unit
-        override suspend fun setWebDavUsername(username: String?) = Unit
         override suspend fun setLastSyncErrorAtEpochMillis(epochMillis: Long?) = Unit
         override suspend fun setAutoSyncInterval(
             interval: com.example.lifeos.domain.model.AutoSyncInterval,

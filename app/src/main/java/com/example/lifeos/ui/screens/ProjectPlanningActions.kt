@@ -26,7 +26,7 @@ import com.example.lifeos.domain.isProjectPlanningTask
 import com.example.lifeos.domain.model.Project
 import com.example.lifeos.domain.model.ProjectMilestone
 import com.example.lifeos.domain.model.Task
-import com.example.lifeos.domain.model.isOpenPrerequisite
+import com.example.lifeos.domain.model.isOpenWork
 import com.example.lifeos.ui.catalog.ProjectPlanningViewModel
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -121,7 +121,7 @@ private fun ProjectMilestonesDialog(
     onOpenTask: (Task) -> Unit,
 ) {
     val remainingById = tasks.filter {
-        isProjectPlanningTask(it) && it.isOpenPrerequisite
+        isProjectPlanningTask(it) && it.isOpenWork
     }.associateBy(Task::id)
     AlertDialog(
         onDismissRequest = onClose,

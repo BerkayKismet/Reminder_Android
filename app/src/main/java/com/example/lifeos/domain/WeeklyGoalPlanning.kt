@@ -10,7 +10,6 @@ import com.example.lifeos.domain.model.ProjectStatus
 import com.example.lifeos.domain.model.Task
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 data class WeeklyGoalPlan(
@@ -20,19 +19,15 @@ data class WeeklyGoalPlan(
     val neededThisWeek: Int?,
     val plannedTasks: List<Task>,
     val loggedMinutes: Long,
-    val slots: List<LocalDateTime>,
 )
 
 object WeeklyGoalPlanning {
-    const val SESSION_MINUTES = 30
-
     fun summarize(
         goals: List<Goal>,
         projects: List<Project>,
         tasks: List<Task>,
         completions: List<HabitCompletion>,
         now: LocalDateTime,
-        availability: WorkAvailability,
     ): List<WeeklyGoalPlan> {
         val today = now.toLocalDate()
         val week = TimeBlockPlanner.weekDates(today)
@@ -40,7 +35,6 @@ object WeeklyGoalPlanning {
             .associateBy(Project::id)
         val visibleTasks = tasks.filterNot { it.isArchived || it.isInTrash || it.isSkipped }
         val splitSources = TaskPlanningRules.workPartSourceIds(visibleTasks)
-        val slots by lazy { week.filter { it >= today }.flatMap { slotsOn(tasks, it, now, availability) } }
         return goals.mapNotNull { goal ->
             val project = activeProjects[goal.projectId] ?: return@mapNotNull null
             val end = endOfGoal(goal)
@@ -70,27 +64,7 @@ object WeeklyGoalPlanning {
                 neededThisWeek = needed,
                 plannedTasks = planned,
                 loggedMinutes = projectTasks.filter { planDate(it) in week }.sumOf { it.loggedMinutes.toLong() },
-                slots = if (progress.isAchieved && goal.metricTarget > 0) emptyList()
-                    else slots.filter { it.toLocalDate() in from..through },
             )
-        }
-    }
-
-    fun canSchedule(
-        plan: WeeklyGoalPlan,
-        start: LocalDateTime,
-        tasks: List<Task>,
-        now: LocalDateTime,
-        availability: WorkAvailability,
-    ): Boolean {
-        val date = start.toLocalDate()
-        val through = minOf(TimeBlockPlanner.weekDates(now.toLocalDate()).last(), endOfGoal(plan.goal) ?: LocalDate.MAX)
-        if (start <= now || date !in plan.goal.startDate..through || start.second != 0 || start.nano != 0 ||
-            (plan.goal.metricTarget > 0 && plan.progress.isAchieved) ||
-            ZoneId.systemDefault().rules.getValidOffsets(start).size != 1
-        ) return false
-        return gapsOn(tasks, date, availability).any {
-            start >= it.start && start.plusMinutes(SESSION_MINUTES.toLong()) <= it.end
         }
     }
 
@@ -105,29 +79,4 @@ object WeeklyGoalPlanning {
         GoalPeriod.CUSTOM -> null
     }
 
-    private fun slotsOn(
-        tasks: List<Task>,
-        day: LocalDate,
-        now: LocalDateTime,
-        availability: WorkAvailability,
-    ): List<LocalDateTime> {
-        val earliest = now.truncatedTo(ChronoUnit.MINUTES).plusMinutes(1)
-        val zone = ZoneId.systemDefault()
-        return gapsOn(tasks, day, availability).flatMap { gap ->
-            val first = maxOf(gap.start, earliest)
-            val minute = first.truncatedTo(ChronoUnit.MINUTES)
-            val start = if (first == minute) minute else minute.plusMinutes(1)
-            generateSequence(start) { it.plusMinutes(SESSION_MINUTES.toLong()) }
-                .takeWhile { it.plusMinutes(SESSION_MINUTES.toLong()) <= gap.end }
-                .filter { zone.rules.getValidOffsets(it).size == 1 }
-                .toList()
-        }
-    }
-
-    private fun gapsOn(tasks: List<Task>, day: LocalDate, availability: WorkAvailability): List<PlanInterval> {
-        val windows = if (availability.windowsOn(day) == null) {
-            WorkAvailability(mapOf(WorkDay.Exception(day) to listOf(WorkWindow(9 * 60, 21 * 60))))
-        } else availability
-        return PlanAvailabilityFinder.forDay(tasks, day, SESSION_MINUTES, 0, 0, windows).availableIntervals
-    }
 }

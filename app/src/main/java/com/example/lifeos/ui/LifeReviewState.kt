@@ -10,6 +10,4 @@ data class LifeReviewState(
     val busy: Boolean = false,
     val saveFailed: Boolean = false,
     val goalPlans: List<WeeklyGoalPlan> = emptyList(),
-    val sessionGoalId: Long? = null,
-    val sessionSaveFailed: Boolean = false,
 )

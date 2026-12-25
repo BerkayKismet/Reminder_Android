@@ -5,17 +5,17 @@
 ## Güne başlarken
 
 - **Bugün** hub: sırayla gecikenler (toplu bugüne/yarına), bugünün görev ve etkinlikleri, alışkanlıklar, **bugün bitti** boş hali ve 18.00’den sonra akşam kapanışı. Tarihsiz gelen kutusu, bağlamlı hatırlatmalar, gelen notlar, iletişim, bakım ve yedek hatırlatması tek **Dikkat gerektirenler** kartında toplanır; kart başlığa dokununca açılır. Bağlı Health Connect adımları alışkanlık kartında görünür.
-- Gecikenlerin ilk üçü görünür, kalanı **Tümünü göster** ile açılır. Toplu taşıma ve **Haftaya dağıt** kart başlığındaki **Yeniden planla** menüsündedir. Tek görevi ertelemek için satırdaki ⋮ menüsünü kullan. Süre ve sabitleme seçenekleri odak kartının ayar düğmesiyle açılır; etkin sınır varken açık kalır
-- **Şimdi ne? (AH-A)** önce Bugün odak için sabitlediğin, başlayabileceğin ilk görevi vurgular. Diğer öneriler seçtiğin azami süreye uyar. Eşleşen gecikmiş görevler bugünkü görevlerden önce gelir. Açık önkoşullar görev satırında adlarıyla görünür. Uygun görev kalmadığında **Filtreleri gevşet** ile süre sınırını kaldırabilir.
+- Gecikenlerin ilk üçü görünür, kalanı **Tümünü göster** ile açılır. Toplu taşıma kart başlığındaki **Yeniden planla** menüsündedir. Tek görevi ertelemek için satırdaki ⋮ menüsünü kullan. Sabitleme seçeneği odak kartının ayar düğmesiyle açılır
+- **Şimdi ne? (AH-A)** önce Bugün odak için sabitlediğin, başlayabileceğin ilk görevi vurgular. Diğer öneriler seçtiğin azami süreye uyar. Eşleşen gecikmiş görevler bugünkü görevlerden önce gelir. Uygun görev kalmadığında **Filtreleri gevşet** ile süre sınırını kaldırabilir.
 
 - Üst çubuktaki ⋮ menüsünde **Sabah rutini**, **Akşam rutini**, **Kişisel rutinler** ve **Dışarı çıkmadan** bulunur. **Not defterleri** daki **Yaşam**daki ekranından açılır. Planlama önerisi **Plan** sekmesinde görünür.
 
 ## Bugün odak (X-A, eski X5 ve X4)
 
-- Bugün ekranı ilaç doz durumunu ve bağlı Health Connect adımlarını gösterir. **Bugün odak** listesi, seçilen azami süreye uyan engelsiz görevleri eşleşme gerekçesiyle gösterir. Eşleşme yoksa filtreler gevşetilebilir. **Odak listesini düzenle** ile en fazla üç görev sabitlenebilir. Sabitlenen görevler o gün bu cihazda korunur ve filtreler ya da puanlar değiştiğinde öncelikli kalır. Diğer görevler “Sonra” grubunda görünür. **Akşam kapanışı** 18.00’den sonra yarına bırakma, günlük ve **Yarının hazırlıkları** işlemlerini sunar. Hazırlık listesi yarın başlayan ilk etkinliğe bağlı karar ve önkoşul işlerini, teslimi en geç yarın olan tarihsiz görevleri ve takip tarihi en geç yarın olan kişi bağlantılı bekleyen işleri gösterir. Bir işin tüm gerekçeleri aynı satırdadır. **Bu akşama al** mevcut kaydı akşam planına taşır ve bildirim tercihini korur. **Geç** öneriyi o günkü ekran oturumunda gizler.
+- Bugün ekranı ilaç doz durumunu ve bağlı Health Connect adımlarını gösterir. **Bugün odak** listesi, seçilen azami süreye uyan engelsiz görevleri eşleşme gerekçesiyle gösterir. Eşleşme yoksa filtreler gevşetilebilir. **Odak listesini düzenle** ile en fazla üç görev sabitlenebilir. Sabitlenen görevler o gün bu cihazda korunur ve filtreler ya da puanlar değiştiğinde öncelikli kalır. Diğer görevler “Sonra” grubunda görünür. **Akşam kapanışı** 18.00’den sonra yarına bırakma, günlük ve **Yarının hazırlıkları** işlemlerini sunar. Hazırlık listesi yarın başlayan ilk etkinliğe bağlı karar işlerini, teslimi en geç yarın olan tarihsiz görevleri ve takip tarihi en geç yarın olan kişi bağlantılı bekleyen işleri gösterir. Bir işin tüm gerekçeleri aynı satırdadır. **Bu akşama al** mevcut kaydı akşam planına taşır ve bildirim tercihini korur. **Geç** öneriyi o günkü ekran oturumunda gizler.
 - Bugün’ün ⋮ menüsündeki **Dışarı çıkmadan** aracında kayıtlı bir yer seçerek açık görevleri, konum hatırlatmalarını ve bugünü kapsayan ya da yaklaşan etkinlikleri birlikte görebilirsiniz. Bir işi **Hazırlığa ekle** ile listeye alın veya aynı düğmeyle çıkarın. Liste mevcut kayıtlara başvurur ve Bugün ekranı oturumunda, yer değiştirseniz veya pencereyi kapatıp yeniden açsanız da korunur. Görev ve etkinlik düzenleyicisinde yer seçimi konum izni gerektirmez.
 
-Örneğin “10 dakikam var” seçimiyle uygun işleri görebilir, öneriyi değiştirip kendi seçimini sabitleyebilirsin.
+Öneriyi değiştirip kendi seçimini sabitleyebilirsin.
 
 ## Alışkanlıklar ve odak oturumları
 

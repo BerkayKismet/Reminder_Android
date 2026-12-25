@@ -2,26 +2,23 @@ package com.example.lifeos.ui.navigation
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.example.lifeos.domain.CommandPaletteItem
 import com.example.lifeos.domain.GlobalSearchHitType
-import com.example.lifeos.domain.PlanInterval
 import com.example.lifeos.R
 import com.example.lifeos.ui.catalog.CatalogUiState
 import com.example.lifeos.ui.catalog.CatalogUserAction
+import androidx.compose.runtime.remember
 import com.example.lifeos.ui.HomeTab
 import com.example.lifeos.ui.journal.JournalUserAction
 import com.example.lifeos.ui.screens.HomeScreen
-import com.example.lifeos.ui.screens.PlanAvailabilityDialog
 import com.example.lifeos.ui.screens.SearchScreen
 import com.example.lifeos.ui.settings.SettingsUserAction
 import com.example.lifeos.ui.TaskUiState
 import com.example.lifeos.ui.TaskUserAction
-import java.time.LocalDateTime
 
 internal fun EntryProviderScope<NavKey>.planEntries(
     uiState: TaskUiState,
@@ -63,20 +60,6 @@ internal fun EntryProviderScope<NavKey>.planEntries(
         )
     }
     entry<CalendarRoute> { planContent() }
-    entry<PlanSlotRoute> { slot ->
-        planContent()
-        val interval = remember(slot) {
-            PlanInterval(LocalDateTime.parse(slot.start), LocalDateTime.parse(slot.end))
-        }
-        PlanAvailabilityDialog(
-            initialDate = interval.start.toLocalDate(),
-            initialDurationMinutes = slot.durationMinutes,
-            selectedInterval = interval,
-            workAvailability = uiState.preferences.workAvailability,
-            tasks = uiState.activeTasks,
-            onClose = dropUnlessResumed { navigator.goBack() },
-        )
-    }
     entry<AreasRoute> {
         HomeScreen(
             uiState = uiState,
@@ -107,7 +90,6 @@ internal fun EntryProviderScope<NavKey>.planEntries(
             search = { catalog.searchHits(it, uiState.activeTasks, commandItems) },
             tasks = uiState.activeTasks,
             people = catalog.people,
-            workAvailability = uiState.preferences.workAvailability,
             projectTitles = remember(catalog.projects) {
                 catalog.projects.associate { it.id to it.title }
             },
@@ -123,14 +105,6 @@ internal fun EntryProviderScope<NavKey>.planEntries(
                 )
             },
             onOpenWaitingTask = homeNavigation.onOpenEditTask,
-            onOpenSlot = { slot, duration ->
-                if (navigationState.topLevelRoute != CalendarRoute) {
-                    navigator.navigate(CalendarRoute)
-                }
-                onAction(TaskUserAction.SetHomeTab(HomeTab.CALENDAR))
-                onAction(TaskUserAction.SelectDate(slot.start.toLocalDate()))
-                navigator.navigate(PlanSlotRoute(slot.start.toString(), slot.end.toString(), duration))
-            },
             onBack = dropUnlessResumed { navigator.goBack() },
             onHit = { hit ->
                 when (hit.type) {

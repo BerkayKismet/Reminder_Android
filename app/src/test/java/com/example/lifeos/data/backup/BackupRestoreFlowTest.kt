@@ -26,10 +26,6 @@ import com.example.lifeos.domain.model.Category
 import com.example.lifeos.domain.model.ExpenseLog
 import com.example.lifeos.domain.model.JournalEntry
 import com.example.lifeos.domain.model.Person
-import com.example.lifeos.domain.backup.RecoveryConflictPolicy
-import com.example.lifeos.domain.backup.RecoveryRecordKey
-import com.example.lifeos.domain.backup.RecoveryRecordKind
-import com.example.lifeos.domain.backup.RecoveryResult
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.domain.repository.DeviceReadinessRepository
@@ -68,7 +64,6 @@ class BackupRestoreFlowTest {
     private lateinit var expenses: DefaultExpenseRepository
     private lateinit var attachments: DefaultAttachmentRepository
     private lateinit var manager: BackupManager
-    private lateinit var recovery: DefaultBackupRecoveryRepository
     private val device = Device()
 
     @Before
@@ -109,7 +104,6 @@ class BackupRestoreFlowTest {
             widgetRefresher = widgets,
             deviceReadinessRepository = device,
         )
-        recovery = DefaultBackupRecoveryRepository(database, tasks, attachments, scheduler, widgets)
     }
 
     @After
@@ -180,21 +174,6 @@ class BackupRestoreFlowTest {
 
         assertEquals(1, prepared.preview.taskCount)
         assertEquals(1, prepared.preview.attachmentsWithContent)
-    }
-
-    @Test
-    fun selectiveRecoveryAddsACopyWithoutTouchingTheExistingTask() = runBlocking {
-        val task = seed()
-        val backup = manager.createSnapshotJson()
-        tasks.updateTask(task.copy(title = "Güncel"))
-        val selection = setOf(RecoveryRecordKey(RecoveryRecordKind.ITEM, task.id))
-
-        val preview = recovery.previewRecovery(backup, selection)
-        val result = recovery.recover(backup, preview, RecoveryConflictPolicy.CREATE_COPY)
-
-        assertTrue(result is RecoveryResult.Applied)
-        assertEquals(listOf("Fatura", "Güncel"), tasks.getAllTasks().map { it.title }.sorted())
-        assertEquals(2, attachments.getAllAttachments().size)
     }
 
     private class Device : DeviceReadinessRepository {

@@ -22,16 +22,9 @@ class BulkTaskWrites @Inject constructor(
 ) {
     suspend fun completeSelected(ids: Set<Long>): TaskWriteOutcome {
         if (ids.isEmpty()) return TaskWriteOutcome()
-        var blocked: Pair<Task, List<Task>>? = null
         var createdSuccessor = false
         ids.forEach { taskId ->
             val result = toggleTaskCompletionUseCase(taskId, isCompleted = true)
-            if (result.isBlocked && (result.task != null)) {
-                if (blocked == null) {
-                    blocked = result.task to result.blockingTasks
-                }
-                return@forEach
-            }
             schedule.syncCompletionResult(result)
             createdSuccessor = createdSuccessor || result.successor != null
         }
@@ -39,7 +32,6 @@ class BulkTaskWrites @Inject constructor(
             exitSelection = true,
             reloadDates = createdSuccessor,
             refreshWidget = true,
-            blockedCompletion = blocked,
             syncGeofences = true,
         )
     }

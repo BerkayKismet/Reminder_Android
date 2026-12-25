@@ -209,7 +209,7 @@ private fun PersonHistoryEditor(
         },
     )
     if (picker) {
-        PlanAvailabilityDatePicker(
+        AppDatePicker(
             date = date,
             onDateChange = {
                 date = it

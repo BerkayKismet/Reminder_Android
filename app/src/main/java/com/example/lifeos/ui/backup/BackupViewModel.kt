@@ -9,13 +9,7 @@ import com.example.lifeos.domain.backup.IcsImportResult
 import com.example.lifeos.domain.backup.PreparedBackup
 import com.example.lifeos.domain.backup.BackupPassphraseRequiredException
 import com.example.lifeos.domain.backup.BackupWrongPassphraseException
-import com.example.lifeos.domain.backup.RecoverableRecord
-import com.example.lifeos.domain.backup.RecoveryConflictPolicy
-import com.example.lifeos.domain.backup.RecoveryPreview
-import com.example.lifeos.domain.backup.RecoveryRecordKey
-import com.example.lifeos.domain.backup.RecoveryResult
 import com.example.lifeos.domain.backup.VersionedBackupCopy
-import com.example.lifeos.domain.repository.BackupRecoveryRepository
 import com.example.lifeos.domain.repository.BackupRepository
 import com.example.lifeos.domain.repository.CategoryRepository
 import com.example.lifeos.domain.repository.UserPreferencesRepository
@@ -42,17 +36,7 @@ data class BackupImportUiState(
     val preview: BackupRestorePreview? = null,
     val icsPreview: IcsImportPreview? = null,
     val icsPreviewChanged: Boolean = false,
-    val recovery: BackupRecoveryUiState? = null,
     val busy: Boolean = false,
-)
-
-/** [preview] boşken kayıt seçimi, doluyken onay adımı gösterilir. */
-data class BackupRecoveryUiState(
-    val records: List<RecoverableRecord>,
-    val selected: Set<RecoveryRecordKey> = emptySet(),
-    val preview: RecoveryPreview? = null,
-    val previewChanged: Boolean = false,
-    val policy: RecoveryConflictPolicy = RecoveryConflictPolicy.CREATE_COPY,
 )
 
 data class VersionedBackupUiState(
@@ -64,7 +48,6 @@ data class VersionedBackupUiState(
 @HiltViewModel
 class BackupViewModel @Inject constructor(
     private val backupRepository: BackupRepository,
-    private val backupRecoveryRepository: BackupRecoveryRepository,
     private val categoryRepository: CategoryRepository,
     private val userPreferencesRepository: UserPreferencesRepository,
     private val sessionRefresh: SessionRefresh,
@@ -108,16 +91,6 @@ class BackupViewModel @Inject constructor(
             is BackupUserAction.PrepareBackupRestore -> prepareRestore(action.uri, action.passphrase)
             BackupUserAction.ConfirmBackupRestore -> confirmRestore()
             BackupUserAction.CancelBackupRestore -> cancelPreview()
-            BackupUserAction.StartRecordRecovery -> startRecovery()
-            is BackupUserAction.ToggleRecoveryRecord -> updateRecovery {
-                val selected = if (action.key in it.selected) it.selected - action.key else it.selected + action.key
-                it.copy(selected = selected)
-            }
-            BackupUserAction.ReviewRecordRecovery -> reviewRecovery()
-            BackupUserAction.EditRecoverySelection ->
-                updateRecovery { it.copy(preview = null, previewChanged = false) }
-            is BackupUserAction.SetRecoveryPolicy -> updateRecovery { it.copy(policy = action.policy) }
-            BackupUserAction.ConfirmRecordRecovery -> confirmRecovery()
             is BackupUserAction.SetVersionedBackupFolder -> setVersionedFolder(action.uri)
             BackupUserAction.ClearVersionedBackupFolder -> clearVersionedFolder()
             BackupUserAction.RefreshVersionedBackups -> {
@@ -321,90 +294,8 @@ class BackupViewModel @Inject constructor(
         }
     }
 
-    private fun startRecovery() {
-        val prepared = preparedBackup ?: return
-        runRecoveryStep {
-            val records = backupRecoveryRepository.listRecords(prepared.snapshotJson)
-            importState.value = BackupImportUiState(recovery = BackupRecoveryUiState(records))
-        }
-    }
-
-    private fun reviewRecovery() {
-        val prepared = preparedBackup ?: return
-        val recovery = importState.value.recovery?.takeIf { it.selected.isNotEmpty() } ?: return
-        runRecoveryStep {
-            val preview = backupRecoveryRepository.previewRecovery(prepared.snapshotJson, recovery.selected)
-            importState.value = BackupImportUiState(
-                recovery = recovery.copy(preview = preview, previewChanged = false),
-            )
-        }
-    }
-
-    /** Hata olursa seçim ve adım korunur, kullanıcı yeniden deneyebilir. */
-    private fun runRecoveryStep(step: suspend () -> Unit) {
-        val previousState = importState.value
-        if (previousState.busy) return
-        importState.value = previousState.copy(busy = true)
-        previewJob = viewModelScope.launch {
-            try {
-                step()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                importState.value = previousState
-                show(TaskUserMessage.BackupFailed)
-            }
-        }
-    }
-
-    private fun updateRecovery(change: (BackupRecoveryUiState) -> BackupRecoveryUiState) {
-        importState.update { state ->
-            if (state.busy) state else state.copy(recovery = state.recovery?.let(change))
-        }
-    }
-
-    private fun confirmRecovery() {
-        val prepared = preparedBackup ?: return
-        val previousState = importState.value
-        val recovery = previousState.recovery ?: return
-        val preview = recovery.preview ?: return
-        if (previousState.busy) return
-        restoring = true
-        importState.value = previousState.copy(busy = true)
-        launch {
-            try {
-                when (
-                    val result = backupRecoveryRepository.recover(prepared.snapshotJson, preview, recovery.policy)
-                ) {
-                    is RecoveryResult.Applied -> {
-                        preparedBackup = null
-                        importState.value = BackupImportUiState()
-                        sessionRefresh.request(SessionRefreshKind.TASKS)
-                        show(
-                            TaskUserMessage.BackupRecoverySuccess(
-                                records = result.outcome.recordCount,
-                                attachments = result.outcome.attachmentCount,
-                            ),
-                        )
-                    }
-                    is RecoveryResult.ReviewAgain -> {
-                        importState.value = BackupImportUiState(
-                            recovery = recovery.copy(preview = result.preview, previewChanged = true),
-                        )
-                    }
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                importState.value = previousState
-                show(TaskUserMessage.BackupFailed)
-            } finally {
-                restoring = false
-            }
-        }
-    }
-
-    private fun cancelPreview() {        if (restoring) return
+    private fun cancelPreview() {
+        if (restoring) return
         previewJob?.cancel()
         preparedBackup = null
         importState.value = BackupImportUiState()

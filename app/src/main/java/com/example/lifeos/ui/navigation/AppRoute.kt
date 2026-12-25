@@ -23,13 +23,6 @@ data object AreasRoute : AppRoute
 data object SearchRoute : AppRoute
 
 @Serializable
-data class PlanSlotRoute(
-    val start: String,
-    val end: String,
-    val durationMinutes: Int,
-) : AppRoute
-
-@Serializable
 data object SettingsRoute : AppRoute
 
 @Serializable

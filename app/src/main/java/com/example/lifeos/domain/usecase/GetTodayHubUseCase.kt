@@ -4,7 +4,6 @@ import com.example.lifeos.domain.ContactDueCalculator
 import com.example.lifeos.domain.HabitWeekProgress
 import com.example.lifeos.domain.MaintenanceDueCalculator
 import com.example.lifeos.domain.TaskStatsCalculator
-import com.example.lifeos.domain.TodayLoadCalculator
 import com.example.lifeos.domain.UndatedInboxRules
 import com.example.lifeos.domain.model.Asset
 import com.example.lifeos.domain.model.HabitCompletion
@@ -77,9 +76,6 @@ class GetTodayHubUseCase @Inject constructor(
                     (item.kind != LifeItemKind.REMINDER) &&
                     !item.isArchived
             }
-            val todayLoad = TodayLoadCalculator.summarize(
-                timedItems.filter { !it.isCompleted },
-            )
             TodayHub(
                 overdueTasks = overdue.filter {
                     (it.kind != LifeItemKind.HABIT) &&
@@ -117,8 +113,6 @@ class GetTodayHubUseCase @Inject constructor(
                 contactDuePeople = ContactDueCalculator.filterDue(people, today),
                 maintenanceDueAssets = MaintenanceDueCalculator.filterDue(assets, today),
                 todayJournal = journal,
-                estimatedLoadMinutes = todayLoad.estimatedMinutes,
-                estimatedLoadTaskCount = todayLoad.tasksWithEstimate,
             )
         }
     }

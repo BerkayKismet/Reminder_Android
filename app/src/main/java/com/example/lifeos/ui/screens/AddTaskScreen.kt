@@ -54,7 +54,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.lifeos.R
 import com.example.lifeos.domain.model.RepeatType
-import com.example.lifeos.domain.model.Asset
 import com.example.lifeos.domain.model.Attachment
 import com.example.lifeos.domain.model.Category
 import com.example.lifeos.domain.model.LifeItemKind
@@ -64,7 +63,6 @@ import com.example.lifeos.ui.notes.VoiceNoteSection
 import com.example.lifeos.domain.model.Person
 import com.example.lifeos.domain.model.Place
 import com.example.lifeos.domain.model.Project
-import com.example.lifeos.domain.model.SharedList
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.model.TaskEditorDraft
 import com.example.lifeos.domain.model.TaskTemplate
@@ -91,11 +89,8 @@ fun AddTaskScreen(
     modifier: Modifier = Modifier,
     categories: List<Category> = emptyList(),
     people: List<Person> = emptyList(),
-    assets: List<Asset> = emptyList(),
-    sharedLists: List<SharedList> = emptyList(),
     projects: List<Project> = emptyList(),
     places: List<Place> = emptyList(),
-    linkableTasks: List<Task> = emptyList(),
     templates: List<TaskTemplate> = emptyList(),
     onSaveTemplate: (String, AddTaskForm) -> Unit = { _, _ -> },
     onManageTemplates: () -> Unit = {},
@@ -176,7 +171,7 @@ fun AddTaskScreen(
                     selectedPersonId = it.personId
                     hasNotification = it.hasNotification
                     remindBeforeOffsets = it.remindBeforeOffsets.toSet()
-                    it.estimatedMinutes?.let { minutes ->
+                    it.estimatedMinutes?.takeIf { _ -> it.kind == LifeItemKind.EVENT }?.let { minutes ->
                         estimatedMinutesText = minutes.toString()
                     }
                     if (it.isRepeating) {
@@ -407,8 +402,6 @@ fun AddTaskScreen(
                                 state.selectedAssetId = reset.selectedAssetId
                                 state.selectedSharedListId = reset.selectedSharedListId
                                 state.selectedProjectId = reset.selectedProjectId
-                                state.blockedByTaskId = reset.blockedByTaskId
-                                state.additionalPrerequisiteIds = reset.additionalPrerequisiteIds
                                 state.newSubtaskTitle = ""
                             },
                         ) {
@@ -456,7 +449,6 @@ fun AddTaskScreen(
             innerPadding = innerPadding,
             state = state,
             isEditing = isEditing,
-            editingTaskId = editingTask?.id,
             recordTools = {
                 if (editingTask?.kind == LifeItemKind.NOTE && state.itemKind == LifeItemKind.NOTE) {
                     val saved = RecordText(editingTask.description, editingTask.title)
@@ -476,11 +468,8 @@ fun AddTaskScreen(
             pendingShareAttachmentCount = shareCaptureDraft?.stagedAttachments?.size ?: 0,
             categories = categories,
             people = people,
-            assets = assets,
-            sharedLists = sharedLists,
             projects = projects,
             places = places,
-            linkableTasks = linkableTasks,
             templates = templates,
             preferences = preferences,
             defaultCategoryId = defaultCategoryId,
@@ -632,17 +621,13 @@ private fun AddTaskEditorForm(
     innerPadding: PaddingValues,
     state: AddTaskEditorState,
     isEditing: Boolean,
-    editingTaskId: Long?,
     recordTools: @Composable () -> Unit,
     shareCaptureHint: Boolean,
     pendingShareAttachmentCount: Int,
     categories: List<Category>,
     people: List<Person>,
-    assets: List<Asset>,
-    sharedLists: List<SharedList>,
     projects: List<Project>,
     places: List<Place>,
-    linkableTasks: List<Task>,
     templates: List<TaskTemplate>,
     preferences: UserPreferences,
     defaultCategoryId: Long?,
@@ -769,24 +754,17 @@ private fun AddTaskEditorForm(
             }
             if (state.showsScheduleZone()) AddTaskScheduleZone(state)
             AddTaskTagsSection(state = state)
-            if (state.itemKind == LifeItemKind.TASK || state.itemKind == LifeItemKind.HABIT) {
-                AddTaskDurationField(state)
-            }
             if (state.itemKind == LifeItemKind.TASK || state.itemKind == LifeItemKind.EVENT) {
                 AddTaskSubtasksSection(state = state)
             }
             AddTaskLinkSection(
                 state = state,
                 people = people,
-                assets = assets,
-                sharedLists = sharedLists,
             )
             if (state.itemKind == LifeItemKind.TASK || state.itemKind == LifeItemKind.EVENT) {
                 AddTaskPlanningSection(
                     state = state,
                     projects = projects,
-                    linkableTasks = linkableTasks,
-                    editingTaskId = editingTaskId,
                 )
             }
             AddTaskPrivateRow(

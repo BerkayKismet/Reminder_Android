@@ -11,12 +11,8 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.example.lifeos.domain.WorkAvailability
-import com.example.lifeos.domain.WorkDay
-import com.example.lifeos.domain.WorkWindow
 import com.example.lifeos.domain.model.AutoSyncInterval
 import com.example.lifeos.domain.model.CalendarConflictPolicy
-import com.example.lifeos.domain.model.SyncCarrier
 import com.example.lifeos.domain.model.ThemeMode
 import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.domain.repository.UserPreferencesRepository
@@ -36,20 +32,10 @@ internal val digestEnabledKey = booleanPreferencesKey("daily_digest_enabled")
 class DefaultUserPreferencesRepository @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : UserPreferencesRepository, SyncCheckpointStore {
-    private val workAvailabilityKey = stringSetPreferencesKey("work_availability")
 
-    override suspend fun setWorkWindows(day: WorkDay, windows: List<WorkWindow>?) {
-        require(windows == null || WorkAvailability.validWindows(windows))
-        context.dataStore.edit { prefs ->
-            val current = WorkAvailabilityCodec.decode(prefs[workAvailabilityKey].orEmpty()).rules
-            val updated = if (windows == null) current - day else current + (day to windows)
-            prefs[workAvailabilityKey] = WorkAvailabilityCodec.encode(updated)
-        }
-    }
 
     override val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
         UserPreferences(
-            workAvailability = WorkAvailabilityCodec.decode(prefs[workAvailabilityKey].orEmpty()),
             themeMode = ThemeMode.entries.find {
                 it.name == prefs[Keys.THEME_MODE]
             } ?: ThemeMode.SYSTEM,
@@ -75,11 +61,8 @@ class DefaultUserPreferencesRepository @Inject constructor(
             workLatitude = prefs[Keys.WORK_LATITUDE],
             workLongitude = prefs[Keys.WORK_LONGITUDE],
             syncOptInEnabled = prefs[Keys.SYNC_OPT_IN_ENABLED] ?: false,
-            syncCarrier = SyncCarrier.fromStorage(prefs[Keys.SYNC_CARRIER]),
             syncFolderUri = prefs[Keys.SYNC_FOLDER_URI],
             versionedBackupFolderUri = prefs[Keys.VERSIONED_BACKUP_FOLDER_URI],
-            webDavUrl = prefs[Keys.WEBDAV_URL],
-            webDavUsername = prefs[Keys.WEBDAV_USERNAME],
             autoSyncInterval = AutoSyncInterval.fromStorage(prefs[Keys.AUTO_SYNC_INTERVAL]),
             lastG1SyncAtEpochMillis = prefs[Keys.LAST_G1_SYNC_AT]?.takeIf { it > 0L },
             lastSyncErrorAtEpochMillis = prefs[Keys.LAST_SYNC_ERROR_AT]?.takeIf { it > 0L },
@@ -169,10 +152,6 @@ class DefaultUserPreferencesRepository @Inject constructor(
         context.dataStore.edit { it[Keys.SYNC_OPT_IN_ENABLED] = enabled }
     }
 
-    override suspend fun setSyncCarrier(carrier: SyncCarrier) {
-        context.dataStore.edit { it[Keys.SYNC_CARRIER] = carrier.name }
-    }
-
     override suspend fun setSyncFolderUri(uri: String?) {
         context.dataStore.edit { prefs ->
             if (uri.isNullOrBlank()) {
@@ -189,26 +168,6 @@ class DefaultUserPreferencesRepository @Inject constructor(
                 prefs.remove(Keys.VERSIONED_BACKUP_FOLDER_URI)
             } else {
                 prefs[Keys.VERSIONED_BACKUP_FOLDER_URI] = uri
-            }
-        }
-    }
-
-    override suspend fun setWebDavUrl(url: String?) {
-        context.dataStore.edit { prefs ->
-            if (url.isNullOrBlank()) {
-                prefs.remove(Keys.WEBDAV_URL)
-            } else {
-                prefs[Keys.WEBDAV_URL] = url.trim()
-            }
-        }
-    }
-
-    override suspend fun setWebDavUsername(username: String?) {
-        context.dataStore.edit { prefs ->
-            if (username.isNullOrBlank()) {
-                prefs.remove(Keys.WEBDAV_USERNAME)
-            } else {
-                prefs[Keys.WEBDAV_USERNAME] = username.trim()
             }
         }
     }
@@ -354,12 +313,9 @@ class DefaultUserPreferencesRepository @Inject constructor(
         val WORK_LATITUDE = doublePreferencesKey("work_latitude")
         val WORK_LONGITUDE = doublePreferencesKey("work_longitude")
         val SYNC_OPT_IN_ENABLED = booleanPreferencesKey("sync_opt_in_enabled")
-        val SYNC_CARRIER = stringPreferencesKey("sync_carrier")
         val SYNC_FOLDER_URI = stringPreferencesKey("sync_folder_uri")
         val VERSIONED_BACKUP_FOLDER_URI =
             stringPreferencesKey("versioned_backup_folder_uri")
-        val WEBDAV_URL = stringPreferencesKey("webdav_url")
-        val WEBDAV_USERNAME = stringPreferencesKey("webdav_username")
         val AUTO_SYNC_INTERVAL = stringPreferencesKey("auto_sync_interval")
         val LAST_G1_SYNC_AT = longPreferencesKey("last_g1_sync_at")
         val LAST_SYNC_ERROR_AT = longPreferencesKey("last_sync_error_at")

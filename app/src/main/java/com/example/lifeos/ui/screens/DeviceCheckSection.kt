@@ -146,7 +146,6 @@ private fun DeviceCheckReport(
             ReconnectTarget.SYNC_FOLDER -> TextButton(onClick = { syncPicker.launch(null) }) {
                 Text(stringResource(R.string.device_check_sync_folder))
             }
-            ReconnectTarget.WEBDAV_PASSWORD -> Text(stringResource(R.string.device_check_webdav))
         }
     }
     Text(stringResource(R.string.device_check_folder_note), style = MaterialTheme.typography.bodySmall)

@@ -600,7 +600,7 @@ private fun UpsertAssetDialog(
         },
     )
     if (purchasePicker) {
-        PlanAvailabilityDatePicker(
+        AppDatePicker(
             date = purchaseDate ?: LocalDate.now(),
             onDateChange = {
                 purchaseDate = it

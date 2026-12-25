@@ -2,7 +2,6 @@ package com.example.lifeos.domain.device
 
 import com.example.lifeos.domain.model.ContextTriggerType
 import com.example.lifeos.domain.model.LifeItemKind
-import com.example.lifeos.domain.model.SyncCarrier
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.model.UserPreferences
 import java.time.LocalDate
@@ -44,7 +43,6 @@ class DeviceReadinessPlannerTest {
         healthAllowed = true,
         syncFolderUsable = true,
         versionedFolderUsable = true,
-        hasWebDavPassword = true,
     )
 
     private fun plan(
@@ -114,20 +112,19 @@ class DeviceReadinessPlannerTest {
     }
 
     @Test
-    fun `lost folder and webdav password are listed for reconnection`() {
+    fun `lost folders are listed for reconnection`() {
         val report = plan(
             emptyList(),
             UserPreferences(
                 versionedBackupFolderUri = "content://backup",
                 syncOptInEnabled = true,
-                syncCarrier = SyncCarrier.WEBDAV,
-                webDavUrl = "https://example.invalid/",
+                syncFolderUri = "content://sync",
             ),
-            granted.copy(versionedFolderUsable = false, hasWebDavPassword = false),
+            granted.copy(versionedFolderUsable = false, syncFolderUsable = false),
         )
 
         assertEquals(
-            listOf(ReconnectTarget.VERSIONED_FOLDER, ReconnectTarget.WEBDAV_PASSWORD),
+            listOf(ReconnectTarget.VERSIONED_FOLDER, ReconnectTarget.SYNC_FOLDER),
             report.reconnect,
         )
     }

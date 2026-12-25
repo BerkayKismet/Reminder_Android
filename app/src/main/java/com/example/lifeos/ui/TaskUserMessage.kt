@@ -18,7 +18,6 @@ sealed interface TaskUserMessage {
     data object TaskUpdateFailed : TaskUserMessage
     data object TaskUpdatedAlarmSyncFailed : TaskUserMessage
     data object SeriesEditConflict : TaskUserMessage
-    data class PrerequisiteCycle(val taskTitle: String, val prerequisiteTitle: String) : TaskUserMessage
     data object RepeatReopenConflict : TaskUserMessage
     data class TaskDeleted(val count: Int = 1) : TaskUserMessage
     data object OccurrenceSkipped : TaskUserMessage
@@ -27,8 +26,6 @@ sealed interface TaskUserMessage {
     data object TaskCompleted : TaskUserMessage
     data class PlanBlockMoved(val move: com.example.lifeos.domain.usecase.PlanBlockMove) : TaskUserMessage
     data object PlanBlockMoveReverted : TaskUserMessage
-    data class WeeklyDistributionApplied(val count: Int) : TaskUserMessage
-    data class DayRecoveryApplied(val count: Int) : TaskUserMessage
     data class TaskRescheduled(val count: Int = 1) : TaskUserMessage
     /** T10 toplu düzenleme. */
     data class BulkEditMoved(val count: Int) : TaskUserMessage
@@ -56,7 +53,6 @@ sealed interface TaskUserMessage {
     data object IcsExportSuccess : TaskUserMessage
     data class IcsImportSuccess(val count: Int) : TaskUserMessage
     data class BackupImportSuccess(val count: Int) : TaskUserMessage
-    data class BackupRecoverySuccess(val records: Int, val attachments: Int) : TaskUserMessage
     data object BackupFailed : TaskUserMessage
     data object DeviceCheckFailed : TaskUserMessage
     data object FocusSaveFailed : TaskUserMessage
@@ -65,7 +61,6 @@ sealed interface TaskUserMessage {
     data class FocusTimeLogged(
         val sessionMinutes: Int,
         val totalLoggedMinutes: Int,
-        val estimatedMinutes: Int?,
     ) : TaskUserMessage
     data object BackupWrongPassphrase : TaskUserMessage
     data object SyncPushSuccess : TaskUserMessage
@@ -76,8 +71,6 @@ sealed interface TaskUserMessage {
     data object SyncConnectionBroken : TaskUserMessage
     data object AutoSyncPassphraseSaved : TaskUserMessage
     data object AutoSyncPassphraseCleared : TaskUserMessage
-    data object WebDavPasswordSaved : TaskUserMessage
-    data object WebDavPasswordCleared : TaskUserMessage
     data object NotificationPastTime : TaskUserMessage
     data object NotificationPermissionDenied : TaskUserMessage
     data object TasksArchived : TaskUserMessage
@@ -123,7 +116,6 @@ sealed interface TaskUserMessage {
         val openTasks: Int,
         val habitsDue: Int,
         val overdue: Int,
-        val loadMinutes: Int,
     ) : TaskUserMessage
     data object ExpenseSaved : TaskUserMessage
     data object ExpenseSaveFailed : TaskUserMessage

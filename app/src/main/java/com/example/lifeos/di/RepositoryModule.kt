@@ -2,7 +2,6 @@ package com.example.lifeos.di
 
 import com.example.lifeos.data.attachment.ContentResolverAttachmentReader
 import com.example.lifeos.data.backup.BackupManager
-import com.example.lifeos.data.backup.DefaultBackupRecoveryRepository
 import com.example.lifeos.data.calendar.CalendarContractDeviceCalendarGateway
 import com.example.lifeos.data.contacts.ContactsContractGateway
 import com.example.lifeos.data.device.DefaultDeviceReadinessRepository
@@ -42,13 +41,11 @@ import com.example.lifeos.data.repository.DefaultPlaceRepository
 import com.example.lifeos.data.repository.DefaultProjectRepository
 import com.example.lifeos.data.repository.DefaultSharedListRepository
 import com.example.lifeos.data.repository.DefaultTaskRepository
-import com.example.lifeos.data.repository.RoomWeeklyDistributionRepository
 import com.example.lifeos.domain.attachment.ContentAttachmentReader
 import com.example.lifeos.domain.health.HealthConnectGateway
 import com.example.lifeos.domain.ocr.ReceiptTextRecognizer
 import com.example.lifeos.domain.repository.AssetRepository
 import com.example.lifeos.domain.repository.AttachmentRepository
-import com.example.lifeos.domain.repository.BackupRecoveryRepository
 import com.example.lifeos.domain.repository.BackupRepository
 import com.example.lifeos.domain.repository.CategoryRepository
 import com.example.lifeos.domain.repository.EditorDraftRepository
@@ -73,7 +70,6 @@ import com.example.lifeos.domain.repository.TaskRepository
 import com.example.lifeos.domain.repository.TopicHistoryRepository
 import com.example.lifeos.domain.repository.TaskTemplateRepository
 import com.example.lifeos.domain.repository.UserPreferencesRepository
-import com.example.lifeos.domain.repository.WeeklyDistributionRepository
 import com.example.lifeos.data.sync.DefaultSyncSettingsGateway
 import com.example.lifeos.data.sync.GatedSyncTransport
 import com.example.lifeos.domain.sync.SyncCheckpointStore
@@ -121,11 +117,6 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindTopicHistoryRepository(impl: DefaultTaskRepository): TopicHistoryRepository
-
-    @Binds
-    abstract fun bindWeeklyDistributionRepository(
-        impl: RoomWeeklyDistributionRepository,
-    ): WeeklyDistributionRepository
 
     @Binds
     @Singleton
@@ -250,12 +241,6 @@ abstract class RepositoryModule {
     abstract fun bindBackupRepository(
         impl: BackupManager
     ): BackupRepository
-
-    @Binds
-    @Singleton
-    abstract fun bindBackupRecoveryRepository(
-        impl: DefaultBackupRecoveryRepository
-    ): BackupRecoveryRepository
 
     @Binds
     @Singleton

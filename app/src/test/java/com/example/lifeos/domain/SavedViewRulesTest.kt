@@ -26,13 +26,11 @@ class SavedViewRulesTest {
         val view = SavedViewRules.capture(
             name = "  Evde kısa  ",
             placeKey = SavedPlaceKeys.HOME,
-            maxEstimatedMinutes = 15,
             openOnly = true,
         )
         assertNotNull(view)
         assertEquals("Evde kısa", view!!.name)
         assertEquals(SavedPlaceKeys.HOME, view.placeKey)
-        assertEquals(15, view.maxEstimatedMinutes)
         assertTrue(view.openOnly)
     }
 
@@ -41,7 +39,6 @@ class SavedViewRulesTest {
         val view = SavedViewRules.capture(
             name = "Evde, 15 dk, açık",
             placeKey = "HOME",
-            maxEstimatedMinutes = 15,
             openOnly = true,
         )!!
 
@@ -51,17 +48,13 @@ class SavedViewRulesTest {
             estimatedMinutes = 10,
             isCompleted = false,
         )
-        val tooLong = matching.copy(id = 2, estimatedMinutes = 20)
         val wrongPlace = matching.copy(id = 3, placeKey = SavedPlaceKeys.WORK)
         val done = matching.copy(id = 4, isCompleted = true)
-        val noEstimate = matching.copy(id = 5, estimatedMinutes = null)
         val laterMatch = matching.copy(id = 6, title = "Yeni eşleşen")
 
         assertTrue(SavedViewRules.matches(matching, view))
-        assertFalse(SavedViewRules.matches(tooLong, view))
         assertFalse(SavedViewRules.matches(wrongPlace, view))
         assertFalse(SavedViewRules.matches(done, view))
-        assertFalse(SavedViewRules.matches(noEstimate, view))
         assertTrue(SavedViewRules.matches(laterMatch, view))
     }
 

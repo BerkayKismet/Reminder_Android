@@ -15,7 +15,6 @@ import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.NoteLink
 import com.example.lifeos.domain.model.NoteLinkKind
 import com.example.lifeos.domain.model.Task
-import com.example.lifeos.domain.TaskPlanningRules
 import com.example.lifeos.R
 import com.example.lifeos.ui.catalog.CatalogUiState
 import com.example.lifeos.ui.notes.NoteLinksViewModel
@@ -23,7 +22,6 @@ import com.example.lifeos.ui.notes.NoteLinkTools
 import com.example.lifeos.ui.notes.NoteTarget
 import com.example.lifeos.ui.screens.AddTaskScreen
 import com.example.lifeos.ui.screens.DecisionNoteDialog
-import com.example.lifeos.ui.screens.SplitTaskWorkDialog
 import com.example.lifeos.ui.TaskEditorState
 import com.example.lifeos.ui.TaskUiState
 import com.example.lifeos.ui.TaskUserAction
@@ -56,11 +54,8 @@ internal fun EntryProviderScope<NavKey>.editorEntries(
             onSaveTask = { onAction(TaskUserAction.AddTask(it)) },
             categories = catalog.categories,
             people = catalog.people,
-            assets = catalog.assets,
-            sharedLists = catalog.sharedLists,
             projects = catalog.projects,
             places = catalog.places,
-            linkableTasks = uiState.activeTasks,
             templates = uiState.templates,
             onSaveTemplate = { name, form ->
                 onAction(TaskUserAction.SaveTaskTemplate(name, form))
@@ -105,7 +100,6 @@ internal fun EntryProviderScope<NavKey>.editorEntries(
                 catalog.projects.map { NoteTarget(NoteLinkKind.PROJECT, it.id, it.title) }
         }
         var showDecisionNote by rememberSaveable(key.taskId) { mutableStateOf(false) }
-        var showSplitWork by rememberSaveable(key.taskId) { mutableStateOf(false) }
         val workParts = uiState.activeTasks.filter { it.workPartSourceId == key.taskId }
         val openRelated = openLinkedRecord
         AddTaskScreen(
@@ -144,11 +138,6 @@ internal fun EntryProviderScope<NavKey>.editorEntries(
                         }
                     }
                 }
-                if (currentRecord != null && workParts.isEmpty() && TaskPlanningRules.canSplit(currentRecord)) {
-                    TextButton(onClick = { showSplitWork = true }) {
-                        Text(stringResource(R.string.task_planning_split))
-                    }
-                }
                 workParts.forEach { part ->
                     TextButton(onClick = { openRelated(part) }) { Text(part.title) }
                 }
@@ -185,11 +174,8 @@ internal fun EntryProviderScope<NavKey>.editorEntries(
             },
             categories = catalog.categories,
             people = catalog.people,
-            assets = catalog.assets,
-            sharedLists = catalog.sharedLists,
             projects = catalog.projects,
             places = catalog.places,
-            linkableTasks = uiState.activeTasks,
             templates = uiState.templates,
             onSaveTemplate = { name, form ->
                 onAction(TaskUserAction.SaveTaskTemplate(name, form))
@@ -228,9 +214,6 @@ internal fun EntryProviderScope<NavKey>.editorEntries(
             onSaveDraft = { onAction(TaskUserAction.SaveTaskDraft(it)) },
             onDiscardDraft = { onAction(TaskUserAction.DiscardTaskDraft) },
         )
-        if (showSplitWork && currentRecord != null) {
-            SplitTaskWorkDialog(currentRecord, onAction, onDismiss = { showSplitWork = false })
-        }
         if (showDecisionNote && currentRecord != null) {
             DecisionNoteDialog(
                 source = currentRecord,

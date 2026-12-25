@@ -1,6 +1,5 @@
 package com.example.lifeos.ui.components
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -10,8 +9,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,45 +23,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.example.lifeos.R
-import com.example.lifeos.domain.TodayFocusFilter
 import com.example.lifeos.domain.TodayFocusRules
 import com.example.lifeos.domain.model.Task
-
-@Composable
-internal fun TodayFocusFilters(
-    filter: TodayFocusFilter,
-    onMinutesChange: (Int?) -> Unit,
-) {
-    val durations = listOf(null, 5, 10, 15, 30, 60)
-    TodayFocusFilterMenu(filter.maxMinutes, durations, onMinutesChange) { minutes ->
-        if (minutes == null) stringResource(R.string.today_focus_duration_any)
-        else stringResource(R.string.today_focus_duration_limit, minutes)
-    }
-}
-
-@Composable
-private fun <T> TodayFocusFilterMenu(
-    selected: T,
-    options: List<T>,
-    onSelect: (T) -> Unit,
-    label: @Composable (T) -> String,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        TextButton(onClick = { expanded = true }) { Text(label(selected)) }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(label(option)) },
-                    onClick = {
-                        onSelect(option)
-                        expanded = false
-                    },
-                )
-            }
-        }
-    }
-}
 
 @Composable
 internal fun TodayFocusSelectionDialog(
@@ -113,10 +73,5 @@ internal fun TodayFocusSelectionDialog(
 }
 
 @Composable
-internal fun todayFocusReason(task: Task, filter: TodayFocusFilter, pinned: Boolean): String? {
-    if (pinned) return stringResource(R.string.today_focus_pinned)
-    if (!filter.isActive) return null
-    return task.estimatedMinutes?.takeIf { filter.maxMinutes != null }?.let {
-        stringResource(R.string.today_focus_reason_minutes, it)
-    }.orEmpty()
-}
+internal fun todayFocusReason(pinned: Boolean): String? =
+    if (pinned) stringResource(R.string.today_focus_pinned) else null

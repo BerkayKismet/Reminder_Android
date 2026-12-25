@@ -12,13 +12,10 @@ import javax.inject.Inject
 data class ToggleCompletionResult(
     val task: Task?,
     val isCompleted: Boolean,
-    val blockingTasks: List<Task> = emptyList(),
     val successor: Task? = null,
     val removedSuccessorId: Long? = null,
     val reopenConflict: Boolean = false,
-) {
-    val isBlocked: Boolean get() = blockingTasks.isNotEmpty()
-}
+)
 
 data class ProjectTaskMoveResult(
     val previous: Task,
@@ -29,20 +26,16 @@ data class ProjectTaskMoveResult(
 class ToggleTaskCompletionUseCase @Inject constructor(
     private val taskRepository: TaskRepository,
 ) {
-    /**
-     * @param forceBlocked Açık önkoşullar varken tamamlamaya izin verir.
-     */
     suspend operator fun invoke(
         taskId: Long,
         isCompleted: Boolean,
-        forceBlocked: Boolean = false,
         completedOn: LocalDate = LocalDate.now(),
         completedBy: String? = null,
     ): ToggleCompletionResult = taskRepository.withTaskTransaction {
         val existing = taskRepository.getTaskById(taskId)
             ?: return@withTaskTransaction ToggleCompletionResult(task = null, isCompleted = isCompleted)
 
-        changeCompletion(existing, isCompleted, forceBlocked, completedOn, completedBy)
+        changeCompletion(existing, isCompleted, completedOn, completedBy)
     }
 
     suspend fun moveProjectTask(
@@ -68,7 +61,7 @@ class ToggleTaskCompletionUseCase @Inject constructor(
             if (updated != existing) taskRepository.updateTask(updated)
             ToggleCompletionResult(updated, isCompleted)
         } else {
-            changeCompletion(updated, isCompleted, forceBlocked = false, completedOn = LocalDate.now())
+            changeCompletion(updated, isCompleted, completedOn = LocalDate.now())
         }
         ProjectTaskMoveResult(existing, result, cancelFollowUp)
     }
@@ -76,17 +69,9 @@ class ToggleTaskCompletionUseCase @Inject constructor(
     private suspend fun changeCompletion(
         existing: Task,
         isCompleted: Boolean,
-        forceBlocked: Boolean,
         completedOn: LocalDate,
         completedBy: String? = null,
     ): ToggleCompletionResult {
-        if (isCompleted && !forceBlocked) {
-            val blockers = taskRepository.openPrerequisites(existing)
-            if (blockers.isNotEmpty()) {
-                return ToggleCompletionResult(task = existing, isCompleted = false, blockingTasks = blockers)
-            }
-        }
-
         val updated = if (existing.subtasks.isEmpty()) {
             existing.copy(isCompleted = isCompleted)
         } else {

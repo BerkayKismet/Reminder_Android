@@ -13,7 +13,6 @@ import java.util.UUID
 object SavedViewRules {
     const val MAX_VIEWS = 20
     const val MAX_NAME_LENGTH = 40
-    val DURATION_PRESETS_MINUTES: List<Int> = listOf(15, 30, 60)
 
     private val whitespace = Regex("\\s+")
 
@@ -26,9 +25,6 @@ object SavedViewRules {
     fun normalizePlaceKey(raw: String?): String? =
         raw?.trim()?.takeIf { it.isNotEmpty() }?.lowercase()
 
-    fun normalizeMaxMinutes(raw: Int?): Int? =
-        raw?.takeIf { it > 0 }
-
     fun hasCriteria(
         categoryIds: Set<Long> = emptySet(),
         tags: Set<String> = emptySet(),
@@ -38,7 +34,6 @@ object SavedViewRules {
         showArchivedOnly: Boolean = false,
         openOnly: Boolean = false,
         placeKey: String? = null,
-        maxEstimatedMinutes: Int? = null,
         itemKind: LifeItemKind? = null,
     ): Boolean {
         return categoryIds.isNotEmpty() ||
@@ -49,7 +44,6 @@ object SavedViewRules {
             showArchivedOnly ||
             openOnly ||
             !normalizePlaceKey(placeKey).isNullOrEmpty() ||
-            normalizeMaxMinutes(maxEstimatedMinutes) != null ||
             itemKind != null
     }
 
@@ -62,7 +56,6 @@ object SavedViewRules {
         showArchivedOnly = view.showArchivedOnly,
         openOnly = view.openOnly,
         placeKey = view.placeKey,
-        maxEstimatedMinutes = view.maxEstimatedMinutes,
         itemKind = view.itemKind,
     )
 
@@ -80,14 +73,12 @@ object SavedViewRules {
         showArchivedOnly: Boolean = false,
         openOnly: Boolean = false,
         placeKey: String? = null,
-        maxEstimatedMinutes: Int? = null,
         itemKind: LifeItemKind? = null,
         id: String = UUID.randomUUID().toString(),
     ): SavedView? {
         val normalizedName = normalizeName(name) ?: return null
         val normalizedTags = TaskTagRules.normalizeList(tags.toList()).toSet()
         val normalizedPlace = normalizePlaceKey(placeKey)
-        val normalizedMax = normalizeMaxMinutes(maxEstimatedMinutes)
         if (!hasCriteria(
                 categoryIds = categoryIds,
                 tags = normalizedTags,
@@ -97,7 +88,6 @@ object SavedViewRules {
                 showArchivedOnly = showArchivedOnly,
                 openOnly = openOnly,
                 placeKey = normalizedPlace,
-                maxEstimatedMinutes = normalizedMax,
                 itemKind = itemKind,
             )
         ) {
@@ -114,7 +104,6 @@ object SavedViewRules {
             showArchivedOnly = showArchivedOnly,
             openOnly = openOnly,
             placeKey = normalizedPlace,
-            maxEstimatedMinutes = normalizedMax,
             itemKind = itemKind,
         )
     }
@@ -139,10 +128,6 @@ object SavedViewRules {
         if (view.openOnly && task.isCompleted) return false
         normalizePlaceKey(view.placeKey)?.let { required ->
             if (normalizePlaceKey(task.placeKey) != required) return false
-        }
-        normalizeMaxMinutes(view.maxEstimatedMinutes)?.let { max ->
-            val minutes = task.estimatedMinutes?.takeIf { it > 0 } ?: return false
-            if (minutes > max) return false
         }
         return true
     }

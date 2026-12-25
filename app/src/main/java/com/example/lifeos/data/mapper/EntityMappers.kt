@@ -99,8 +99,6 @@ fun TaskEntity.toDomain(): Task {
         sharedListId = sharedListId,
         projectId = projectId,
         gtdStatus = gtdStatus,
-        blockedByTaskId = blockedByTaskId,
-        additionalPrerequisiteIds = additionalPrerequisiteIds?.split(',').orEmpty().mapNotNull(String::toLongOrNull),
         subtasks = subtasks,
         deletedAt = deletedAt,
     )
@@ -175,8 +173,6 @@ fun Task.toEntity(): TaskEntity {
         sharedListId = sharedListId,
         projectId = projectId,
         gtdStatus = gtdStatus,
-        blockedByTaskId = blockedByTaskId,
-        additionalPrerequisiteIds = additionalPrerequisiteIds.takeIf { it.isNotEmpty() }?.joinToString(","),
         subtasks = subtasks,
         deletedAt = deletedAt,
     )

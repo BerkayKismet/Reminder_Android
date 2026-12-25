@@ -39,7 +39,7 @@ class TaskNotificationCoordinator @Inject constructor(
         scheduler.restoreOneTimeReminders(repository)
 
     fun syncAfterCompletion(result: ToggleCompletionResult) {
-        if (result.isBlocked || result.reopenConflict) return
+        if (result.reopenConflict) return
         syncAfterCompletion(result.task, result.isCompleted)
         result.removedSuccessorId?.let(::cancel)
         result.successor?.takeIf { it.hasNotification }?.let(::schedule)

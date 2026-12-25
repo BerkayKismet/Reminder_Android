@@ -147,7 +147,7 @@ internal fun FamilyCalendarDialog(list: SharedList, onDismiss: () -> Unit) {
         },
     )
     if (pickDate) {
-        PlanAvailabilityDatePicker(
+        AppDatePicker(
             date = date,
             onDateChange = {
                 dateText = it.toString()

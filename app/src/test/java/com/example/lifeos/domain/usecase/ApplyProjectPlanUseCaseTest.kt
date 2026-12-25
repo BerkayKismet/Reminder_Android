@@ -5,7 +5,6 @@ import com.example.lifeos.domain.model.Project
 import com.example.lifeos.domain.model.ProjectMilestone
 import com.example.lifeos.domain.model.SubTask
 import com.example.lifeos.domain.model.Task
-import com.example.lifeos.domain.model.prerequisiteIds
 import com.example.lifeos.domain.previewMilestone
 import com.example.lifeos.domain.previewProjectTemplate
 import kotlinx.coroutines.runBlocking
@@ -78,8 +77,6 @@ class ApplyProjectPlanUseCaseTest {
                 title = "Teslim",
                 date = null,
                 deadlineDate = date.plusDays(7),
-                blockedByTaskId = first.id,
-                additionalPrerequisiteIds = listOf(second.id, privateTask.id, 999L),
                 personId = 8L,
                 description = "Kişisel açıklama",
                 subtasks = listOf(SubTask("old", "Kontrol", true)),
@@ -93,7 +90,6 @@ class ApplyProjectPlanUseCaseTest {
         val preview = previewProjectTemplate(source, tasks.getTasksByProjectId(source.id), "Yeni", start)
 
         assertEquals(1, projects.getAllProjects().size)
-        assertEquals(listOf(first.id, second.id), preview.tasks.last().prerequisiteIds)
         val newId = apply.createFromTemplate(preview)
         val copy = requireNotNull(projects.getProjectById(newId))
         val copiedTasks = tasks.getTasksByProjectId(newId).associateBy(Task::title)
@@ -106,7 +102,6 @@ class ApplyProjectPlanUseCaseTest {
         assertEquals(start.plusDays(10), copy.targetDate)
         assertEquals(start.plusDays(5), copy.milestones.single().date)
         assertEquals(listOf(delivery.id), copy.milestones.single().taskIds)
-        assertEquals(listOf(copiedTasks.getValue("İlk").id, copiedTasks.getValue("İkinci").id), delivery.prerequisiteIds)
         assertNull(delivery.date)
         assertNull(delivery.personId)
         assertNull(copy.notes)

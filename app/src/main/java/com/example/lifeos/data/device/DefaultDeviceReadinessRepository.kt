@@ -54,7 +54,6 @@ class DefaultDeviceReadinessRepository @Inject constructor(
                 healthAllowed = preferences.healthConnectEnabled && healthAllowed(),
                 syncFolderUsable = usable(preferences.syncFolderUri),
                 versionedFolderUsable = usable(preferences.versionedBackupFolderUri),
-                hasWebDavPassword = secrets.hasWebDavPassword(),
             )
         }
 

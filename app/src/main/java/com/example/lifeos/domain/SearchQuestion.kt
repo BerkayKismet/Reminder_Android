@@ -12,7 +12,6 @@ sealed interface SearchQuestion {
         val person: String = "",
     ) : SearchQuestion
 
-    data class Availability(val date: LocalDate, val minutes: Int) : SearchQuestion
 }
 
 data class WaitingSearchResult(val task: Task, val person: Person?)
@@ -21,10 +20,6 @@ object SearchQuestionRules {
     private val waitingQuestion = Regex(
         "(?:(bu hafta|gelecek hafta|bugun|yarin) )?kimden (?:yanit|cevap) bekliyorum",
     )
-    private val availabilityQuestion = Regex(
-        "(bugun|yarin) (\\d+) (?:dakikalik|dk) (?:boslugum|bosluk) ne zaman",
-    )
-    const val MAX_DURATION_MINUTES = 24 * 60
 
     fun parse(query: String, today: LocalDate): SearchQuestion? {
         val text = SearchTextRules.fold(query.trim()).trimEnd('?', ' ').replace(Regex("\\s+"), " ")
@@ -41,11 +36,7 @@ object SearchQuestionRules {
             }
             return SearchQuestion.Waiting(from, through)
         }
-        val match = availabilityQuestion.matchEntire(text) ?: return null
-        val minutes = match.groupValues[2].toIntOrNull()
-            ?.takeIf { it in 1..MAX_DURATION_MINUTES } ?: return null
-        val date = if (match.groupValues[1] == "yarin") today.plusDays(1) else today
-        return SearchQuestion.Availability(date, minutes)
+        return null
     }
 
     fun waitingResults(

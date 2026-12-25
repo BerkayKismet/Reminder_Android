@@ -138,14 +138,6 @@ internal object BackupTaskJson {
                         gtdStatus = GtdStatus.fromStorage(
                             obj.optString("gtdStatus", GtdStatus.INBOX.name),
                         ),
-                        additionalPrerequisiteIds = obj.optJSONArray("additionalPrerequisiteIds")?.let { ids ->
-                            (0 until ids.length()).map { ids.optLong(it) }.filter { it > 0 }.distinct()
-                        }.orEmpty(),
-                        blockedByTaskId = if (obj.isNull("blockedByTaskId")) {
-                            null
-                        } else {
-                            obj.optLong("blockedByTaskId")
-                        },
                         subtasks = obj.optJSONArray("subtasks").toSubTaskList(),
                         deletedAt = if (obj.isNull("deletedAt")) {
                             null
@@ -235,8 +227,6 @@ internal object BackupTaskJson {
             .put("sharedListId", task.sharedListId)
             .put("projectId", task.projectId)
             .put("gtdStatus", task.gtdStatus.name)
-            .put("blockedByTaskId", task.blockedByTaskId)
-            .put("additionalPrerequisiteIds", JSONArray(task.additionalPrerequisiteIds))
             .put("deletedAt", task.deletedAt)
             .put(
                 "subtasks",

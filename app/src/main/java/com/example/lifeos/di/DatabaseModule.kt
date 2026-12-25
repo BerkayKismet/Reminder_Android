@@ -31,20 +31,12 @@ object DatabaseModule {
     fun provideTaskDatabase(
         @ApplicationContext context: Context,
     ): TaskDatabase {
-        // Eski şema / bozulmuş dosyaları taşıma; tek temiz DB dosyası kullan.
-        TaskDatabase.LEGACY_DATABASE_NAMES.forEach { legacyName ->
-            context.deleteDatabase(legacyName)
-        }
-
         return Room.databaseBuilder(
             context,
             TaskDatabase::class.java,
             TaskDatabase.NAME,
         )
-            // Şema yükseltme/düşürmede migration yoksa DB yeniden oluşturulur.
-            // Not: fallbackToDestructiveMigrationOnDowngrade() çağırma — requireMigration'ı
-            // tekrar true yapıp upgrade fallback'ini iptal eder (Room 2.8).
-            .addMigrations(*TaskDatabase.MIGRATIONS)
+            // Geçiş tanımlı değil: sürüm değişirse veritabanı silinip yeniden oluşturulur.
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
     }

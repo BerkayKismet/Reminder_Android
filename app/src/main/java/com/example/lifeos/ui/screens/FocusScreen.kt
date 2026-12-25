@@ -105,11 +105,6 @@ fun FocusScreen(
     }
 
     val totalLogged = task?.loggedMinutes?.coerceAtLeast(0) ?: 0
-    val estimate = task?.estimatedMinutes?.takeIf { it > 0 }
-    val comparison = FocusHistoryRules.comparison(
-        loggedMinutes = totalLogged + sessionWorkMinutes,
-        estimatedMinutes = estimate,
-    )
 
     pendingPartialMinutes?.let { minutes ->
         AlertDialog(
@@ -162,7 +157,6 @@ fun FocusScreen(
                     )
                     FocusComparisonText(
                         loggedMinutes = totalLogged + saveableMinutes,
-                        estimatedMinutes = estimate,
                         sessionMinutes = saveableMinutes,
                     )
                 }
@@ -238,10 +232,9 @@ fun FocusScreen(
                 fontWeight = FontWeight.SemiBold,
             )
 
-            if (totalLogged > 0 || estimate != null) {
+            if (totalLogged > 0) {
                 FocusComparisonText(
-                    loggedMinutes = comparison.loggedMinutes,
-                    estimatedMinutes = comparison.estimatedMinutes,
+                    loggedMinutes = totalLogged + sessionWorkMinutes,
                     sessionMinutes = if (session != null) sessionWorkMinutes else null,
                 )
             }
@@ -407,20 +400,9 @@ private fun FocusSetupChips(
 @Composable
 private fun FocusComparisonText(
     loggedMinutes: Int,
-    estimatedMinutes: Int?,
     sessionMinutes: Int? = null,
 ) {
-    val estimate = estimatedMinutes?.takeIf { it > 0 }
     val text = when {
-        estimate != null && sessionMinutes != null && sessionMinutes > 0 ->
-            stringResource(
-                R.string.focus_compare_with_session,
-                loggedMinutes,
-                estimate,
-                sessionMinutes,
-            )
-        estimate != null ->
-            stringResource(R.string.focus_compare, loggedMinutes, estimate)
         sessionMinutes != null && sessionMinutes > 0 ->
             stringResource(R.string.focus_logged_only_session, loggedMinutes, sessionMinutes)
         loggedMinutes > 0 ->

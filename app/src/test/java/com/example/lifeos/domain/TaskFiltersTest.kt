@@ -24,11 +24,11 @@ class TaskFiltersTest {
             4,
             TaskFilters(categoryIds = setOf(1L, 2L), tags = setOf("iş", "ev")).activeCount,
         )
-        assertFalse(TaskFilters(placeKey = " ", maxEstimatedMinutes = 0).isActive)
+        assertFalse(TaskFilters(placeKey = " ").isActive)
     }
 
     @Test
-    fun savedViewRoundTrip_restoresAllTenFields() {
+    fun savedViewRoundTrip_restoresAllNineFields() {
         val filters = TaskFilters(
             categoryIds = setOf(1L),
             tags = setOf("iş"),
@@ -38,14 +38,13 @@ class TaskFiltersTest {
             archivedOnly = true,
             hideCompleted = true,
             placeKey = "home",
-            maxEstimatedMinutes = 15,
             itemKind = LifeItemKind.EVENT,
         )
 
         val view = requireNotNull(filters.toSavedView("Hepsi"))
 
         assertEquals(filters, TaskFilters.from(view))
-        assertEquals(10, TaskFilters.from(view).activeCount)
+        assertEquals(9, TaskFilters.from(view).activeCount)
     }
 
     @Test
@@ -59,17 +58,14 @@ class TaskFiltersTest {
             .toggleCategory(3L)
             .toggleTag("İş")
             .togglePlaceKey(" Home ")
-            .toggleMaxEstimatedMinutes(30)
 
         assertEquals("home", selected.placeKey)
-        assertEquals(30, selected.maxEstimatedMinutes)
         assertEquals(
             TaskFilters(),
             selected
                 .toggleCategory(3L)
                 .toggleTag("iş")
-                .togglePlaceKey("home")
-                .toggleMaxEstimatedMinutes(30),
+                .togglePlaceKey("home"),
         )
     }
 

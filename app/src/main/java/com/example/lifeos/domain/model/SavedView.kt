@@ -18,6 +18,5 @@ data class SavedView(
     /** [SavedPlaceKeys] veya özel yer anahtarı. */
     val placeKey: String? = null,
     /** Üst süre sınırı (dakika); null = sınırsız. */
-    val maxEstimatedMinutes: Int? = null,
     val itemKind: LifeItemKind? = null,
 )

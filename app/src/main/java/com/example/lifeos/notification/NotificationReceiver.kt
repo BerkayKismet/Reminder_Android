@@ -113,10 +113,6 @@ class NotificationReceiver : BroadcastReceiver() {
             ACTION_COMPLETE -> goAsyncWithCoroutine {
                 // Keep subtasks in sync with in-app completion (ToggleTaskCompletionUseCase).
                 val result = toggleTaskCompletion(taskId, isCompleted = true)
-                if (result.isBlocked) {
-                    // Do not cancel alarms when blocker prevents completion.
-                    return@goAsyncWithCoroutine
-                }
                 if (result.isCompleted) {
                     taskNotificationCoordinator.syncAfterCompletion(result)
                     TodayTasksWidget.refreshAll(context.applicationContext)

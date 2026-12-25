@@ -1,7 +1,5 @@
 package com.example.lifeos.ui
 
-import com.example.lifeos.domain.WorkDay
-import com.example.lifeos.domain.WorkWindow
 import com.example.lifeos.domain.MultilineAddMode
 import com.example.lifeos.domain.ShareCaptureInput
 import com.example.lifeos.domain.model.LifeItemKind
@@ -37,13 +35,6 @@ sealed interface TaskUserAction {
 
     data object AppResumed : TaskUserAction
 
-    data class SplitTaskWork(
-        val taskId: Long,
-        val start: LocalDate,
-        val count: Int,
-        val estimatedMinutes: Int,
-        val onResult: (Boolean) -> Unit,
-    ) : TaskUserAction
 
     data class MutePlanningSuggestion(
         val taskId: Long,
@@ -78,9 +69,6 @@ sealed interface TaskUserAction {
     data object ClearNarrowingFilters : TaskUserAction
     data object OpenLifeReview : TaskUserAction
     data object CloseLifeReview : TaskUserAction
-    data class OpenGoalSession(val goalId: Long) : TaskUserAction
-    data object CloseGoalSession : TaskUserAction
-    data class ScheduleGoalSession(val start: LocalDateTime) : TaskUserAction
     data object StartLifeReviewQueue : TaskUserAction
     data object ShowLifeReviewReport : TaskUserAction
     data object EditLifeReviewItem : TaskUserAction
@@ -102,7 +90,6 @@ sealed interface TaskUserAction {
     /** T7: yer filtresi (tekrar tıklanınca temizlenir). */
     data class SetPlaceKeyFilter(val placeKey: String?) : TaskUserAction
     /** T7: süre üst sınırı; aynı değere tekrar tıklanınca temizlenir. */
-    data class SetMaxEstimatedMinutesFilter(val minutes: Int?) : TaskUserAction
     /** T7: mevcut filtreleri adlandırıp sabitle. */
     data class SaveCurrentView(val name: String) : TaskUserAction
     data class ApplySavedView(val view: SavedView) : TaskUserAction
@@ -166,7 +153,6 @@ sealed interface TaskUserAction {
     data class UpdateTaskCompletion(
         val taskId: Long,
         val isCompleted: Boolean,
-        val forceBlocked: Boolean = false,
         val completedBy: String? = null,
     ) : TaskUserAction
     /** X2: odak oturumu süresini göreve işle. */
@@ -174,8 +160,6 @@ sealed interface TaskUserAction {
         val taskId: Long,
         val minutes: Int,
     ) : TaskUserAction
-    data object CancelBlockedCompletion : TaskUserAction
-    data object ConfirmBlockedCompletion : TaskUserAction
     data class ToggleTaskStarred(val taskId: Long) : TaskUserAction
     data class ReorderTasks(val orderedIds: List<Long>) : TaskUserAction
     data class UpdateSubTaskCompletion(
@@ -218,22 +202,6 @@ sealed interface TaskUserAction {
     data class UndoPlanBlockMove(val move: com.example.lifeos.domain.usecase.PlanBlockMove) : TaskUserAction
     data class MovePreparationToEvening(val task: Task) : TaskUserAction
     data class RescheduleTaskThisEvening(val taskId: Long) : TaskUserAction
-    data class SetWorkWindows(
-        val day: WorkDay,
-        val windows: List<WorkWindow>?,
-        val onResult: (Boolean) -> Unit,
-    ) : TaskUserAction
-    data class SetPlanDailyCapacity(val minutes: Int) : TaskUserAction
-    data object OpenWeeklyDistribution : TaskUserAction
-    data object CloseWeeklyDistribution : TaskUserAction
-    data object EditWeeklyDistribution : TaskUserAction
-    data class PreviewWeeklyDistribution(val selectedIds: Set<Long>) : TaskUserAction
-    data object ApplyWeeklyDistribution : TaskUserAction
-    data class OpenDayRecovery(val date: LocalDate) : TaskUserAction
-    data object CloseDayRecovery : TaskUserAction
-    data class ToggleDayRecoveryTask(val taskId: Long) : TaskUserAction
-    data object RefreshDayRecovery : TaskUserAction
-    data object ApplyDayRecovery : TaskUserAction
     data object RescheduleOverdueToToday : TaskUserAction
     data object RescheduleOverdueToTomorrow : TaskUserAction
     data object RescheduleSelectedToToday : TaskUserAction

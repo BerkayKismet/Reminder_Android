@@ -65,8 +65,6 @@ data class UpdateTaskParams(
     val sharedListId: Long? = null,
     val projectId: Long? = null,
     val gtdStatus: GtdStatus = GtdStatus.INBOX,
-    val blockedByTaskId: Long? = null,
-    val additionalPrerequisiteIds: List<Long> = emptyList(),
     val subtasks: List<SubTask> = emptyList(),
     val planTime: LocalTime? = existing.planTime,
     val deadlineDate: LocalDate? = existing.deadlineDate,
@@ -99,7 +97,7 @@ class UpdateTaskUseCase @Inject constructor(
                 editSeries(params, scope)
             } else {
                 val current = taskRepository.getTaskById(params.existing.id) ?: params.existing
-                val edited = taskRepository.validatePrerequisites(editedTask(params.copy(existing = current)))
+                val edited = editedTask(params.copy(existing = current))
                 val updated = if (edited.isRepeating && edited.repeatType != RepeatType.AFTER_COMPLETION &&
                     edited.seriesId == null && edited.repeatOptions.completionSuccessorId == null
                 ) {
@@ -244,8 +242,6 @@ class UpdateTaskUseCase @Inject constructor(
             sharedCompletion = params.existing.sharedCompletion.takeIf { keepAssignment },
             projectId = params.projectId,
             gtdStatus = params.gtdStatus,
-            blockedByTaskId = params.blockedByTaskId,
-            additionalPrerequisiteIds = params.additionalPrerequisiteIds,
             subtasks = if (isHabit || isNote || isContextReminder) {
                 emptyList()
             } else {
@@ -273,7 +269,7 @@ class UpdateTaskUseCase @Inject constructor(
         val originalFrom = original.repeatOptions.scheduleFrom ?: origin
         val selectedParams = params.copy(existing = selected)
         if (scope == SeriesEditScope.ONLY_THIS) {
-            val edited = taskRepository.validatePrerequisites(editedTask(selectedParams.copy(isRepeating = false)))
+            val edited = editedTask(selectedParams.copy(isRepeating = false))
             val moved = edited.date != selectedDate
             if (moved && edited.date != null &&
                 (!original.repeatOptions.insideSegment(edited.date) ||
@@ -311,7 +307,7 @@ class UpdateTaskUseCase @Inject constructor(
             it.isEditableOccurrence() && (!future || it.date!! >= selectedDate)
         }.sortedBy { it.date }
         val first = affected.first().date!!
-        val edited = taskRepository.validatePrerequisites(editedTask(selectedParams))
+        val edited = editedTask(selectedParams)
         val rule = edited.repeatOptions.withoutTemplateSchedule()
         val oldRule = original.repeatOptions.withoutTemplateSchedule()
         val sameSchedule = edited.date == selectedDate && edited.repeatType == original.repeatType &&
@@ -377,7 +373,7 @@ class UpdateTaskUseCase @Inject constructor(
         val template = proposed?.let {
             if (!future && original.date == null) {
                 it.copy(id = original.id, seriesId = original.id, isSkipped = true).also { row ->
-                    taskRepository.updateTask(taskRepository.validatePrerequisites(row))
+                    taskRepository.updateTask(row)
                 }
             } else {
                 createTemplate(it, newOrigin!!, start!!)
@@ -413,7 +409,7 @@ class UpdateTaskUseCase @Inject constructor(
                             ?: subtask.copy(id = UUID.randomUUID().toString(), isCompleted = false)
                     },
                 )
-                val occurrence = taskRepository.validatePrerequisites(editedTask(otherParams).copy(seriesId = seriesId))
+                val occurrence = editedTask(otherParams).copy(seriesId = seriesId)
                 taskRepository.updateTask(occurrence)
                 updatedOccurrences += occurrence
             } else {

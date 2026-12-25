@@ -114,7 +114,7 @@ class SyncDeviceCalendarUseCase @Inject constructor(
                 date.plusDays(eventDays.toLong()).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
             } else {
                 val minutes = if (task.kind == LifeItemKind.EVENT) task.plannedDurationMinutes()
-                    else task.estimatedMinutes?.takeIf { it > 0 } ?: DEFAULT_DURATION_MINUTES
+                    else DEFAULT_DURATION_MINUTES
                 start + minutes * 60_000L
             }
             gateway.upsertEvent(

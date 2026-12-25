@@ -285,7 +285,6 @@ class TaskWritesTest {
         val completed = writes.updateCompletion(
             taskId = task.id,
             isCompleted = true,
-            forceBlocked = false,
         )
         assertEquals(TaskUserMessage.TaskCompleted, completed.message)
         assertTrue(tasks.getTaskById(task.id)!!.isCompleted)
@@ -309,7 +308,7 @@ class TaskWritesTest {
             ),
         )
 
-        val completed = writes.updateCompletion(task.id, isCompleted = true, forceBlocked = false)
+        val completed = writes.updateCompletion(task.id, isCompleted = true)
         assertEquals(TaskUserMessage.TaskCompleted, completed.message)
         assertTrue(completed.reloadDates)
         val successor = schedule.scheduled.single()
@@ -685,41 +684,6 @@ class TaskWritesTest {
     }
 
     @Test
-    fun updateRejectsIndirectPrerequisiteCycleAndAllowsCorrectedSave() = runBlocking {
-        val (tasks, writes, _) = harness()
-        val task = tasks.insertTask(Task(title = "Teklif", date = date, categoryId = 1))
-        val middle = tasks.insertTask(Task(title = "Onay", categoryId = 1, blockedByTaskId = task.id))
-        val cyclic = tasks.insertTask(Task(title = "Gönderim", categoryId = 1, blockedByTaskId = middle.id))
-        val valid = tasks.insertTask(Task(title = "Dosya", categoryId = 1))
-        val secondValid = tasks.insertTask(Task(title = "Taslak", categoryId = 1))
-        val form = AddTaskForm(
-            title = task.title,
-            date = task.date,
-            categoryId = task.categoryId,
-            blockedByTaskId = valid.id,
-            additionalPrerequisiteIds = listOf(cyclic.id, secondValid.id),
-            isRepeating = false,
-            repeatInterval = 0,
-            repeatType = RepeatType.NONE,
-            notificationTime = task.notificationTime,
-            hasNotification = false,
-        )
-
-        val rejected = writes.update(form, task)
-
-        assertFalse(rejected.closeEditor)
-        assertEquals(TaskUserMessage.PrerequisiteCycle(task.title, cyclic.title), rejected.message)
-        assertEquals(task, tasks.getTaskById(task.id))
-
-        val corrected = writes.update(form.copy(additionalPrerequisiteIds = listOf(secondValid.id)), task)
-
-        assertTrue(corrected.closeEditor)
-        val saved = checkNotNull(tasks.getTaskById(task.id))
-        assertEquals(valid.id, saved.blockedByTaskId)
-        assertEquals(listOf(secondValid.id), saved.additionalPrerequisiteIds)
-    }
-
-    @Test
     fun projectMoveUpdatesTheSameRecordAndLeavesItsAlarmAlone() = runBlocking {
         val (tasks, writes, schedule) = harness()
         val incoming = tasks.insertTask(Task(title = "Teklif", date = date, categoryId = 1, projectId = 7))
@@ -771,18 +735,10 @@ class TaskWritesTest {
     }
 
     @Test
-    fun projectCompletionHonorsBlockersAndCanMoveAReopenedTask() = runBlocking {
+    fun projectCompletionCanMoveAReopenedTask() = runBlocking {
         val (tasks, writes, _) = harness()
-        val blocker = tasks.insertTask(Task(title = "Onay", categoryId = 1))
-        val task = tasks.insertTask(
-            Task(title = "Teklif", categoryId = 1, projectId = 7, blockedByTaskId = blocker.id),
-        )
+        val task = tasks.insertTask(Task(title = "Teklif", categoryId = 1, projectId = 7))
 
-        val blocked = writes.moveProjectTask(7, task.id, ProjectTaskColumn.DONE, resolveResponse = false)
-        assertEquals(task to listOf(blocker), blocked.blockedCompletion)
-        assertEquals(task, tasks.getTaskById(task.id))
-
-        writes.updateCompletion(blocker.id, isCompleted = true, forceBlocked = false)
         writes.moveProjectTask(7, task.id, ProjectTaskColumn.DONE, resolveResponse = false)
         assertEquals(ProjectTaskColumn.DONE, ProjectTaskColumn.of(requireNotNull(tasks.getTaskById(task.id))))
 
@@ -838,21 +794,6 @@ class TaskWritesTest {
         assertFalse(tasks.getTaskById(first.id)!!.isInTrash)
         assertFalse(tasks.getTaskById(second.id)!!.isInTrash)
         assertEquals(listOf(first.id, second.id), schedule.rescheduled.map { it.id })
-    }
-
-    @Test
-    fun completeSelected_skipsBlockedAndReportsIt() = runBlocking {
-        val (tasks, _, _, _, _, bulkWrites) = harness()
-        val blocker = tasks.insertTask(Task(title = "Onay", categoryId = 1))
-        val blocked = tasks.insertTask(Task(title = "Teklif", categoryId = 1, blockedByTaskId = blocker.id))
-        val open = tasks.insertTask(Task(title = "Dosya", categoryId = 1))
-
-        val outcome = bulkWrites.completeSelected(setOf(blocked.id, open.id))
-
-        assertTrue(outcome.exitSelection)
-        assertEquals(blocked to listOf(blocker), outcome.blockedCompletion)
-        assertFalse(tasks.getTaskById(blocked.id)!!.isCompleted)
-        assertTrue(tasks.getTaskById(open.id)!!.isCompleted)
     }
 
     @Test
@@ -985,7 +926,7 @@ class TaskWritesTest {
         }
         val (tasks, writes) = harness(repository)
         val task = tasks.insertTask(Task(title = "Tik", date = date, categoryId = 1L))
-        writes.updateCompletion(task.id, isCompleted = true, forceBlocked = false)
+        writes.updateCompletion(task.id, isCompleted = true)
 
         failRead = true
         assertEquals(TaskUserMessage.UndoFailed, writes.undo().message)

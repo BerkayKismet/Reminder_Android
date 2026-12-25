@@ -41,7 +41,7 @@ class SyncConnectionRulesTest {
             lastSuccessAtEpochMillis = 1_000L,
             lastErrorAtEpochMillis = null,
             probe = SyncConnectionProbeResult.Broken(
-                SyncConnectionIssue.WEBDAV_UNREACHABLE,
+                SyncConnectionIssue.SAF_PERMISSION_LOST,
             ),
             nowEpochMillis = 5_000L,
         )

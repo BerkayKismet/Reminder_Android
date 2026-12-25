@@ -47,7 +47,6 @@ import com.example.lifeos.ui.HomeTab
 import com.example.lifeos.ui.journal.JournalUserAction
 import com.example.lifeos.ui.notes.NoteLinksViewModel
 import com.example.lifeos.ui.notes.TopicHistoryButton
-import com.example.lifeos.ui.screens.BlockedCompletionDialog
 import com.example.lifeos.ui.screens.UserMessageEffect
 import com.example.lifeos.ui.settings.SettingsUiState
 import com.example.lifeos.ui.settings.SettingsUserAction
@@ -286,21 +285,6 @@ fun ReminderNavHost(
                 onUndoPlanBlockMove = { onAction(TaskUserAction.UndoPlanBlockMove(it)) },
                 onUndoDelete = { onAction(TaskUserAction.UndoDelete) },
                 onDiscardUndoDelete = { onAction(TaskUserAction.DiscardUndoDelete) },
-            )
-            if (isProjectFlow) BlockedCompletionDialog(uiState.pendingBlockedCompletion, onAction)
-        }
-        val cycle = uiState.userMessage as? TaskUserMessage.PrerequisiteCycle
-        if (cycle != null) {
-            val dismiss = { onAction(TaskUserAction.UserMessageShown) }
-            AlertDialog(
-                onDismissRequest = dismiss,
-                title = { Text(stringResource(R.string.prerequisite_cycle_title)) },
-                text = {
-                    Text(stringResource(R.string.prerequisite_cycle, cycle.taskTitle, cycle.prerequisiteTitle))
-                },
-                confirmButton = {
-                    TextButton(onClick = dismiss) { Text(stringResource(R.string.prerequisite_cycle_edit)) }
-                },
             )
         }
         Box(modifier = Modifier.fillMaxSize()) {

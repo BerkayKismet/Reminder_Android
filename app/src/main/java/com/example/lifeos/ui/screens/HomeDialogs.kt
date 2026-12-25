@@ -125,14 +125,6 @@ internal fun HomeDialogs(
             onClose = { dialogs.showInboxProcessing = false },
         )
     }
-    uiState.weeklyDistribution?.takeIf { homeTab == HomeTab.TODAY }?.let { state ->
-        WeeklyDistributionDialog(
-            overdueTasks = uiState.todayHub.overdueTasks,
-            dailyCapacityMinutes = uiState.planDailyCapacityMinutes,
-            state = state,
-            onAction = onAction,
-        )
-    }
     UserMessageEffect(
         userMessage = uiState.userMessage,
         snackbarHostState = snackbarHostState,
@@ -142,7 +134,6 @@ internal fun HomeDialogs(
     ) {
         onAction(TaskUserAction.DiscardUndoDelete)
     }
-    BlockedCompletionDialog(uiState.pendingBlockedCompletion, onAction)
     LifeReviewDialog(
         state = uiState.lifeReview,
         categories = catalog.categories,
@@ -275,37 +266,4 @@ private fun EveningWindDownHost(
         },
         onDismissForToday = ::dismissForToday,
     )
-}
-
-@Composable
-internal fun BlockedCompletionDialog(
-    pending: Pair<Task, List<Task>>?,
-    onAction: (TaskUserAction) -> Unit,
-) {
-    pending?.let { [task, blockers] ->
-        AlertDialog(
-            onDismissRequest = { onAction(TaskUserAction.CancelBlockedCompletion) },
-            title = { Text(stringResource(R.string.blocked_completion_title)) },
-            text = {
-                Text(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    text = stringResource(
-                        R.string.blocked_completion_body,
-                        task.title,
-                        blockers.joinToString("\n") { it.title },
-                    ),
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { onAction(TaskUserAction.ConfirmBlockedCompletion) }) {
-                    Text(stringResource(R.string.blocked_completion_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { onAction(TaskUserAction.CancelBlockedCompletion) }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        )
-    }
 }

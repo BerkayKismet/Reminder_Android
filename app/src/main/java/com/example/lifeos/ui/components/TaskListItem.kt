@@ -344,20 +344,8 @@ internal fun TaskItemContent(
         if (task.tags.isNotEmpty()) {
             add(task.tags.joinToString(" · "))
         }
-        val estimateMinutes = task.estimatedMinutes?.takeIf { it > 0 }
-        when {
-            task.loggedMinutes > 0 && estimateMinutes != null ->
-                add(
-                    stringResource(
-                        R.string.focus_compare,
-                        task.loggedMinutes,
-                        estimateMinutes,
-                    ),
-                )
-            task.loggedMinutes > 0 ->
-                add(stringResource(R.string.focus_logged_only, task.loggedMinutes))
-            estimateMinutes != null ->
-                add(stringResource(R.string.estimated_minutes_chip, estimateMinutes))
+        if (task.loggedMinutes > 0) {
+            add(stringResource(R.string.focus_logged_only, task.loggedMinutes))
         }
         if (task.personId != null) {
             add(stringResource(R.string.people_menu))

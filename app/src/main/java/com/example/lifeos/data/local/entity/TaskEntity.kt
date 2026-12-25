@@ -46,12 +46,6 @@ import java.time.LocalTime
             childColumns = ["projectId"],
             onDelete = ForeignKey.SET_NULL,
         ),
-        ForeignKey(
-            entity = TaskEntity::class,
-            parentColumns = ["id"],
-            childColumns = ["blockedByTaskId"],
-            onDelete = ForeignKey.SET_NULL,
-        ),
     ],
     indices = [
         Index(value = ["categoryId"]),
@@ -61,7 +55,6 @@ import java.time.LocalTime
         Index(value = ["assetId"]),
         Index(value = ["sharedListId"]),
         Index(value = ["projectId"]),
-        Index(value = ["blockedByTaskId"]),
         Index(value = ["gtdStatus"]),
         Index(value = ["deletedAt"]),
     ],
@@ -116,8 +109,6 @@ data class TaskEntity(
     val sharedListId: Long? = null,
     val projectId: Long? = null,
     val gtdStatus: GtdStatus = GtdStatus.INBOX,
-    val blockedByTaskId: Long? = null,
-    val additionalPrerequisiteIds: String? = null,
     val subtasks: List<SubTask> = emptyList(),
     /** Soft-delete zamanı (epoch ms); null = aktif. */
     val deletedAt: Long? = null,

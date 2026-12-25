@@ -1,14 +1,13 @@
 package com.example.lifeos.domain.sync
 
 /**
- * Eşitleme hedefi erişimi (S8): SAF klasör izni veya WebDAV kopunca
+ * Eşitleme hedefi erişimi (S8): SAF klasör izni kaybolunca
  * son başarılı işlem ile hata zamanı ayrı tutulur; onarım sonrası hedef yeniden kontrol edilir.
  */
 enum class SyncConnectionIssue {
     NONE,
     NOT_CONFIGURED,
     SAF_PERMISSION_LOST,
-    WEBDAV_UNREACHABLE,
 }
 
 sealed interface SyncConnectionProbeResult {
@@ -16,10 +15,7 @@ sealed interface SyncConnectionProbeResult {
     data object NotConfigured : SyncConnectionProbeResult
     data class Broken(val issue: SyncConnectionIssue) : SyncConnectionProbeResult {
         init {
-            require(
-                issue == SyncConnectionIssue.SAF_PERMISSION_LOST ||
-                    issue == SyncConnectionIssue.WEBDAV_UNREACHABLE,
-            ) { "Broken yalnızca erişim kaybı için" }
+            require(issue == SyncConnectionIssue.SAF_PERMISSION_LOST) { "Broken yalnızca erişim kaybı için" }
         }
     }
 }
@@ -35,8 +31,7 @@ data class SyncConnectionView(
     val lastErrorAtEpochMillis: Long?,
 ) {
     val isBroken: Boolean
-        get() = issue == SyncConnectionIssue.SAF_PERMISSION_LOST ||
-            issue == SyncConnectionIssue.WEBDAV_UNREACHABLE
+        get() = issue == SyncConnectionIssue.SAF_PERMISSION_LOST
 
     /** Kabul: kopuklukta başarı ve hata zamanları ayrı görünür. */
     val showSeparateTimestamps: Boolean

@@ -3,7 +3,6 @@ package com.example.lifeos.domain
 import com.example.lifeos.domain.model.FocusSession
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -46,15 +45,7 @@ class FocusHistoryRulesTest {
     }
 
     @Test
-    fun applyLoggedMinutesAccumulatesAndComparisonUsesEstimate() {
+    fun applyLoggedMinutesAccumulates() {
         assertEquals(40, FocusHistoryRules.applyLoggedMinutes(15, 25))
-        val withEstimate = FocusHistoryRules.comparison(40, estimatedMinutes = 30)
-        assertEquals(40, withEstimate.loggedMinutes)
-        assertEquals(30, withEstimate.estimatedMinutes)
-        assertEquals(10, withEstimate.deltaMinutes)
-
-        val without = FocusHistoryRules.comparison(12, estimatedMinutes = null)
-        assertNull(without.estimatedMinutes)
-        assertNull(without.deltaMinutes)
     }
 }

@@ -6,8 +6,7 @@ import com.example.lifeos.domain.model.Project
 import com.example.lifeos.domain.model.ProjectStatus
 import com.example.lifeos.domain.model.ProjectTaskColumn
 import com.example.lifeos.domain.model.Task
-import com.example.lifeos.domain.model.isOpenPrerequisite
-import com.example.lifeos.domain.model.prerequisiteIds
+import com.example.lifeos.domain.model.isOpenWork
 import java.time.LocalDate
 
 data class LifeReview(
@@ -17,7 +16,6 @@ data class LifeReview(
     val somedayCount: Int,
     val activeProjectCount: Int,
     val stalledProjects: List<Project>,
-    val blockedOpenTasks: List<Task>,
     val overdueTasks: List<Task>,
     val queue: List<LifeReviewItem>,
     val report: WeeklyAreaReport,
@@ -46,7 +44,6 @@ data class WeeklyAreaReport(
 )
 
 data class WeeklyAreaTotals(
-    val plannedMinutes: Long,
     val loggedMinutes: Long,
     val completedCount: Int,
     val pendingCount: Int,
@@ -60,19 +57,13 @@ object LifeReviewComposer {
         today: LocalDate = LocalDate.now(),
     ): LifeReview {
         val open = tasks.filter {
-            it.isOpenPrerequisite && it.kind != LifeItemKind.NOTE && it.kind != LifeItemKind.HABIT
+            it.isOpenWork && it.kind != LifeItemKind.NOTE && it.kind != LifeItemKind.HABIT
         }
-        val tasksById = tasks.associateBy(Task::id)
-        val blockedOpen = open.filter { task ->
-            task.prerequisiteIds.any { tasksById[it]?.isOpenPrerequisite == true }
-        }
-        val blockedIds = blockedOpen.mapTo(hashSetOf(), Task::id)
         val overdue = open.filter { it.date?.isBefore(today) == true }
         val activeProjects = projects.filter { !it.isArchived && it.status == ProjectStatus.ACTIVE }
         val openProjectIds = open.mapNotNullTo(hashSetOf(), Task::projectId)
         val projectsWithNextStep = open.asSequence()
             .filter { ProjectTaskColumn.contains(it) && ProjectTaskColumn.of(it) == ProjectTaskColumn.NEXT }
-            .filterNot { it.id in blockedIds }
             .mapNotNull(Task::projectId)
             .toSet()
         val stalled = activeProjects.filter {
@@ -98,7 +89,6 @@ object LifeReviewComposer {
             somedayCount = open.count { it.gtdStatus == GtdStatus.SOMEDAY },
             activeProjectCount = activeProjects.size,
             stalledProjects = stalled.take(5),
-            blockedOpenTasks = blockedOpen.take(8),
             overdueTasks = overdue.sortedBy(Task::date).take(8),
             queue = queue,
             report = areaReport(from, today, weekTasks),
@@ -110,7 +100,6 @@ object LifeReviewComposer {
         WeeklyAreaReport(from, through, tasks.groupBy(Task::categoryId).mapValues { (_, areaTasks) ->
             val completedCount = areaTasks.count(Task::isCompleted)
             WeeklyAreaTotals(
-                plannedMinutes = areaTasks.sumOf { (it.estimatedMinutes ?: 0).toLong() },
                 loggedMinutes = areaTasks.sumOf { it.loggedMinutes.toLong() },
                 completedCount = completedCount,
                 pendingCount = areaTasks.size - completedCount,

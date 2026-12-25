@@ -24,10 +24,10 @@ class FocusSessionRulesTest {
     }
 
     @Test
-    fun resolveDurationPrefersRequestThenEstimateThenDefault() {
+    fun resolveDurationPrefersRequestThenDefaultAndIgnoresEstimate() {
         val withEstimate = task(LifeItemKind.TASK, estimatedMinutes = 40)
         assertEquals(15, FocusSessionRules.resolveDurationMinutes(15, withEstimate))
-        assertEquals(40, FocusSessionRules.resolveDurationMinutes(null, withEstimate))
+        assertEquals(FocusSessionRules.DEFAULT_MINUTES, FocusSessionRules.resolveDurationMinutes(null, withEstimate))
         assertEquals(
             FocusSessionRules.DEFAULT_MINUTES,
             FocusSessionRules.resolveDurationMinutes(null, task(LifeItemKind.TASK)),

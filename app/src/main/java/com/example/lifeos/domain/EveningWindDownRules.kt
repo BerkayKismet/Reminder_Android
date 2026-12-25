@@ -3,8 +3,7 @@ package com.example.lifeos.domain
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.ProjectTaskColumn
 import com.example.lifeos.domain.model.Task
-import com.example.lifeos.domain.model.isOpenPrerequisite
-import com.example.lifeos.domain.model.prerequisiteIds
+import com.example.lifeos.domain.model.isOpenWork
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -25,7 +24,7 @@ object EveningWindDownRules {
 
     fun preparations(tasks: List<Task>, today: LocalDate): List<EveningPreparation> {
         val tomorrow = today.plusDays(1)
-        val open = tasks.filter(Task::isOpenPrerequisite)
+        val open = tasks.filter(Task::isOpenWork)
         val firstEvent = open.asSequence()
             .filter { it.eventFirstDate() == tomorrow }
             .minWithOrNull(
@@ -33,7 +32,7 @@ object EveningWindDownRules {
                     .thenBy { it.id },
             )
         val linkedIds = firstEvent?.let { event ->
-            (event.prerequisiteIds + event.decisionNote?.decisions.orEmpty().mapNotNull { it.taskId }).toSet()
+            event.decisionNote?.decisions.orEmpty().mapNotNull { it.taskId }.toSet()
         }.orEmpty()
 
         return open.mapNotNull { task ->
@@ -56,7 +55,7 @@ object EveningWindDownRules {
         task: Task,
         today: LocalDate,
     ): Boolean {
-        if (!task.isOpenPrerequisite ||
+        if (!task.isOpenWork ||
             (task.kind != LifeItemKind.TASK && task.kind != LifeItemKind.REMINDER)
         ) return false
         val block: LocalDateTime? = TimeBlockPlanner.timedBlockStart(task)

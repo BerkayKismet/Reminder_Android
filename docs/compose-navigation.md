@@ -35,7 +35,7 @@
 
 - Ana navigasyon `ui/navigation/ReminderNavHost`. Bugün ve Plan için `ui/screens/MainScreen` ile `ui/TaskViewModel` üzerinden başla.
 - `ReminderNavHost` navigasyon durumunu, iskeleti ve ortak bağlantıları kurar. `entry` tanımları `PlanEntries`, `EditorEntries`, `CatalogEntries`, `FinanceEntries`, `SettingsEntries` ve `FocusEntries` içindedir. Kısayol ve editör rota etkileri `NavHostEffects` dosyasındadır.
-- `TaskViewModel` eylemleri yönlendirir ve `uiState` değerini birleştirir. Akışların state’i ve işlemleri `ui/` altındaki sınıflardadır: `TaskPlanState`, `TaskReminderController`, `LifeReviewController`, `WeeklyDistributionController`, `DayRecoveryController`, `TaskEditorController`, `TaskSelectionController`. Yazma sonuçları `applyWriteOutcome` üzerinden geçer. Yazma işlemleri `TaskWrites` (tek görev), `HabitWrites`, `AttachmentWrites` ve `BulkTaskWrites` sınıflarındadır; silme geri alma kaydının tek sahibi `TaskUndoStore`'dur.
+- `TaskViewModel` eylemleri yönlendirir ve `uiState` değerini birleştirir. Akışların state’i ve işlemleri `ui/` altındaki sınıflardadır: `TaskPlanState`, `TaskReminderController`, `LifeReviewController`, `TaskEditorController`, `TaskSelectionController`. Yazma sonuçları `applyWriteOutcome` üzerinden geçer. Yazma işlemleri `TaskWrites` (tek görev), `HabitWrites`, `AttachmentWrites` ve `BulkTaskWrites` sınıflarındadır; silme geri alma kaydının tek sahibi `TaskUndoStore`'dur.
 - Bugün, Plan ve Alanlar ekranı `ui/screens/HomeScreen`; diyaloglar `HomeDialogs`, üst çubuk ve FAB `HomeChrome`, sekme içerikleri `HomeTabContent` dosyasındadır.
 - Projeler `ui/catalog/CatalogViewModel`, günlük `ui/journal/JournalViewModel`, ayarlar `ui/settings/SettingsViewModel`.
 

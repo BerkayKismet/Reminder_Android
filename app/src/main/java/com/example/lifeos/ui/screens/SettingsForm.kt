@@ -54,7 +54,6 @@ internal enum class SyncPassphraseMode {
     Push,
     Pull,
     AutoSave,
-    WebDavPassword,
 }
 
 

@@ -1,7 +1,6 @@
 package com.example.lifeos.domain
 
 import com.example.lifeos.domain.model.GtdStatus
-import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Person
 import com.example.lifeos.domain.model.Task
 import org.junit.Assert.assertEquals
@@ -23,21 +22,11 @@ class SearchQuestionRulesTest {
     }
 
     @Test
-    fun parsesAvailabilityQuestionWithTurkishOrFoldedSpelling() {
-        val expected = SearchQuestion.Availability(today.plusDays(1), 45)
-        assertEquals(expected, SearchQuestionRules.parse("Yarın 45 dakikalık boşluğum ne zaman?", today))
-        assertEquals(expected, SearchQuestionRules.parse(" YARIN  45 DK BOSLUK NE ZAMAN ? ", today))
-    }
-
-    @Test
     fun unsupportedAndInvalidQuestionsStayInNormalSearch() {
         listOf(
             "Çağrı",
             "Sunumu yarın 14.00'e taşı",
-            "Yarın 0 dakikalık boşluğum ne zaman?",
-            "Yarın 1441 dakikalık boşluğum ne zaman?",
-            "Yarın 999999999999 dakikalık boşluğum ne zaman?",
-            "Yarın 45 dakikalık boşluğum ne zaman? Toplantı ekle",
+            "Yarın 45 dakikalık boşluğum ne zaman?",
         ).forEach { assertNull(it, SearchQuestionRules.parse(it, today)) }
     }
 
@@ -78,21 +67,6 @@ class SearchQuestionRulesTest {
             listOf(tomorrow),
             SearchQuestionRules.waitingResults(invalid.copy(through = today.plusDays(1)), tasks, people)
                 .map { it.task },
-        )
-    }
-
-    @Test
-    fun correctingAvailabilityDayAndDurationUsesPlanIntervals() {
-        val question = SearchQuestionRules.parse("Yarın 45 dakikalık boşluğum ne zaman?", today)
-            as SearchQuestion.Availability
-        val event = waiting(1, question.date).copy(kind = LifeItemKind.EVENT, allDayEventDays = 1)
-        fun intervals(filters: SearchQuestion.Availability): List<PlanInterval> =
-            PlanAvailabilityFinder.forDay(listOf(event), filters.date, filters.minutes, 0, 0).availableIntervals
-
-        assertTrue(intervals(question).isEmpty())
-        assertEquals(
-            listOf(PlanInterval(today.atStartOfDay(), today.plusDays(1).atStartOfDay())),
-            intervals(question.copy(date = today, minutes = 60)),
         )
     }
 

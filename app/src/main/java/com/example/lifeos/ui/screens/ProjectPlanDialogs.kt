@@ -208,12 +208,6 @@ internal fun ProjectTemplateDialog(
                 Text(task.title, style = MaterialTheme.typography.titleSmall)
                 NamedDate(stringResource(R.string.project_task_date), task.date)
                 task.deadlineDate?.let { NamedDate(stringResource(R.string.project_template_target), it) }
-                if (task.prerequisiteIds.isNotEmpty()) {
-                    Text(stringResource(
-                        R.string.project_template_prerequisites,
-                        task.prerequisiteIds.joinToString(", ") { names.getValue(it) },
-                    ))
-                }
             }
         }
     }

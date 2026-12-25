@@ -2,12 +2,15 @@
 
 Özelliklerin eklediği Room ve JSON alanlarının kaydıdır. Bütün okuma; paket kodu veya alan adıyla ara. Geçerli kurallar [veri rehberindedir](../data-backup-sync.md).
 
+Room sürümü 1'e sıfırlandı ve geçişler koddan kaldırıldı. Aşağıdaki Room sürüm numaraları sıfırlama öncesine aittir; JSON yedek uyumluluğu notları geçerlidir.
+
 ## Günlük, varlık ve alışveriş alanları
 
 - Günlük kayıtlarını `journal_entries` tablosunda tut. Y-A mevcut günlük kayıtlarını ve JSON yedeğinin `journalEntries` alanını kullanır. Bu alanı içermeyen eski yedeklerde arşiv boş açılır. G1, JSON anlık görüntüsündeki tarih ve metni taşır. Kişisel günlük şablonunun soruları DataStore’da bu cihazda saklanır. Fatura ve abonelik hatırlatmalarında Finans alanındaki mevcut tekrarlayan görev modelini ve `CreateBillReminderUseCase` akışını kullan.
 - AA-A oda, kutu, seri numarası ve rastgele kutu kimliğini Room 38 ile varlık kaydında saklar. JSON v52 ve G1 aynı varlık alanlarını taşır. Room 37’den ve önceki JSON yedeklerinden gelen varlıklarda bu alanlar boştur. Fotoğraflar mevcut varlık ekleri olarak yedeklenir. Konumu düzenlerken varlık kimliği ve bakım görevlerinin bağlantısı korunur.
 - AA-B, satın alma tarihini `assets.purchaseDate`, iade, garanti ve yenileme hatırlatmasının türünü `tasks.assetDateKind` alanında Room 39 ile tutar. Tarih ve uyarı zamanları görevin kendi alanlarıdır. JSON v53 ve G1 bu alanları taşır. Room 38 kayıtları ve eski yedekler boş alanlarla açılır.
 - AA-C bakım defterini (kayıtlar ve kilometre eşiği) Room 40 ile `assets.maintenanceJson` alanında saklar. JSON v54 ve G1 aynı veriyi varlığın `maintenance` nesnesinde taşır. Room 39 kayıtları ve eski yedekler boş defterle açılır. Bakım işi `tasks.assetDateKind = MAINTENANCE` ile işaretlenir.
+- Görev önkoşulları Room 42 ile kaldırıldı: `tasks` tablosunda `blockedByTaskId` ve `additionalPrerequisiteIds` sütunları yoktur. Eski JSON yedekleri açılmaya devam eder, bu iki alan atlanır.
 - AA-D ortak listedeki tamamlanma zamanını ve yapanın adını Room 41 ile `tasks.sharedCompletionJson` alanında saklar. JSON v55 ve G1 aynı veriyi görevin `sharedCompletion` nesnesinde taşır. Room 40 kayıtları ve eski yedekler boş alanla açılır. Liste dosyası bu alanı içerdiğinde v5 biçimini kullanır; v1–v4 dosyaları açılmaya devam eder. Bakım işleri mevcut tamamlanma sonrası tekrar alanlarını kullanır.
 - Z-F ürün bilgileri Room 37'de `tasks.shoppingItemJson` alanında saklanır. JSON v51 ve aynı anlık görüntüyü kullanan G1 miktar, birim ve reyonu taşır. Önceki Room kayıtları ile JSON yedeklerinden gelen satırlar ürün ayrıntısı boş olarak açılır. Bu alanları içeren liste dosyaları v4 biçimini kullanır ve güncel uygulama v1–v3 dosyalarını da açabilir.
 
@@ -19,7 +22,7 @@
 - Haftalık değerlendirmede geçilen kayıtların kimlikleri DataStore’da bu cihaza ait oturum ilerlemesi olarak tutulur. Görev ve proje düzenlemeleri mevcut Room, JSON yedeği ve G1 kapsamındadır. Değerlendirme oturumu JSON ve G1 kapsamı dışındadır.
 - Görev ve etkinliklerdeki kayıtlı yer bağı mevcut Room ve JSON yer alanlarını kullanır. G1 aynı yedek yükünü taşır. Yer alanı içermeyen eski kayıtlar ve yedekler yer seçilmemiş olarak açılır. Dışarı çıkma hazırlığı seçimleri Bugün ekranının oturum durumunda tutulur.
 - AH-D çalışma saatleri ve tarih istisnaları DataStore’da cihaz tercihi olarak tutulur. JSON yedeği ve G1 eşitlemesi görev planlarını taşır. Çalışma kuralları cihazda kalır ve eski yedekler mevcut kuralları koruyarak içe alınır.
-- Bugün odak sabitlemeleri, gün ve sıralı görev kimlikleriyle birlikte DataStore’da cihaz tercihi olarak tutulur. Görevlerin süre, enerji ve önkoşul alanları mevcut Room, JSON yedeği ve G1 kapsamındadır. Günlük sabitlemeler cihazda kalır.
+- Bugün odak sabitlemeleri, gün ve sıralı görev kimlikleriyle birlikte DataStore’da cihaz tercihi olarak tutulur. Görevlerin süre ve enerji alanları mevcut Room, JSON yedeği ve G1 kapsamındadır. Günlük sabitlemeler cihazda kalır.
 - Bugün bölüm sırası DataStore’da cihaz tercihi olarak saklanırdı; JSON yedeğine ve G1 eşitlemesine girmezdi. Tercih Bugün ekranı sadeleştirilirken kaldırıldı.
 - Çalışma parçaları `tasks` kayıtlarıdır. Ana görev kimliği ve susturulan plan önerileri Room 23 ve JSON v37 alanlarında saklanır. G1 aynı yedek yükünü taşır. Önceki Room kayıtları ve yedekler boş planlama alanlarıyla açılır.
 - Alışkanlık birimi `tasks`, elle girilen miktarlar ve hızlı tamamlama payı `habit_logs` tablosunda saklanır. Room 24 geçişi ve eski yedeklerin içe aktarımı önceki gün toplamlarını korur. JSON v38 ve aynı anlık görüntüyü kullanan G1, birimi ve miktar geçmişini taşır.

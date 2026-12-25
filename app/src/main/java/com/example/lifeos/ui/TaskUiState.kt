@@ -1,6 +1,5 @@
 package com.example.lifeos.ui
 
-import com.example.lifeos.domain.DailyCapacityCalculator
 
 import com.example.lifeos.domain.SavedViewRules
 import com.example.lifeos.domain.SearchTextRules
@@ -32,7 +31,6 @@ data class TodayFocusState(
     val date: LocalDate,
     val eligibleTasks: List<Task>,
     val pinnedIds: List<Long>,
-    val openPrerequisites: Map<Long, List<Task>>,
 )
 
 data class TaskUiState(
@@ -52,8 +50,6 @@ data class TaskUiState(
     val activeSavedViewId: String? = null,
     val searchQuery: String = "",
     val lifeReview: LifeReviewState = LifeReviewState(),
-    /** Tamamlanmaya çalışılan görev engellenmiş; kullanıcı onayı bekleniyor. */
-    val pendingBlockedCompletion: Pair<Task, List<Task>>? = null,
     val homeTab: HomeTab = HomeTab.TODAY,
     val planPane: PlanPane = PlanPane.CALENDAR,
     val todayHub: TodayHub = TodayHub(),
@@ -70,10 +66,7 @@ data class TaskUiState(
     val pendingOpenFocusTaskId: Long? = null,
     val healthHabitContext: HealthHabitContext = HealthHabitContext(),
     val userMessage: TaskUserMessage? = null,
-    val weeklyDistribution: WeeklyDistributionState? = null,
-    val dayRecovery: DayRecoveryState? = null,
     val inboxWrite: InboxWriteState = InboxWriteState(),
-    val planDailyCapacityMinutes: Int = DailyCapacityCalculator.DEFAULT_AVAILABLE_MINUTES,
 ) {
     val filteredTasks: List<Task>
         get() = applyFiltersAndSort(tasksForSelectedDate)
@@ -131,12 +124,6 @@ data class TaskUiState(
         SavedViewRules.normalizePlaceKey(filters.placeKey)?.let { required ->
             filtered = filtered.filter {
                 SavedViewRules.normalizePlaceKey(it.placeKey) == required
-            }
-        }
-        SavedViewRules.normalizeMaxMinutes(filters.maxEstimatedMinutes)?.let { max ->
-            filtered = filtered.filter { task ->
-                val minutes = task.estimatedMinutes?.takeIf { it > 0 } ?: return@filter false
-                minutes <= max
             }
         }
         val query = searchQuery.trim()

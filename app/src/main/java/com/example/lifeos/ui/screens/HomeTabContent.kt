@@ -27,7 +27,6 @@ import com.example.lifeos.ui.catalog.CatalogUiState
 import com.example.lifeos.ui.catalog.CatalogUserAction
 import com.example.lifeos.ui.components.ArchiveFilterRow
 import com.example.lifeos.ui.components.CategoryFilterRow
-import com.example.lifeos.ui.components.DurationFilterRow
 import com.example.lifeos.ui.components.LifeAreasSection
 import com.example.lifeos.ui.components.MergeTagsDialog
 import com.example.lifeos.ui.components.PlaceFilterRow
@@ -129,7 +128,6 @@ internal fun HomeSearchAndFilters(
         var showMore by rememberSaveable { mutableStateOf(false) }
         // Etkin bir filtre kapalı bölümde gizli kalmasın.
         val moreActive = filters.placeKey != null ||
-            filters.maxEstimatedMinutes != null ||
             filters.starredOnly ||
             filters.archivedOnly
         if (!moreActive) {
@@ -143,12 +141,6 @@ internal fun HomeSearchAndFilters(
                 selectedPlaceKey = filters.placeKey,
                 onPlaceSelected = {
                     onAction(TaskUserAction.SetPlaceKeyFilter(it))
-                },
-            )
-            DurationFilterRow(
-                selectedMaxMinutes = filters.maxEstimatedMinutes,
-                onSelected = {
-                    onAction(TaskUserAction.SetMaxEstimatedMinutesFilter(it))
                 },
             )
             StarredFilterRow(
@@ -228,9 +220,6 @@ internal fun HomeTodayContent(
         },
         onRescheduleOverdueToToday = {
             onAction(TaskUserAction.RescheduleOverdueToToday)
-        },
-        onOpenWeeklyDistribution = {
-            onAction(TaskUserAction.OpenWeeklyDistribution)
         },
         onRescheduleOverdueToTomorrow = {
             onAction(TaskUserAction.RescheduleOverdueToTomorrow)
@@ -327,7 +316,6 @@ internal fun HomeCalendarContent(
         if (!uiState.selectionMode) {
             TodayTaskPlanningSuggestion(
                 tasks = uiState.activeTasks,
-                workAvailability = uiState.preferences.workAvailability,
                 onAction = onAction,
                 modifier = Modifier.padding(horizontal = 20.dp),
             )

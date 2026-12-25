@@ -44,7 +44,4 @@ data class TodayHub(
     val maintenanceDueAssets: List<Asset> = emptyList(),
     /** Bugünün günlüğü (NOTE inbox’tan ayrı). */
     val todayJournal: JournalEntry? = null,
-    /** Bugünün açık görev/etkinlik tahmini yükü (dakika). */
-    val estimatedLoadMinutes: Int = 0,
-    val estimatedLoadTaskCount: Int = 0,
 )

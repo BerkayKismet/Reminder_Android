@@ -33,7 +33,6 @@ class GetDeviceReadinessUseCaseTest {
                 healthAllowed = true,
                 syncFolderUsable = true,
                 versionedFolderUsable = true,
-                hasWebDavPassword = true,
             )
         }
 

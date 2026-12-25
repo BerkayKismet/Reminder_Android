@@ -5,7 +5,6 @@ import com.example.lifeos.domain.LocationFallbackRules
 import com.example.lifeos.domain.NotificationTriggerCalculator
 import com.example.lifeos.domain.UndatedInboxRules
 import com.example.lifeos.domain.model.ContextTriggerType
-import com.example.lifeos.domain.model.SyncCarrier
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.domain.scheduleZone
@@ -22,12 +21,11 @@ data class DeviceAccessSnapshot(
     val healthAllowed: Boolean,
     val syncFolderUsable: Boolean,
     val versionedFolderUsable: Boolean,
-    val hasWebDavPassword: Boolean,
 )
 
 enum class DeviceAccess { NOTIFICATIONS, EXACT_ALARM, LOCATION, BLUETOOTH, CALENDAR, HEALTH }
 
-enum class ReconnectTarget { VERSIONED_FOLDER, SYNC_FOLDER, WEBDAV_PASSWORD }
+enum class ReconnectTarget { VERSIONED_FOLDER, SYNC_FOLDER }
 
 /** [recordCount] erişimi bekleyen kayıt sayısıdır; kayda bağlı olmayan erişimde sıfırdır. */
 data class MissingAccess(val access: DeviceAccess, val recordCount: Int = 0)
@@ -85,15 +83,8 @@ object DeviceReadinessPlanner {
             if (!preferences.versionedBackupFolderUri.isNullOrBlank() && !access.versionedFolderUsable) {
                 add(ReconnectTarget.VERSIONED_FOLDER)
             }
-            if (preferences.syncOptInEnabled) {
-                when (preferences.syncCarrier) {
-                    SyncCarrier.SAF -> if (!preferences.syncFolderUri.isNullOrBlank() && !access.syncFolderUsable) {
-                        add(ReconnectTarget.SYNC_FOLDER)
-                    }
-                    SyncCarrier.WEBDAV -> if (!preferences.webDavUrl.isNullOrBlank() && !access.hasWebDavPassword) {
-                        add(ReconnectTarget.WEBDAV_PASSWORD)
-                    }
-                }
+            if (preferences.syncOptInEnabled && !preferences.syncFolderUri.isNullOrBlank() && !access.syncFolderUsable) {
+                add(ReconnectTarget.SYNC_FOLDER)
             }
         }
 

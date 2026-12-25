@@ -16,8 +16,6 @@ data class TaskFilters(
     val hideCompleted: Boolean = false,
     /** T7: yer anahtarı (ör. home). */
     val placeKey: String? = null,
-    /** T7: tahmini süre üst sınırı (dakika). */
-    val maxEstimatedMinutes: Int? = null,
     val itemKind: LifeItemKind? = null,
 ) {
     /** Etkin filtre sayısı; her kategori ve etiket ayrı sayılır. */
@@ -31,7 +29,6 @@ data class TaskFilters(
                 archivedOnly,
                 hideCompleted,
                 SavedViewRules.normalizePlaceKey(placeKey) != null,
-                SavedViewRules.normalizeMaxMinutes(maxEstimatedMinutes) != null,
                 itemKind != null,
             ).count { it }
 
@@ -73,13 +70,6 @@ data class TaskFilters(
         return copy(placeKey = normalized.takeUnless { it == current })
     }
 
-    /** Aynı süre yeniden seçilirse filtre kalkar. */
-    fun toggleMaxEstimatedMinutes(raw: Int?): TaskFilters {
-        val normalized = SavedViewRules.normalizeMaxMinutes(raw)
-        val current = SavedViewRules.normalizeMaxMinutes(maxEstimatedMinutes)
-        return copy(maxEstimatedMinutes = normalized.takeUnless { it == current })
-    }
-
     /** Boş kriter veya boş ad için null döner. */
     fun toSavedView(name: String): SavedView? = SavedViewRules.capture(
         name = name,
@@ -91,7 +81,6 @@ data class TaskFilters(
         showArchivedOnly = archivedOnly,
         openOnly = hideCompleted,
         placeKey = placeKey,
-        maxEstimatedMinutes = maxEstimatedMinutes,
         itemKind = itemKind,
     )
 
@@ -105,7 +94,6 @@ data class TaskFilters(
             archivedOnly = view.showArchivedOnly,
             hideCompleted = view.openOnly,
             placeKey = view.placeKey,
-            maxEstimatedMinutes = view.maxEstimatedMinutes,
             itemKind = view.itemKind,
         )
     }

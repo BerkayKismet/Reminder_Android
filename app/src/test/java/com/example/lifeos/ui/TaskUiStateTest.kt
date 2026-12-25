@@ -149,7 +149,7 @@ class TaskUiStateTest {
     }
 
     @Test
-    fun filteredTasks_appliesPlaceAndMaxDurationForSavedViewCriteria() {
+    fun filteredTasks_appliesPlaceAndOpenOnlyForSavedViewCriteria() {
         val state = TaskUiState(
             tasksForSelectedDate = listOf(
                 task(
@@ -184,12 +184,11 @@ class TaskUiStateTest {
             ),
             filters = TaskFilters(
                 placeKey = SavedPlaceKeys.HOME,
-                maxEstimatedMinutes = 15,
                 hideCompleted = true,
             ),
         )
 
-        assertEquals(listOf(1L, 5L), state.filteredTasks.map { it.id })
+        assertEquals(listOf(1L, 4L, 2L, 5L), state.filteredTasks.map { it.id })
     }
 
     @Test

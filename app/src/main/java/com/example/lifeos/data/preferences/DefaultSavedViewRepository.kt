@@ -52,7 +52,6 @@ class DefaultSavedViewRepository @Inject constructor(
                 showArchivedOnly = view.showArchivedOnly,
                 openOnly = view.openOnly,
                 placeKey = view.placeKey,
-                maxEstimatedMinutes = view.maxEstimatedMinutes,
                 itemKind = view.itemKind,
                 id = view.id.ifBlank { UUID.randomUUID().toString() },
             ) ?: return@edit
@@ -88,8 +87,6 @@ class DefaultSavedViewRepository @Inject constructor(
                         showArchivedOnly = obj.optBoolean("showArchivedOnly", false),
                         openOnly = obj.optBoolean("openOnly", false),
                         placeKey = obj.optString("placeKey").trim().takeIf { it.isNotEmpty() },
-                        maxEstimatedMinutes = obj.optInt("maxEstimatedMinutes", 0)
-                            .takeIf { it > 0 },
                         itemKind = obj.optString("itemKind").toKindOrNull(),
                         id = obj.optString("id").ifBlank { UUID.randomUUID().toString() },
                     ) ?: continue
@@ -122,7 +119,6 @@ class DefaultSavedViewRepository @Inject constructor(
                     .put("showArchivedOnly", view.showArchivedOnly)
                     .put("openOnly", view.openOnly)
                     .put("placeKey", view.placeKey)
-                    .put("maxEstimatedMinutes", view.maxEstimatedMinutes)
                     .put("itemKind", view.itemKind?.name),
             )
         }

@@ -2,12 +2,9 @@ package com.example.lifeos.domain
 
 import com.example.lifeos.domain.model.Goal
 import com.example.lifeos.domain.model.GoalPeriod
-import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Project
 import com.example.lifeos.domain.model.Task
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalTime
@@ -44,25 +41,6 @@ class WeeklyGoalPlanningTest {
     }
 
     @Test
-    fun changedCalendarRejectsOldSlotAndOffersAnotherWithinWorkingHours() {
-        val availability = WorkAvailability(mapOf(
-            WorkDay.Exception(monday) to listOf(WorkWindow(9 * 60, 10 * 60)),
-            WorkDay.Exception(monday.plusDays(1)) to emptyList(),
-        ))
-        val limitedGoal = goal.copy(endDate = monday.plusDays(1))
-        val before = summarize(emptyList(), availability, limitedGoal)
-        val chosen = monday.atTime(9, 0)
-        val next = monday.atTime(9, 30)
-        assertEquals(listOf(chosen, next), before.slots)
-        val event = session(4, 9).copy(projectId = null, kind = LifeItemKind.EVENT)
-        val after = summarize(listOf(event), availability, limitedGoal)
-        assertEquals(listOf(next), after.slots)
-        assertFalse(WeeklyGoalPlanning.canSchedule(after, chosen, listOf(event), now, availability))
-        assertTrue(WeeklyGoalPlanning.canSchedule(after, next, listOf(event), now, availability))
-        assertFalse(WeeklyGoalPlanning.canSchedule(after, next, listOf(event), next, availability))
-    }
-
-    @Test
     fun paceIsProratedAcrossRemainingDaysAndRoundsUp() {
         val longGoal = goal.copy(metricTarget = 5, endDate = monday.plusDays(13))
         assertEquals(3, summarize(emptyList(), goal = longGoal).neededThisWeek)
@@ -74,11 +52,10 @@ class WeeklyGoalPlanningTest {
 
     private fun summarize(
         tasks: List<Task>,
-        availability: WorkAvailability = WorkAvailability(),
         goal: Goal = this.goal,
         date: LocalDate = monday,
     ) = WeeklyGoalPlanning.summarize(
-        listOf(goal), listOf(project), tasks, emptyList(), date.atTime(8, 0), availability,
+        listOf(goal), listOf(project), tasks, emptyList(), date.atTime(8, 0),
     ).single()
 
     private fun session(id: Long, hour: Int) = Task(

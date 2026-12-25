@@ -109,8 +109,6 @@ internal fun encodeTaskDraft(draft: TaskEditorDraft): String =
         .put("sharedListId", draft.sharedListId)
         .put("projectId", draft.projectId)
         .put("gtdStatus", draft.gtdStatus.name)
-        .put("blockedByTaskId", draft.blockedByTaskId)
-        .put("additionalPrerequisiteIds", JSONArray(draft.additionalPrerequisiteIds))
         .put("isStarred", draft.isStarred)
         .put("isPrivate", draft.isPrivate)
         .put(
@@ -189,14 +187,6 @@ internal fun decodeTaskDraft(raw: String): TaskEditorDraft? = runCatching {
         sharedListId = if (obj.isNull("sharedListId")) null else obj.optLong("sharedListId"),
         projectId = if (obj.isNull("projectId")) null else obj.optLong("projectId"),
         gtdStatus = GtdStatus.fromStorage(obj.optString("gtdStatus", GtdStatus.INBOX.name)),
-        additionalPrerequisiteIds = obj.optJSONArray("additionalPrerequisiteIds")?.let { ids ->
-            (0 until ids.length()).map { ids.optLong(it) }.filter { it > 0 }.distinct()
-        }.orEmpty(),
-        blockedByTaskId = if (obj.isNull("blockedByTaskId")) {
-            null
-        } else {
-            obj.optLong("blockedByTaskId")
-        },
         isStarred = obj.optBoolean("isStarred", false),
         isPrivate = obj.optBoolean("isPrivate", false),
         subtasks = obj.optJSONArray("subtasks").toSubTasks(),

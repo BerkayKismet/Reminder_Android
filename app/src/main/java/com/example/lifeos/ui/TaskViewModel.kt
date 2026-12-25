@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import com.example.lifeos.domain.TaskFilters
 import com.example.lifeos.domain.TaskTagRules
 import com.example.lifeos.domain.TodayFocusRules
-import com.example.lifeos.domain.DailyCapacityCalculator
 import com.example.lifeos.domain.eventSpans
 import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.HealthHabitContext
@@ -41,7 +40,6 @@ import com.example.lifeos.domain.usecase.GetWeeklyInsightUseCase
 import com.example.lifeos.domain.usecase.MergeTaskTagsUseCase
 import com.example.lifeos.notification.AlarmScheduleResult
 import dagger.hilt.android.lifecycle.HiltViewModel
-import com.example.lifeos.domain.repository.WeeklyDistributionRepository
 import java.io.IOException
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -86,7 +84,6 @@ class TaskViewModel @Inject constructor(
     lifeReviewProgressRepository: LifeReviewProgressRepository,
     weeklyGoalPlanning: WeeklyGoalPlanningUseCase,
     private val savedViewRepository: SavedViewRepository,
-    weeklyDistributionRepository: WeeklyDistributionRepository,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
@@ -107,23 +104,16 @@ class TaskViewModel @Inject constructor(
         val sortOrder: TaskSortOrder = TaskSortOrder.DEFAULT,
         val activeSavedViewId: String? = null,
         val searchQuery: String = "",
-        val pendingBlockedCompletion: Pair<Task, List<Task>>? = null,
         val homeTab: HomeTab = HomeTab.TODAY,
         val pendingOpenToday: Boolean = false,
         val pendingOpenJournal: Boolean = false,
         val pendingOpenFocusTaskId: Long? = null,
         val userMessage: TaskUserMessage? = null,
         val inboxWrite: InboxWriteState = InboxWriteState(),
-        val planDailyCapacityMinutes: Int = DailyCapacityCalculator.DEFAULT_AVAILABLE_MINUTES,
     )
 
     private val plan = TaskPlanState(taskRepository, viewModelScope, LocalDate.now())
-    private val controls = MutableStateFlow(
-        UiControls(
-            planDailyCapacityMinutes = savedStateHandle["planDailyCapacityMinutes"]
-                ?: DailyCapacityCalculator.DEFAULT_AVAILABLE_MINUTES,
-        ),
-    )
+    private val controls = MutableStateFlow(UiControls())
     private val editor = TaskEditorController(
         taskRepository = taskRepository,
         editorDraftRepository = editorDraftRepository,
@@ -139,30 +129,11 @@ class TaskViewModel @Inject constructor(
         taskRepository = taskRepository,
         projectRepository = projectRepository,
         progressRepository = lifeReviewProgressRepository,
-        userPreferencesRepository = userPreferencesRepository,
         getWeeklyInsight = getWeeklyInsightUseCase,
         weeklyGoalPlanning = weeklyGoalPlanning,
         scope = viewModelScope,
         openItemEditor = editor::openLifeReviewItem,
         showUserMessage = ::showUserMessage,
-        applyWriteOutcome = ::applyWriteOutcome,
-    )
-    private val weeklyDistribution = WeeklyDistributionController(
-        taskRepository = taskRepository,
-        userPreferencesRepository = userPreferencesRepository,
-        distributionRepository = weeklyDistributionRepository,
-        scope = viewModelScope,
-        dailyCapacityMinutes = { controls.value.planDailyCapacityMinutes },
-        onApplied = { applyWriteOutcome(taskWrites.weeklyDistributionApplied(it)) },
-    )
-    private val dayRecovery = DayRecoveryController(
-        taskRepository = taskRepository,
-        todayFocusRepository = todayFocusRepository,
-        userPreferencesRepository = userPreferencesRepository,
-        distributionRepository = weeklyDistributionRepository,
-        scope = viewModelScope,
-        dailyCapacityMinutes = { controls.value.planDailyCapacityMinutes },
-        onApplied = { applyWriteOutcome(taskWrites.dayRecoveryApplied(it)) },
     )
     private val selection = TaskSelectionController()
     private val agendaAnchorDate = MutableStateFlow(LocalDate.now())
@@ -203,18 +174,13 @@ class TaskViewModel @Inject constructor(
         taskRepository.observeActiveTasks(),
         userPreferencesRepository.preferencesFlow,
     ) { lists, today, templatesAndViews, activeTasks, preferences ->
-        val openPrerequisites = TodayFocusRules.openPrerequisites(
-            today.hub.todayTasks + today.hub.overdueTasks,
-            activeTasks,
-        )
         TaskFeed(
             lists = lists,
             hub = today.hub,
             focus = TodayFocusState(
                 date = today.date,
-                eligibleTasks = TodayFocusRules.eligibleTasks(today.hub.todayTasks, openPrerequisites),
+                eligibleTasks = TodayFocusRules.eligibleTasks(today.hub.todayTasks),
                 pinnedIds = today.pinnedIds,
-                openPrerequisites = openPrerequisites,
             ),
             templates = templatesAndViews.first,
             activeTasks = activeTasks,
@@ -226,16 +192,12 @@ class TaskViewModel @Inject constructor(
     private data class ControlFeed(
         val controls: UiControls,
         val lifeReview: LifeReviewState,
-        val weeklyDistribution: WeeklyDistributionState?,
-        val dayRecovery: DayRecoveryState?,
         val selection: TaskSelectionState,
     )
 
     private val controlFeed = combine(
         controls,
         lifeReview.state,
-        weeklyDistribution.state,
-        dayRecovery.state,
         selection.state,
         ::ControlFeed,
     )
@@ -248,8 +210,6 @@ class TaskViewModel @Inject constructor(
     ) { ctrl, feed, health, planState ->
         ctrl.controls.toUiState(
             lifeReview = ctrl.lifeReview,
-            weeklyDistribution = ctrl.weeklyDistribution,
-            dayRecovery = ctrl.dayRecovery,
             selection = ctrl.selection,
             lists = feed.lists,
             plan = planState,
@@ -291,8 +251,6 @@ class TaskViewModel @Inject constructor(
 
     private fun UiControls.toUiState(
         lifeReview: LifeReviewState,
-        weeklyDistribution: WeeklyDistributionState?,
-        dayRecovery: DayRecoveryState?,
         selection: TaskSelectionState,
         lists: TaskPlanLists,
         plan: TaskPlanUiState,
@@ -322,7 +280,6 @@ class TaskViewModel @Inject constructor(
         activeSavedViewId = activeSavedViewId,
         searchQuery = searchQuery,
         lifeReview = lifeReview,
-        pendingBlockedCompletion = pendingBlockedCompletion,
         homeTab = homeTab,
         planPane = plan.pane,
         todayHub = todayHub,
@@ -336,10 +293,7 @@ class TaskViewModel @Inject constructor(
         pendingOpenFocusTaskId = pendingOpenFocusTaskId,
         healthHabitContext = healthHabitContext,
         userMessage = userMessage,
-        weeklyDistribution = weeklyDistribution,
-        dayRecovery = dayRecovery,
         inboxWrite = inboxWrite,
-        planDailyCapacityMinutes = planDailyCapacityMinutes,
     )
 
     suspend fun saveVoiceNote(taskId: Long, displayName: String, bytes: ByteArray): Boolean =
@@ -352,20 +306,12 @@ class TaskViewModel @Inject constructor(
             }
             TaskUserAction.AppResumed -> onAppResumed()
             is TaskUserAction.SaveTodayFocus -> saveTodayFocus(action)
-            is TaskUserAction.SplitTaskWork -> launchTaskPlanning(action.onResult) {
-                planTaskWork.split(
-                    action.taskId, action.start, action.count, action.estimatedMinutes, LocalDate.now(),
-                ).takeIf { it.isNotEmpty() }?.let {
-                    TaskWriteOutcome(reloadDates = true, refreshWidget = true)
-                }
-            }
             is TaskUserAction.MutePlanningSuggestion -> launchTaskPlanning(action.onResult) {
                 if (planTaskWork.mute(action.taskId, action.suggestion)) TaskWriteOutcome() else null
             }
             is TaskUserAction.ApplyAlternateTaskTime -> launchTaskPlanning(action.onResult) {
                 val now = LocalDateTime.now(action.task.scheduleZone())
-                val availability = userPreferencesRepository.preferencesFlow.first().workAvailability
-                val move = planTaskWork.applyAlternateSlot(action.task.id, action.slot, now, availability)
+                val move = planTaskWork.applyAlternateSlot(action.task.id, action.slot, now)
                     ?: return@launchTaskPlanning null
                 try {
                     taskWrites.planBlockMoved(move)
@@ -396,9 +342,6 @@ class TaskViewModel @Inject constructor(
             TaskUserAction.ClearNarrowingFilters -> clearNarrowingFilters()
             TaskUserAction.OpenLifeReview -> openLifeReview()
             TaskUserAction.CloseLifeReview -> lifeReview.closeLifeReview()
-            is TaskUserAction.OpenGoalSession -> lifeReview.openGoalSession(action.goalId)
-            TaskUserAction.CloseGoalSession -> lifeReview.closeGoalSession()
-            is TaskUserAction.ScheduleGoalSession -> lifeReview.scheduleGoalSession(action.start)
             TaskUserAction.StartLifeReviewQueue -> lifeReview.setReviewing(true)
             TaskUserAction.ShowLifeReviewReport -> lifeReview.setReviewing(false)
             TaskUserAction.EditLifeReviewItem -> lifeReview.editLifeReviewItem()
@@ -416,8 +359,6 @@ class TaskViewModel @Inject constructor(
             is TaskUserAction.SetSortOrder -> setSortOrder(action.order)
             TaskUserAction.ToggleHideCompleted -> toggleHideCompleted()
             is TaskUserAction.SetPlaceKeyFilter -> setPlaceKeyFilter(action.placeKey)
-            is TaskUserAction.SetMaxEstimatedMinutesFilter ->
-                setMaxEstimatedMinutesFilter(action.minutes)
             is TaskUserAction.SaveCurrentView -> saveCurrentView(action.name)
             is TaskUserAction.ApplySavedView -> applySavedView(action.view)
             is TaskUserAction.DeleteSavedView -> deleteSavedView(action.viewId)
@@ -523,28 +464,11 @@ class TaskViewModel @Inject constructor(
                 taskWrites.updateCompletion(
                     taskId = action.taskId,
                     isCompleted = action.isCompleted,
-                    forceBlocked = action.forceBlocked,
                     completedBy = action.completedBy,
                 )
             }
             is TaskUserAction.LogFocusMinutes -> launchWrite {
                 taskWrites.logFocusMinutes(action.taskId, action.minutes)
-            }
-            TaskUserAction.CancelBlockedCompletion -> controls.update {
-                it.copy(pendingBlockedCompletion = null)
-            }
-            TaskUserAction.ConfirmBlockedCompletion -> {
-                val pending = controls.value.pendingBlockedCompletion
-                controls.update { it.copy(pendingBlockedCompletion = null) }
-                pending?.let { [task, _] ->
-                    launchWrite {
-                        taskWrites.updateCompletion(
-                            taskId = task.id,
-                            isCompleted = true,
-                            forceBlocked = true,
-                        )
-                    }
-                }
             }
             is TaskUserAction.ToggleTaskStarred -> launchWrite {
                 taskWrites.toggleStarred(action.taskId)
@@ -590,34 +514,6 @@ class TaskViewModel @Inject constructor(
             is TaskUserAction.RescheduleTaskThisEvening -> launchWrite {
                 taskWrites.rescheduleThisEvening(action.taskId)
             }
-            is TaskUserAction.SetWorkWindows -> viewModelScope.launch {
-                val saved = try {
-                    userPreferencesRepository.setWorkWindows(action.day, action.windows)
-                    true
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    false
-                }
-                action.onResult(saved)
-            }
-            is TaskUserAction.SetPlanDailyCapacity -> {
-                if (action.minutes in 0..DailyCapacityCalculator.MAX_AVAILABLE_MINUTES) {
-                    savedStateHandle["planDailyCapacityMinutes"] = action.minutes
-                    controls.update { it.copy(planDailyCapacityMinutes = action.minutes) }
-                }
-            }
-            TaskUserAction.OpenWeeklyDistribution -> weeklyDistribution.openWeeklyDistribution()
-            TaskUserAction.CloseWeeklyDistribution -> weeklyDistribution.closeWeeklyDistribution()
-            TaskUserAction.EditWeeklyDistribution -> weeklyDistribution.editWeeklyDistribution()
-            is TaskUserAction.PreviewWeeklyDistribution ->
-                weeklyDistribution.previewWeeklyDistribution(action.selectedIds)
-            TaskUserAction.ApplyWeeklyDistribution -> weeklyDistribution.applyWeeklyDistribution()
-            is TaskUserAction.OpenDayRecovery -> dayRecovery.openDayRecovery(action.date)
-            TaskUserAction.CloseDayRecovery -> dayRecovery.closeDayRecovery()
-            is TaskUserAction.ToggleDayRecoveryTask -> dayRecovery.toggleDayRecoveryTask(action.taskId)
-            TaskUserAction.RefreshDayRecovery -> dayRecovery.refreshDayRecovery()
-            TaskUserAction.ApplyDayRecovery -> dayRecovery.applyDayRecovery()
             TaskUserAction.RescheduleOverdueToToday -> launchWrite {
                 val today = agendaAnchorDate.value
                 bulkWrites.rescheduleMany(
@@ -780,10 +676,6 @@ class TaskViewModel @Inject constructor(
     }
 
     private fun applyWriteOutcome(outcome: TaskWriteOutcome) {
-        outcome.blockedCompletion?.let { pair ->
-            controls.update { it.copy(pendingBlockedCompletion = pair) }
-            return
-        }
         if (outcome.forceManualSort) {
             controls.update { it.copy(sortOrder = TaskSortOrder.MANUAL) }
         }
@@ -934,9 +826,6 @@ class TaskViewModel @Inject constructor(
     private fun setPlaceKeyFilter(placeKey: String?) =
         updateFilters { togglePlaceKey(placeKey) }
 
-    private fun setMaxEstimatedMinutesFilter(minutes: Int?) =
-        updateFilters { toggleMaxEstimatedMinutes(minutes) }
-
     private fun saveCurrentView(name: String) {
         viewModelScope.launch {
             val view = controls.value.filters.toSavedView(name)
@@ -1002,7 +891,6 @@ class TaskViewModel @Inject constructor(
                 openTasks = hub.todayTasks.count { !it.isCompleted },
                 habitsDue = hub.habits.count { it.needsCompletion },
                 overdue = hub.overdueTasks.size,
-                loadMinutes = hub.estimatedLoadMinutes,
             ),
         )
     }

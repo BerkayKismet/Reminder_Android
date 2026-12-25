@@ -15,8 +15,6 @@ object AutoSyncPolicy {
         if (!SyncGate.isEnabled(
                 preferences.syncOptInEnabled,
                 preferences.syncFolderUri,
-                preferences.syncCarrier,
-                preferences.webDavUrl,
             )
         ) {
             return AutoSyncDecision.GATE_CLOSED

@@ -44,26 +44,6 @@ class NowSuggestionRulesTest {
     }
 
     @Test
-    fun prefersShorterEstimateWithinToday() {
-        val longTask = task(
-            id = 1,
-            title = "Uzun",
-            completed = false,
-            estimatedMinutes = 60,
-        )
-        val shortTask = task(
-            id = 2,
-            title = "Kısa",
-            completed = false,
-            estimatedMinutes = 10,
-        )
-        val suggestion = NowSuggestionRules.suggest(
-            TodayHub(todayTasks = listOf(longTask, shortTask)),
-        )
-        assertEquals(2L, (suggestion as NowSuggestion.OpenTask).task.id)
-    }
-
-    @Test
     fun prefersHighEnergyWhenTiedOtherwise() {
         val low = task(
             id = 1,
@@ -120,7 +100,7 @@ class NowSuggestionRulesTest {
         val suggestion = NowSuggestionRules.suggest(
             hub,
             pinnedIds = listOf(99L, pinned.id, secondPin.id),
-            filter = TodayFocusFilter(10, ContextTags.ENERGY_LOW),
+            filter = TodayFocusFilter(ContextTags.ENERGY_LOW),
         )
 
         assertEquals(NowSuggestion.OpenTask(pinned, overdue = false), suggestion)
@@ -133,42 +113,14 @@ class NowSuggestionRulesTest {
         val tooHigh = fit.copy(id = 3, isStarred = true, contextTag = ContextTags.ENERGY_HIGH)
         val hub = TodayHub(todayTasks = listOf(tooHigh, fit), overdueTasks = listOf(tooLong, tooHigh.copy(id = 4)))
 
-        val suggestion = NowSuggestionRules.suggest(hub, filter = TodayFocusFilter(10, ContextTags.ENERGY_LOW))
+        val suggestion = NowSuggestionRules.suggest(hub, filter = TodayFocusFilter(ContextTags.ENERGY_LOW))
 
-        assertEquals(NowSuggestion.OpenTask(fit, overdue = false), suggestion)
-    }
-
-    @Test
-    fun openPrerequisitesBlockOverdueAndPinnedTasksUntilResolved() {
-        val blocker = task(8, "Undated prerequisite", false).copy(date = null)
-        val completed = task(9, "Completed prerequisite", true)
-        val pinned = task(1, "Pinned", false).copy(blockedByTaskId = blocker.id)
-        val overdue = task(2, "Overdue", false)
-            .copy(blockedByTaskId = completed.id, additionalPrerequisiteIds = listOf(blocker.id))
-        val fallback = task(3, "Available", false)
-        val hub = TodayHub(todayTasks = listOf(pinned, fallback), overdueTasks = listOf(overdue))
-        val candidates = hub.todayTasks + hub.overdueTasks
-        val blocked = TodayFocusRules.openPrerequisites(candidates, listOf(blocker, completed))
-        val unlocked = TodayFocusRules.openPrerequisites(candidates, listOf(blocker.copy(isCompleted = true), completed))
-
-        assertEquals(mapOf(pinned.id to listOf(blocker), overdue.id to listOf(blocker)), blocked)
-        assertEquals(
-            NowSuggestion.OpenTask(fallback, overdue = false),
-            NowSuggestionRules.suggest(hub, listOf(pinned.id), openPrerequisites = blocked),
-        )
-        assertEquals(
-            NowSuggestion.OpenTask(pinned, overdue = false),
-            NowSuggestionRules.suggest(hub, listOf(pinned.id), openPrerequisites = unlocked),
-        )
-        assertEquals(
-            NowSuggestion.OpenTask(overdue, overdue = true),
-            NowSuggestionRules.suggest(hub, openPrerequisites = unlocked),
-        )
+        assertEquals(NowSuggestion.OpenTask(tooLong, overdue = true), suggestion)
     }
 
     @Test
     fun noMatchingTaskOffersNextAvailableHabitAndRelaxingFiltersRestoresTask() {
-        val long = task(1, "Long", false, estimatedMinutes = 30)
+        val long = task(1, "Long", false, contextTag = ContextTags.ENERGY_HIGH)
         val habit = task(2, "Next habit", false, kind = LifeItemKind.HABIT)
         val hub = TodayHub(
             todayTasks = listOf(long),
@@ -179,7 +131,7 @@ class NowSuggestionRulesTest {
             ),
         )
 
-        assertEquals(NowSuggestion.ToggleHabit(habit), NowSuggestionRules.suggest(hub, filter = TodayFocusFilter(10)))
+        assertEquals(NowSuggestion.ToggleHabit(habit), NowSuggestionRules.suggest(hub, filter = TodayFocusFilter(ContextTags.ENERGY_LOW)))
         assertEquals(NowSuggestion.OpenTask(long, overdue = false), NowSuggestionRules.suggest(hub))
     }
 

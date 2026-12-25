@@ -5,6 +5,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,13 +18,17 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -33,10 +40,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.example.lifeos.R
@@ -62,11 +74,10 @@ fun BackupScreen(
     versionedBackup: VersionedBackupUiState = VersionedBackupUiState(),
     onVersionedBackupAction: (BackupUserAction) -> Unit = {},
     lastBackupAtEpochMillis: Long? = null,
-    lastSyncAtEpochMillis: Long? = null,
-    lastSyncErrorAtEpochMillis: Long? = null,
     onConfirmRestore: () -> Unit = {},
     onCancelRestore: () -> Unit = {},
     onOpenStorage: () -> Unit = {},
+    syncNeedsAttention: Boolean = false,
     syncContent: @Composable () -> Unit = {},
     deviceCheckContent: @Composable () -> Unit = {},
 ) {
@@ -75,7 +86,12 @@ fun BackupScreen(
         resources = resources,
         lastBackupAtEpochMillis = lastBackupAtEpochMillis,
     )
-    var showExportPassphraseDialog by remember { mutableStateOf(value = false) }
+    var showExportDialog by remember { mutableStateOf(value = false) }
+    var encryptExport by remember { mutableStateOf(value = false) }
+    var versionedExpanded by rememberSaveable { mutableStateOf(value = false) }
+    // Kullanıcı seçim yapmadıysa bozuk bağlantı bölümü açar.
+    var syncExpandedChoice by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var icsExpanded by rememberSaveable { mutableStateOf(value = false) }
     var showVersionedPassphraseDialog by remember { mutableStateOf(value = false) }
     val exportPassphraseState = rememberTextFieldState()
     val exportPassphraseConfirmState = rememberTextFieldState()
@@ -98,6 +114,11 @@ fun BackupScreen(
         if (pendingEncryptedImportUri == null) {
             importPassphraseState.clearText()
         }
+    }
+
+    // Başka cihazdan eklenen kopyalar ekran açılınca görünür.
+    LaunchedEffect(Unit) {
+        onVersionedBackupAction(BackupUserAction.RefreshVersionedBackups)
     }
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -142,37 +163,62 @@ fun BackupScreen(
         }
     }
 
-    if (showExportPassphraseDialog) {
+    if (showExportDialog) {
+        val dismissExport = {
+            showExportDialog = false
+            encryptExport = false
+            exportPassphraseState.clearText()
+            exportPassphraseConfirmState.clearText()
+            exportPassphraseError = null
+        }
         AlertDialog(
-            onDismissRequest = {
-                showExportPassphraseDialog = false
-                exportPassphraseState.clearText()
-                exportPassphraseConfirmState.clearText()
-                exportPassphraseError = null
-            },
-            title = { Text(stringResource(R.string.backup_export_encrypted)) },
+            onDismissRequest = dismissExport,
+            title = { Text(stringResource(R.string.backup_create)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = stringResource(R.string.backup_encrypted_warning),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    OutlinedSecureTextField(
-                        state = exportPassphraseState,
-                        label = { Text(stringResource(R.string.backup_passphrase_label)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        onKeyboardAction = { exportPassphraseError = null },
-                    )
-                    OutlinedSecureTextField(
-                        state = exportPassphraseConfirmState,
-                        label = { Text(stringResource(R.string.backup_passphrase_confirm_label)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        isError = exportPassphraseError != null,
-                        supportingText = exportPassphraseError?.let { message ->
-                            { Text(message) }
-                        },
-                        onKeyboardAction = { exportPassphraseError = null },
-                    )
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .toggleable(
+                                value = encryptExport,
+                                role = Role.Checkbox,
+                                onValueChange = {
+                                    encryptExport = it
+                                    exportPassphraseError = null
+                                },
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Checkbox(checked = encryptExport, onCheckedChange = null)
+                        Text(stringResource(R.string.backup_encrypt_option))
+                    }
+                    if (encryptExport) {
+                        Text(
+                            text = stringResource(R.string.backup_encrypted_warning),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        OutlinedSecureTextField(
+                            state = exportPassphraseState,
+                            label = { Text(stringResource(R.string.backup_passphrase_label)) },
+                            modifier = Modifier.fillMaxWidth(),
+                            onKeyboardAction = { exportPassphraseError = null },
+                        )
+                        OutlinedSecureTextField(
+                            state = exportPassphraseConfirmState,
+                            label = { Text(stringResource(R.string.backup_passphrase_confirm_label)) },
+                            modifier = Modifier.fillMaxWidth(),
+                            isError = exportPassphraseError != null,
+                            supportingText = exportPassphraseError?.let { message ->
+                                { Text(message) }
+                            },
+                            onKeyboardAction = { exportPassphraseError = null },
+                        )
+                    }
                 }
             },
             confirmButton = {
@@ -181,6 +227,10 @@ fun BackupScreen(
                         val passphrase = exportPassphraseState.text.toString()
                         val confirm = exportPassphraseConfirmState.text.toString()
                         when {
+                            !encryptExport -> {
+                                dismissExport()
+                                exportLauncher.launch(BackupFormats.DEFAULT_FILE_NAME)
+                            }
                             passphrase.length < BackupFormats.MIN_PASSPHRASE_LENGTH -> {
                                 exportPassphraseError = passphraseTooShort
                             }
@@ -189,10 +239,7 @@ fun BackupScreen(
                             }
                             else -> {
                                 pendingEncryptedExportPassphrase = passphrase
-                                showExportPassphraseDialog = false
-                                exportPassphraseState.clearText()
-                                exportPassphraseConfirmState.clearText()
-                                exportPassphraseError = null
+                                dismissExport()
                                 exportEncryptedLauncher.launch(BackupFormats.ENCRYPTED_FILE_NAME)
                             }
                         }
@@ -202,14 +249,7 @@ fun BackupScreen(
                 }
             },
             dismissButton = {
-                TextButton(
-                    onClick = {
-                        showExportPassphraseDialog = false
-                        exportPassphraseState.clearText()
-                        exportPassphraseConfirmState.clearText()
-                        exportPassphraseError = null
-                    },
-                ) {
+                TextButton(onClick = dismissExport) {
                     Text(stringResource(R.string.cancel))
                 }
             },
@@ -367,15 +407,6 @@ fun BackupScreen(
         )
     }
 
-    importState.recovery?.let { recovery ->
-        BackupRecoveryDialog(
-            state = recovery,
-            busy = importState.busy,
-            onAction = onVersionedBackupAction,
-            onDismiss = onCancelRestore,
-        )
-    }
-
     importState.preview?.let { preview ->
         val date = preview.exportedAtEpochMillis?.let { DateFormat.getDateTimeInstance().format(Date(it)) }
         AlertDialog(
@@ -431,12 +462,6 @@ fun BackupScreen(
             dismissButton = {
                 Column {
                     TextButton(
-                        onClick = { onVersionedBackupAction(BackupUserAction.StartRecordRecovery) },
-                        enabled = !importState.busy,
-                    ) {
-                        Text(stringResource(R.string.backup_recovery_start))
-                    }
-                    TextButton(
                         onClick = {
                             onCancelRestore()
                             importLauncher.launch(arrayOf(BackupFormats.MIME_TYPE, "text/*"))
@@ -481,99 +506,22 @@ fun BackupScreen(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            deviceCheckContent()
-            Text(
-                text = stringResource(R.string.backup_message),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = stringResource(R.string.backup_guide_title),
-                style = MaterialTheme.typography.titleSmall,
-            )
-            Text(
-                text = stringResource(R.string.backup_guide_step1),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = stringResource(R.string.backup_guide_step2),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = stringResource(R.string.backup_guide_step3),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             Text(
                 text = backupStatus,
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = stringResource(
-                    R.string.data_last_sync,
-                    lastSyncAtEpochMillis?.takeIf { it > 0L }
-                        ?.let { DateFormat.getDateTimeInstance().format(Date(it)) }
-                        ?: stringResource(R.string.data_last_sync_missing),
-                ),
-                style = MaterialTheme.typography.titleSmall,
-            )
-            lastSyncErrorAtEpochMillis?.takeIf { it > 0L }?.let { errorAt ->
-                Text(
-                    text = stringResource(
-                        R.string.data_last_sync_error,
-                        DateFormat.getDateTimeInstance().format(Date(errorAt)),
-                    ),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-            Text(
                 text = stringResource(R.string.backup_update_warning),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedButton(
-                onClick = onOpenStorage,
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium,
-            ) {
-                Text(stringResource(R.string.storage_open))
-            }
             Button(
-                onClick = { exportLauncher.launch(BackupFormats.DEFAULT_FILE_NAME) },
+                onClick = { showExportDialog = true },
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.medium,
             ) {
-                Text(stringResource(R.string.backup_quick_export))
-            }
-            OutlinedButton(
-                onClick = { showExportPassphraseDialog = true },
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium
-            ) {
-                Text(stringResource(R.string.backup_export_encrypted))
-            }
-            OutlinedButton(
-                onClick = { exportIcsLauncher.launch(BackupFormats.ICS_FILE_NAME) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium
-            ) {
-                Text(stringResource(R.string.backup_export_ics))
-            }
-            OutlinedButton(
-                enabled = !importState.busy,
-                onClick = {
-                    importIcsLauncher.launch(
-                        arrayOf(BackupFormats.ICS_MIME_TYPE, "text/calendar", "text/*"),
-                    )
-                },
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium
-            ) {
-                Text(stringResource(R.string.backup_import_ics))
+                Text(stringResource(R.string.backup_create))
             }
             OutlinedButton(
                 enabled = !importState.busy,
@@ -581,7 +529,7 @@ fun BackupScreen(
                     importLauncher.launch(arrayOf(BackupFormats.MIME_TYPE, "text/*"))
                 },
                 modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium
+                shape = MaterialTheme.shapes.medium,
             ) {
                 Text(stringResource(R.string.backup_import))
             }
@@ -589,87 +537,160 @@ fun BackupScreen(
                 Text(stringResource(R.string.backup_restore_busy))
             }
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-            Text(
-                text = stringResource(R.string.backup_versioned_title),
-                style = MaterialTheme.typography.titleSmall,
-            )
-            Text(
-                text = stringResource(R.string.backup_versioned_message),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (versionedBackup.folderUri.isNullOrBlank()) {
-                OutlinedButton(
-                    onClick = { versionedFolderLauncher.launch(null) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium,
-                ) {
-                    Text(stringResource(R.string.backup_versioned_pick_folder))
-                }
-            } else {
+            CollapsibleSection(
+                title = stringResource(R.string.backup_versioned_title),
+                expanded = versionedExpanded,
+                onToggle = { versionedExpanded = !versionedExpanded },
+            ) {
                 Text(
-                    text = stringResource(R.string.backup_versioned_folder_ready),
+                    text = stringResource(R.string.backup_versioned_message),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                OutlinedButton(
-                    enabled = !versionedBackup.busy && !importState.busy,
-                    onClick = { showVersionedPassphraseDialog = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium,
-                ) {
-                    Text(stringResource(R.string.backup_versioned_create))
-                }
-                OutlinedButton(
-                    enabled = !versionedBackup.busy,
-                    onClick = {
-                        onVersionedBackupAction(BackupUserAction.RefreshVersionedBackups)
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium,
-                ) {
-                    Text(stringResource(R.string.backup_versioned_refresh))
-                }
-                TextButton(
-                    onClick = {
-                        onVersionedBackupAction(BackupUserAction.ClearVersionedBackupFolder)
-                    },
-                ) {
-                    Text(stringResource(R.string.backup_versioned_clear_folder))
-                }
-                if (versionedBackup.busy) {
-                    Text(stringResource(R.string.backup_restore_busy))
-                } else if (versionedBackup.copies.isEmpty()) {
+                if (versionedBackup.folderUri.isNullOrBlank()) {
+                    OutlinedButton(
+                        onClick = { versionedFolderLauncher.launch(null) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium,
+                    ) {
+                        Text(stringResource(R.string.backup_versioned_pick_folder))
+                    }
+                } else {
                     Text(
-                        text = stringResource(R.string.backup_versioned_empty),
+                        text = stringResource(R.string.backup_versioned_folder_ready),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                } else {
-                    Text(
-                        text = stringResource(R.string.backup_versioned_list_title),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                    versionedBackup.copies.forEach { copy ->
-                        val label = DateFormat.getDateTimeInstance()
-                            .format(Date(copy.createdAtEpochMillis))
+                    OutlinedButton(
+                        enabled = !versionedBackup.busy && !importState.busy,
+                        onClick = { showVersionedPassphraseDialog = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium,
+                    ) {
+                        Text(stringResource(R.string.backup_versioned_create))
+                    }
+                    TextButton(
+                        onClick = {
+                            onVersionedBackupAction(BackupUserAction.ClearVersionedBackupFolder)
+                        },
+                    ) {
+                        Text(stringResource(R.string.backup_versioned_clear_folder))
+                    }
+                    if (versionedBackup.busy) {
+                        Text(stringResource(R.string.backup_restore_busy))
+                    } else if (versionedBackup.copies.isEmpty()) {
                         Text(
-                            text = stringResource(R.string.backup_versioned_copy_item, label),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(enabled = !importState.busy) {
-                                    onImport(copy.uriString.toUri(), null)
-                                }
-                                .padding(vertical = 10.dp),
+                            text = stringResource(R.string.backup_versioned_empty),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    } else {
+                        Text(
+                            text = stringResource(R.string.backup_versioned_list_title),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                        versionedBackup.copies.forEach { copy ->
+                            val label = DateFormat.getDateTimeInstance()
+                                .format(Date(copy.createdAtEpochMillis))
+                            Text(
+                                text = stringResource(R.string.backup_versioned_copy_item, label),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = !importState.busy) {
+                                        onImport(copy.uriString.toUri(), null)
+                                    }
+                                    .padding(vertical = 10.dp),
+                            )
+                        }
                     }
                 }
             }
+            val syncExpanded = syncExpandedChoice ?: syncNeedsAttention
+            CollapsibleSection(
+                title = stringResource(R.string.settings_sync_opt_in),
+                expanded = syncExpanded,
+                onToggle = { syncExpandedChoice = !syncExpanded },
+            ) {
+                syncContent()
+            }
+            CollapsibleSection(
+                title = stringResource(R.string.backup_ics_section),
+                expanded = icsExpanded,
+                onToggle = { icsExpanded = !icsExpanded },
+            ) {
+                OutlinedButton(
+                    onClick = { exportIcsLauncher.launch(BackupFormats.ICS_FILE_NAME) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                ) {
+                    Text(stringResource(R.string.backup_export_ics))
+                }
+                OutlinedButton(
+                    enabled = !importState.busy,
+                    onClick = {
+                        importIcsLauncher.launch(
+                            arrayOf(BackupFormats.ICS_MIME_TYPE, "text/calendar", "text/*"),
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                ) {
+                    Text(stringResource(R.string.backup_import_ics))
+                }
+            }
 
-            syncContent()
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            deviceCheckContent()
+            OutlinedButton(
+                onClick = onOpenStorage,
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+            ) {
+                Text(stringResource(R.string.storage_open))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CollapsibleSection(
+    title: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val state = stringResource(
+        if (expanded) R.string.section_expanded else R.string.section_collapsed,
+    )
+    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = onToggle)
+                .semantics { stateDescription = state }
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                contentDescription = null,
+            )
+        }
+        if (expanded) {
+            Column(
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                content()
+            }
         }
     }
 }

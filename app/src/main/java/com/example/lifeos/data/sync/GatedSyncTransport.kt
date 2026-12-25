@@ -1,6 +1,5 @@
 package com.example.lifeos.data.sync
 
-import com.example.lifeos.domain.model.SyncCarrier
 import com.example.lifeos.domain.repository.UserPreferencesRepository
 import com.example.lifeos.domain.sync.SyncGate
 import com.example.lifeos.domain.sync.SyncPullResult
@@ -12,58 +11,24 @@ import javax.inject.Singleton
 import kotlinx.coroutines.flow.first
 
 /**
- * Opt-in + seçili taşıyıcı (SAF veya WebDAV) hazır değilse I/O yok.
+ * Opt-in ve eşitleme klasörü hazır değilse I/O yok.
  */
 @Singleton
 class GatedSyncTransport @Inject constructor(
     private val preferencesRepository: UserPreferencesRepository,
     private val userOwnedStorageSyncTransport: UserOwnedStorageSyncTransport,
-    private val webDavSyncTransport: WebDavSyncTransport,
 ) : SyncTransport {
-    override suspend fun isReady(): Boolean {
-        val prefs = preferencesRepository.preferencesFlow.first()
-        if (!SyncGate.isEnabled(
-                prefs.syncOptInEnabled,
-                prefs.syncFolderUri,
-                prefs.syncCarrier,
-                prefs.webDavUrl,
-            )
-        ) {
-            return false
-        }
-        return activeTransport(prefs.syncCarrier).isReady()
-    }
+    override suspend fun isReady(): Boolean =
+        isEnabled() && userOwnedStorageSyncTransport.isReady()
 
-    override suspend fun push(snapshot: SyncSnapshot): SyncResult {
-        val prefs = preferencesRepository.preferencesFlow.first()
-        if (!SyncGate.isEnabled(
-                prefs.syncOptInEnabled,
-                prefs.syncFolderUri,
-                prefs.syncCarrier,
-                prefs.webDavUrl,
-            )
-        ) {
-            return SyncResult.Skipped
-        }
-        return activeTransport(prefs.syncCarrier).push(snapshot)
-    }
+    override suspend fun push(snapshot: SyncSnapshot): SyncResult =
+        if (isEnabled()) userOwnedStorageSyncTransport.push(snapshot) else SyncResult.Skipped
 
-    override suspend fun pull(): SyncPullResult {
-        val prefs = preferencesRepository.preferencesFlow.first()
-        if (!SyncGate.isEnabled(
-                prefs.syncOptInEnabled,
-                prefs.syncFolderUri,
-                prefs.syncCarrier,
-                prefs.webDavUrl,
-            )
-        ) {
-            return SyncPullResult.Skipped
-        }
-        return activeTransport(prefs.syncCarrier).pull()
-    }
+    override suspend fun pull(): SyncPullResult =
+        if (isEnabled()) userOwnedStorageSyncTransport.pull() else SyncPullResult.Skipped
 
-    private fun activeTransport(carrier: SyncCarrier): SyncTransport = when (carrier) {
-        SyncCarrier.SAF -> userOwnedStorageSyncTransport
-        SyncCarrier.WEBDAV -> webDavSyncTransport
+    private suspend fun isEnabled(): Boolean {
+        val prefs = preferencesRepository.preferencesFlow.first()
+        return SyncGate.isEnabled(prefs.syncOptInEnabled, prefs.syncFolderUri)
     }
 }

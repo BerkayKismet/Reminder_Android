@@ -6,18 +6,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -27,11 +22,6 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -46,7 +36,6 @@ import com.example.lifeos.ui.catalog.CatalogUiState
 import com.example.lifeos.ui.components.AgendaSection
 import com.example.lifeos.ui.components.CalendarView
 import com.example.lifeos.ui.components.TaskList
-import com.example.lifeos.ui.components.WeeklyDensityRow
 import java.time.LocalDate
 
 @Composable
@@ -92,45 +81,6 @@ internal fun PlanTabContent(
             }
         }
 
-        var showWorkHours by rememberSaveable { mutableStateOf(false) }
-        var showAvailability by rememberSaveable { mutableStateOf(false) }
-        PlanDailyCapacity(
-            date = uiState.selectedDate,
-            tasks = uiState.activeTasks,
-            availableMinutes = uiState.planDailyCapacityMinutes,
-            workMinutes = uiState.preferences.workAvailability.windowsOn(uiState.selectedDate)?.sumOf { it.minutes },
-            onAvailableMinutesChange = { onAction(TaskUserAction.SetPlanDailyCapacity(it)) },
-            modifier = Modifier.padding(horizontal = 20.dp),
-            trailing = {
-                PlanToolsMenu(
-                    canReplanDay = uiState.selectedDate >= LocalDate.now(),
-                    onReplanDay = { onAction(TaskUserAction.OpenDayRecovery(uiState.selectedDate)) },
-                    onOpenAvailability = { showAvailability = true },
-                    onOpenWorkHours = { showWorkHours = true },
-                )
-            },
-        )
-
-        if (showWorkHours) {
-            WorkAvailabilityDialog(
-                initialDate = uiState.selectedDate,
-                availability = uiState.preferences.workAvailability,
-                onAction = onAction,
-                onClose = { showWorkHours = false },
-            )
-        }
-
-        if (showAvailability) {
-            PlanAvailabilityDialog(
-                initialDate = uiState.selectedDate,
-                workAvailability = uiState.preferences.workAvailability,
-                tasks = uiState.activeTasks,
-                onClose = { showAvailability = false },
-            )
-        }
-
-        uiState.dayRecovery?.let { DayRecoveryDialog(it, onAction) }
-
         when (uiState.planPane) {
             PlanPane.CALENDAR -> {
                 CalendarDestination(
@@ -144,11 +94,6 @@ internal fun PlanTabContent(
                 )
             }
             PlanPane.WEEK -> {
-                WeeklyDensityRow(
-                    tasks = uiState.activeTasks,
-                    anchorDate = uiState.selectedDate,
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                )
                 WeeklySchedule(
                     uiState = uiState,
                     onAction = onAction,
@@ -203,53 +148,6 @@ internal fun PlanTabContent(
                         .padding(horizontal = 20.dp),
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun PlanToolsMenu(
-    canReplanDay: Boolean,
-    onReplanDay: () -> Unit,
-    onOpenAvailability: () -> Unit,
-    onOpenWorkHours: () -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { expanded = true }) {
-            Icon(
-                imageVector = Icons.Default.MoreVert,
-                contentDescription = stringResource(R.string.plan_tools_menu),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            shape = MaterialTheme.shapes.large,
-        ) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.day_recovery_title)) },
-                enabled = canReplanDay,
-                onClick = {
-                    expanded = false
-                    onReplanDay()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.plan_availability_title)) },
-                onClick = {
-                    expanded = false
-                    onOpenAvailability()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.work_availability_title)) },
-                onClick = {
-                    expanded = false
-                    onOpenWorkHours()
-                },
-            )
         }
     }
 }

@@ -2,7 +2,6 @@ package com.example.lifeos.domain
 
 import com.example.lifeos.domain.model.AutoSyncInterval
 import com.example.lifeos.domain.model.CalendarConflictPolicy
-import com.example.lifeos.domain.model.SyncCarrier
 import com.example.lifeos.domain.model.ThemeMode
 import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.domain.repository.UserPreferencesRepository
@@ -18,13 +17,6 @@ internal class FakeUserPreferencesRepository(
 
     override val preferencesFlow: Flow<UserPreferences> = state
 
-    override suspend fun setWorkWindows(day: WorkDay, windows: List<WorkWindow>?) {
-        val rules = current.workAvailability.rules
-        state.value = current.copy(workAvailability = WorkAvailability(
-            if (windows == null) rules - day else rules + (day to windows),
-        ))
-    }
-
     override suspend fun setThemeMode(mode: ThemeMode) = Unit
     override suspend fun setDefaultNotificationTime(time: LocalTime) = Unit
     override suspend fun setDefaultRemindBeforeMinutes(minutes: Int) = Unit
@@ -36,11 +28,8 @@ internal class FakeUserPreferencesRepository(
     override suspend fun setDailyDigestCategorySelected(categoryId: Long, selected: Boolean) = Unit
     override suspend fun setLocationRemindersEnabled(enabled: Boolean) = Unit
     override suspend fun setSyncOptInEnabled(enabled: Boolean) = Unit
-    override suspend fun setSyncCarrier(carrier: SyncCarrier) = Unit
     override suspend fun setSyncFolderUri(uri: String?) = Unit
     override suspend fun setVersionedBackupFolderUri(uri: String?) = Unit
-    override suspend fun setWebDavUrl(url: String?) = Unit
-    override suspend fun setWebDavUsername(username: String?) = Unit
     override suspend fun setLastSyncErrorAtEpochMillis(epochMillis: Long?) = Unit
     override suspend fun setAutoSyncInterval(interval: AutoSyncInterval) = Unit
     override suspend fun setHomeLocation(latitude: Double, longitude: Double) {

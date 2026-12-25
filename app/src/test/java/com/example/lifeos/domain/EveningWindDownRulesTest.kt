@@ -1,5 +1,7 @@
 package com.example.lifeos.domain
 
+import com.example.lifeos.domain.model.DecisionEntry
+import com.example.lifeos.domain.model.DecisionNote
 import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Task
@@ -19,9 +21,10 @@ class EveningWindDownRulesTest {
         val tomorrow = today.plusDays(1)
         val firstEvent = Task(
             id = 10, title = "İlk etkinlik", categoryId = 1, date = tomorrow,
-            kind = LifeItemKind.EVENT, planTime = LocalTime.of(9, 0), blockedByTaskId = 1,
+            kind = LifeItemKind.EVENT, planTime = LocalTime.of(9, 0),
+            decisionNote = DecisionNote(decisions = listOf(DecisionEntry(id = "d", text = "Hazırlık", taskId = 1))),
         )
-        val laterEvent = firstEvent.copy(id = 11, planTime = LocalTime.NOON, blockedByTaskId = 4)
+        val laterEvent = firstEvent.copy(id = 11, planTime = LocalTime.NOON)
         val preparation = Task(id = 1, title = "Hazırlık", categoryId = 1, deadlineDate = tomorrow)
         val followUp = Task(
             id = 2, title = "Yanıtı takip et", categoryId = 1, date = tomorrow, personId = 7,

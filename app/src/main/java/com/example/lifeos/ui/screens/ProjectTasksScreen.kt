@@ -53,8 +53,7 @@ import com.example.lifeos.ui.DecisionNoteSaveStatus
 import com.example.lifeos.domain.model.Project
 import com.example.lifeos.domain.model.ProjectTaskColumn
 import com.example.lifeos.domain.model.Task
-import com.example.lifeos.domain.model.isOpenPrerequisite
-import com.example.lifeos.domain.model.prerequisiteIds
+import com.example.lifeos.domain.model.isOpenWork
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -94,7 +93,6 @@ internal fun ProjectTasksScreen(
     val taskCard: @Composable (Task, Boolean) -> Unit = { task, showColumn ->
         ProjectTaskCard(
             task = task,
-            prerequisites = task.prerequisiteIds.mapNotNull(tasksById::get),
             showColumn = showColumn,
             personName = task.personId?.let(names::get),
             onOpenTask = { onOpenTask(task) },
@@ -279,7 +277,6 @@ internal fun ProjectTasksScreen(
 @Composable
 private fun ProjectTaskCard(
     task: Task,
-    prerequisites: List<Task>,
     showColumn: Boolean,
     personName: String?,
     onOpenTask: () -> Unit,
@@ -295,16 +292,6 @@ private fun ProjectTaskCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(task.title, style = MaterialTheme.typography.titleSmall)
-                if (prerequisites.isNotEmpty()) {
-                    val remaining = prerequisites.filter(Task::isOpenPrerequisite)
-                    Text(
-                        stringResource(R.string.prerequisite_progress, remaining.size, prerequisites.size),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    if (remaining.isNotEmpty()) {
-                        Text(remaining.joinToString("\n") { it.title }, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
                 if (showColumn && column != null) {
                     Text(columnLabel(column), style = MaterialTheme.typography.bodySmall)
                 }

@@ -105,8 +105,6 @@ internal class AddTaskEditorState {
     var selectedSharedListId by mutableStateOf<Long?>(null)
     var selectedProjectId by mutableStateOf<Long?>(null)
     var gtdStatus by mutableStateOf(GtdStatus.INBOX)
-    var blockedByTaskId by mutableStateOf<Long?>(null)
-    var additionalPrerequisiteIds by mutableStateOf(emptyList<Long>())
     var estimatedMinutesText by mutableStateOf("")
     var isStarred by mutableStateOf(value = false)
     var isPrivate by mutableStateOf(value = false)
@@ -116,10 +114,9 @@ internal class AddTaskEditorState {
     /** "Diğer seçenekler" bölümündeki alanlardan biri dolu mu. */
     fun hasDetails(): Boolean = (placeKey != null && (itemKind == LifeItemKind.TASK || itemKind == LifeItemKind.EVENT)) ||
         deadlineDate != null || scheduleZoneId != null || tags.isNotEmpty() || tagDraft.isNotBlank() ||
-        (itemKind != LifeItemKind.EVENT && estimatedMinutesText.isNotBlank()) ||
         subtasks.isNotEmpty() || newSubtaskTitle.isNotBlank() ||
-        selectedPersonId != null || selectedAssetId != null || selectedSharedListId != null ||
-        selectedProjectId != null || blockedByTaskId != null || additionalPrerequisiteIds.isNotEmpty() ||
+        selectedPersonId != null ||
+        selectedProjectId != null ||
         isPrivate
 
     fun applyTemplate(
@@ -196,8 +193,6 @@ internal class AddTaskEditorState {
         selectedSharedListId = draft.sharedListId
         selectedProjectId = draft.projectId
         gtdStatus = draft.gtdStatus
-        blockedByTaskId = draft.blockedByTaskId
-        additionalPrerequisiteIds = draft.additionalPrerequisiteIds
         estimatedMinutesText = draft.estimatedMinutes?.toString().orEmpty()
         isStarred = draft.isStarred
         isPrivate = draft.isPrivate
@@ -243,8 +238,6 @@ internal class AddTaskEditorState {
             sharedListId = selectedSharedListId,
             projectId = selectedProjectId,
             gtdStatus = gtdStatus,
-            blockedByTaskId = blockedByTaskId,
-            additionalPrerequisiteIds = additionalPrerequisiteIds,
             isStarred = isStarred,
             isPrivate = isPrivate,
             subtasks = subtasks,
@@ -363,8 +356,6 @@ internal class AddTaskEditorState {
             sharedListId = LifeLinkRules.resolveSharedListId(itemKind, selectedSharedListId),
             projectId = selectedProjectId,
             gtdStatus = gtdStatus,
-            blockedByTaskId = blockedByTaskId,
-            additionalPrerequisiteIds = additionalPrerequisiteIds,
             estimatedMinutes = if (
                 itemKind == LifeItemKind.NOTE || itemKind == LifeItemKind.REMINDER
             ) {
@@ -501,8 +492,6 @@ internal fun createAddTaskEditorState(
     state.selectedSharedListId = editingTask?.sharedListId
     state.selectedProjectId = editingTask?.projectId
     state.gtdStatus = editingTask?.gtdStatus ?: GtdStatus.INBOX
-    state.blockedByTaskId = editingTask?.blockedByTaskId
-    state.additionalPrerequisiteIds = editingTask?.additionalPrerequisiteIds.orEmpty()
     state.estimatedMinutesText = editingTask?.estimatedMinutes?.toString().orEmpty()
     state.isStarred = editingTask?.isStarred ?: false
     state.isPrivate = editingTask?.isPrivate ?: false

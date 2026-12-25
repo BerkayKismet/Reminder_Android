@@ -414,11 +414,9 @@ class ToggleWidgetItemAction : ActionCallback {
                     return
                 }
                 val completed = !existing.isCompleted
-                // Widget diyalog gösteremez; engelli görevde force ile tamamla.
                 val result = entryPoint.toggleTaskCompletionUseCase()(
                     taskId = itemId,
                     isCompleted = completed,
-                    forceBlocked = true,
                 )
                 entryPoint.taskNotificationCoordinator().syncAfterCompletion(result)
             }

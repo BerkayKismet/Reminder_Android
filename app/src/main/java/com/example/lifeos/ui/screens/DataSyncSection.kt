@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
@@ -18,7 +17,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,13 +29,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.lifeos.R
 import com.example.lifeos.domain.backup.BackupFormats
 import com.example.lifeos.domain.model.AutoSyncInterval
-import com.example.lifeos.domain.model.SyncCarrier
 import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.domain.sync.SyncConflictPreview
 import com.example.lifeos.domain.sync.SyncConnectionIssue
@@ -51,7 +47,6 @@ import java.util.Date
 @Composable
 internal fun DataSyncSection(
     preferences: UserPreferences,
-    hasWebDavPassword: Boolean,
     syncConflictPreview: SyncConflictPreview?,
     syncConnection: SyncConnectionView? = null,
     syncConnectionChecking: Boolean = false,
@@ -144,8 +139,6 @@ internal fun DataSyncSection(
                             SyncPassphraseMode.Pull -> R.string.settings_sync_pull
                             SyncPassphraseMode.AutoSave ->
                                 R.string.settings_auto_sync_passphrase
-                            SyncPassphraseMode.WebDavPassword ->
-                                R.string.settings_webdav_password_save
                         },
                     ),
                 )
@@ -153,28 +146,12 @@ internal fun DataSyncSection(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = stringResource(
-                            if (mode == SyncPassphraseMode.WebDavPassword) {
-                                R.string.settings_webdav_password
-                            } else {
-                                R.string.settings_sync_passphrase_message
-                            },
-                        ),
+                        text = stringResource(R.string.settings_sync_passphrase_message),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     OutlinedSecureTextField(
                         state = syncPassphraseState,
-                        label = {
-                            Text(
-                                stringResource(
-                                    if (mode == SyncPassphraseMode.WebDavPassword) {
-                                        R.string.settings_webdav_password
-                                    } else {
-                                        R.string.backup_passphrase_label
-                                    },
-                                ),
-                            )
-                        },
+                        label = { Text(stringResource(R.string.backup_passphrase_label)) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -192,16 +169,9 @@ internal fun DataSyncSection(
                                 onAction(SettingsUserAction.SyncPullEncrypted(secret))
                             SyncPassphraseMode.AutoSave ->
                                 onAction(SettingsUserAction.SaveAutoSyncPassphrase(secret))
-                            SyncPassphraseMode.WebDavPassword ->
-                                onAction(SettingsUserAction.SaveWebDavPassword(secret))
                         }
                     },
-                    enabled = when (mode) {
-                        SyncPassphraseMode.WebDavPassword ->
-                            syncPassphraseState.text.isNotEmpty()
-                        else ->
-                            syncPassphraseState.text.length >= BackupFormats.MIN_PASSPHRASE_LENGTH
-                    },
+                    enabled = syncPassphraseState.text.length >= BackupFormats.MIN_PASSPHRASE_LENGTH,
                 ) {
                     Text(stringResource(R.string.ok))
                 }
@@ -226,7 +196,7 @@ internal fun DataSyncSection(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.settings_sync_opt_in))
+            Text(stringResource(R.string.settings_sync_enable))
             Text(
                 text = stringResource(R.string.settings_sync_opt_in_hint),
                 fontSize = 12.sp,
@@ -239,56 +209,18 @@ internal fun DataSyncSection(
         )
     }
     if (preferences.syncOptInEnabled) {
-        Text(
-            text = stringResource(R.string.settings_sync_privacy),
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = stringResource(R.string.settings_sync_carrier),
-            fontWeight = FontWeight.Medium,
-            fontSize = 14.sp,
-        )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FilterChip(
-                selected = preferences.syncCarrier == SyncCarrier.SAF,
-                onClick = {
-                    onAction(SettingsUserAction.SetSyncCarrier(SyncCarrier.SAF))
-                },
-                label = { Text(stringResource(R.string.settings_sync_carrier_saf)) },
-            )
-            FilterChip(
-                selected = preferences.syncCarrier == SyncCarrier.WEBDAV,
-                onClick = {
-                    onAction(SettingsUserAction.SetSyncCarrier(SyncCarrier.WEBDAV))
-                },
-                label = { Text(stringResource(R.string.settings_sync_carrier_webdav)) },
-            )
-        }
         SyncConnectionStatusSection(
             preferences = preferences,
             connection = syncConnection,
             checking = syncConnectionChecking,
-            onAction = onAction,
             onRepairSaf = { syncFolderLauncher.launch(null) },
         )
-        when (preferences.syncCarrier) {
-            SyncCarrier.SAF -> SafSyncSection(
-                preferences = preferences,
-                onAction = onAction,
-                onPickSyncFolder = { syncFolderLauncher.launch(null) },
-                onSyncPassphrase = onSyncPassphrase,
-            )
-            SyncCarrier.WEBDAV -> WebDavSyncSection(
-                preferences = preferences,
-                hasWebDavPassword = hasWebDavPassword,
-                onAction = onAction,
-                onSyncPassphrase = onSyncPassphrase,
-            )
-        }
+        SafSyncSection(
+            preferences = preferences,
+            onAction = onAction,
+            onPickSyncFolder = { syncFolderLauncher.launch(null) },
+            onSyncPassphrase = onSyncPassphrase,
+        )
     }
 
 }
@@ -298,7 +230,6 @@ private fun SyncConnectionStatusSection(
     preferences: UserPreferences,
     connection: SyncConnectionView?,
     checking: Boolean,
-    onAction: (SettingsUserAction) -> Unit,
     onRepairSaf: () -> Unit,
 ) {
     Text(
@@ -321,8 +252,6 @@ private fun SyncConnectionStatusSection(
             stringResource(R.string.settings_sync_connection_not_configured)
         SyncConnectionIssue.SAF_PERMISSION_LOST ->
             stringResource(R.string.settings_sync_connection_saf_lost)
-        SyncConnectionIssue.WEBDAV_UNREACHABLE ->
-            stringResource(R.string.settings_sync_connection_webdav_lost)
     }
     Text(
         text = statusText,
@@ -359,32 +288,13 @@ private fun SyncConnectionStatusSection(
             color = MaterialTheme.colorScheme.error,
         )
     }
-    when {
-        connection?.issue == SyncConnectionIssue.SAF_PERMISSION_LOST -> {
-            OutlinedButton(
-                onClick = onRepairSaf,
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium,
-            ) {
-                Text(stringResource(R.string.settings_sync_repair))
-            }
-        }
-        connection?.issue == SyncConnectionIssue.WEBDAV_UNREACHABLE -> {
-            OutlinedButton(
-                onClick = { onAction(SettingsUserAction.CheckSyncConnection) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium,
-            ) {
-                Text(stringResource(R.string.settings_sync_repair))
-            }
-        }
-        preferences.syncOptInEnabled -> {
-            TextButton(
-                onClick = { onAction(SettingsUserAction.CheckSyncConnection) },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.settings_sync_recheck))
-            }
+    if (connection?.issue == SyncConnectionIssue.SAF_PERMISSION_LOST) {
+        OutlinedButton(
+            onClick = onRepairSaf,
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+        ) {
+            Text(stringResource(R.string.settings_sync_repair))
         }
     }
 }
@@ -418,10 +328,8 @@ private fun SafSyncSection(
         Text(stringResource(R.string.settings_sync_pick_folder))
     }
     if (!preferences.syncFolderUri.isNullOrBlank()) {
-        OutlinedButton(
+        TextButton(
             onClick = { onAction(SettingsUserAction.SetSyncFolderUri(null)) },
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
         ) {
             Text(stringResource(R.string.settings_sync_clear_folder))
         }
@@ -438,108 +346,6 @@ private fun SafSyncSection(
             shape = MaterialTheme.shapes.medium,
         ) {
             Text(stringResource(R.string.settings_sync_pull))
-        }
-        AutoSyncIntervalSection(
-            preferences = preferences,
-            onAction = onAction,
-            onSyncPassphrase = onSyncPassphrase,
-        )
-    }
-}
-
-@Composable
-private fun WebDavSyncSection(
-    preferences: UserPreferences,
-    hasWebDavPassword: Boolean,
-    onAction: (SettingsUserAction) -> Unit,
-    onSyncPassphrase: (SyncPassphraseMode) -> Unit,
-) {
-    var urlDraft by remember(preferences.webDavUrl) {
-        mutableStateOf(preferences.webDavUrl.orEmpty())
-    }
-    var usernameDraft by remember(preferences.webDavUsername) {
-        mutableStateOf(preferences.webDavUsername.orEmpty())
-    }
-    OutlinedTextField(
-        value = urlDraft,
-        onValueChange = { urlDraft = it },
-        label = { Text(stringResource(R.string.settings_webdav_url)) },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-    )
-    OutlinedButton(
-        onClick = {
-            onAction(SettingsUserAction.SetWebDavUrl(urlDraft.trim().takeIf { it.isNotEmpty() }))
-        },
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-    ) {
-        Text(stringResource(R.string.save))
-    }
-    OutlinedTextField(
-        value = usernameDraft,
-        onValueChange = { usernameDraft = it },
-        label = { Text(stringResource(R.string.settings_webdav_username)) },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-    )
-    OutlinedButton(
-        onClick = {
-            onAction(
-                SettingsUserAction.SetWebDavUsername(
-                    usernameDraft.trim().takeIf { it.isNotEmpty() },
-                ),
-            )
-        },
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-    ) {
-        Text(stringResource(R.string.save))
-    }
-    OutlinedButton(
-        onClick = { onSyncPassphrase(SyncPassphraseMode.WebDavPassword) },
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-    ) {
-        Text(stringResource(R.string.settings_webdav_password_save))
-    }
-    if (hasWebDavPassword) {
-        TextButton(
-            onClick = { onAction(SettingsUserAction.ClearWebDavPassword) },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.settings_webdav_password_clear))
-        }
-    }
-    val webDavReady = !preferences.webDavUrl.isNullOrBlank() &&
-        !preferences.webDavUsername.isNullOrBlank() &&
-        hasWebDavPassword
-    Text(
-        text = stringResource(
-            if (webDavReady) {
-                R.string.settings_webdav_ready
-            } else {
-                R.string.settings_webdav_not_ready
-            },
-        ),
-        fontSize = 12.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    if (webDavReady) {
-        OutlinedButton(
-            onClick = { onSyncPassphrase(SyncPassphraseMode.Push) },
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-        ) {
-            Text(stringResource(R.string.settings_sync_push_webdav))
-        }
-        OutlinedButton(
-            onClick = { onSyncPassphrase(SyncPassphraseMode.Pull) },
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-        ) {
-            Text(stringResource(R.string.settings_sync_pull_webdav))
         }
         AutoSyncIntervalSection(
             preferences = preferences,
@@ -604,7 +410,7 @@ private fun AutoSyncIntervalSection(
             onClick = { onAction(SettingsUserAction.ClearAutoSyncPassphrase) },
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(stringResource(R.string.settings_auto_sync_passphrase_cleared))
+            Text(stringResource(R.string.settings_auto_sync_passphrase_clear))
         }
     }
 }

@@ -1,6 +1,5 @@
 package com.example.lifeos.ui.screens
 
-import com.example.lifeos.domain.WorkAvailability
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,7 +32,6 @@ import com.example.lifeos.R
 import com.example.lifeos.domain.GlobalSearchHit
 import com.example.lifeos.domain.GlobalSearchHitType
 import com.example.lifeos.domain.GlobalSearchMatcher
-import com.example.lifeos.domain.PlanInterval
 import com.example.lifeos.domain.SearchQuestion
 import com.example.lifeos.domain.SearchQuestionRules
 import com.example.lifeos.domain.SearchMoveCommandRules
@@ -49,9 +47,7 @@ fun SearchScreen(
     onHit: (GlobalSearchHit) -> Unit,
     tasks: List<Task>,
     people: List<Person>,
-    workAvailability: WorkAvailability = WorkAvailability(),
     onOpenWaitingTask: (Task) -> Unit,
-    onOpenSlot: (PlanInterval, Int) -> Unit,
     projectTitles: Map<Long, String>,
     snackbarHostState: SnackbarHostState,
     onMove: (PlanBlockMove) -> Unit,
@@ -103,8 +99,6 @@ fun SearchScreen(
                     when (question) {
                         is SearchQuestion.Waiting ->
                             WaitingQuestionResults(question, tasks, people, onOpenWaitingTask)
-                        is SearchQuestion.Availability ->
-                            AvailabilityQuestionResults(question, tasks, onOpenSlot, workAvailability)
                     }
                 }
                 return@Column

@@ -32,7 +32,6 @@ import com.example.lifeos.domain.usecase.PlanBlockMove
 import com.example.lifeos.domain.usecase.PromoteNoteToTaskUseCase
 import com.example.lifeos.domain.usecase.RescheduleTaskDateUseCase
 import com.example.lifeos.domain.usecase.SeriesEditConflict
-import com.example.lifeos.domain.usecase.TaskPrerequisiteCycle
 import com.example.lifeos.domain.usecase.ToggleCompletionResult
 import com.example.lifeos.domain.usecase.ToggleSubTaskUseCase
 import com.example.lifeos.domain.usecase.ToggleTaskCompletionUseCase
@@ -57,7 +56,6 @@ data class TaskWriteOutcome(
     val refreshWidget: Boolean = false,
     val syncGeofences: Boolean = false,
     val selectDate: LocalDate? = null,
-    val blockedCompletion: Pair<Task, List<Task>>? = null,
     val exitSelection: Boolean = false,
     /** T10: kısmi hatada seçimde kalacak kimlikler ([exitSelection] yerine). */
     val retainSelectionIds: Set<Long>? = null,
@@ -212,8 +210,6 @@ class TaskWrites @Inject constructor(
                 syncGeofences = true,
                 createdTaskId = taskId,
             )
-        } catch (cycle: TaskPrerequisiteCycle) {
-            TaskWriteOutcome(message = TaskUserMessage.PrerequisiteCycle(cycle.taskTitle, cycle.prerequisiteTitle))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Throwable) {
@@ -250,14 +246,7 @@ class TaskWrites @Inject constructor(
                     // The persisted record is still available for the next alarm sync.
                 }
             }
-            return if (failure is TaskPrerequisiteCycle) {
-                TaskWriteOutcome(
-                    message = TaskUserMessage.PrerequisiteCycle(failure.taskTitle, failure.prerequisiteTitle),
-                    syncGeofences = form.seriesScope == null,
-                )
-            } else {
-                TaskWriteOutcome(message = TaskUserMessage.TaskUpdateFailed)
-            }
+            return TaskWriteOutcome(message = TaskUserMessage.TaskUpdateFailed)
         }
 
         val message = try {
@@ -286,14 +275,12 @@ class TaskWrites @Inject constructor(
     suspend fun updateCompletion(
         taskId: Long,
         isCompleted: Boolean,
-        forceBlocked: Boolean,
         completedBy: String? = null,
     ): TaskWriteOutcome {
         val before = if (isCompleted) taskRepository.getTaskById(taskId) else null
         val result = toggleTaskCompletionUseCase(
             taskId = taskId,
             isCompleted = isCompleted,
-            forceBlocked = forceBlocked,
             completedBy = completedBy,
         )
         return completionOutcome(before, result, isCompleted)
@@ -315,7 +302,7 @@ class TaskWrites @Inject constructor(
 
         val result = move.completion
         return try {
-            if (move.previous.isCompleted != result.isCompleted || result.isBlocked || result.reopenConflict) {
+            if (move.previous.isCompleted != result.isCompleted || result.reopenConflict) {
                 completionOutcome(move.previous, result, column == ProjectTaskColumn.DONE)
             } else {
                 if (move.cancelFollowUp) schedule.cancel(taskId)
@@ -337,9 +324,6 @@ class TaskWrites @Inject constructor(
         result: ToggleCompletionResult,
         isCompleted: Boolean,
     ): TaskWriteOutcome {
-        if (result.isBlocked && (result.task != null)) {
-            return TaskWriteOutcome(blockedCompletion = result.task to result.blockingTasks)
-        }
         if (result.reopenConflict) return TaskWriteOutcome(message = TaskUserMessage.RepeatReopenConflict)
         schedule.syncCompletionResult(result)
         if (isCompleted && result.isCompleted && (before != null) && !before.isCompleted) {
@@ -384,21 +368,6 @@ class TaskWrites @Inject constructor(
         )
     }
 
-    fun weeklyDistributionApplied(tasks: List<Task>): TaskWriteOutcome =
-        planPlacementsApplied(tasks, TaskUserMessage.WeeklyDistributionApplied(tasks.size))
-
-    fun dayRecoveryApplied(tasks: List<Task>): TaskWriteOutcome =
-        planPlacementsApplied(tasks, TaskUserMessage.DayRecoveryApplied(tasks.size))
-
-    private fun planPlacementsApplied(tasks: List<Task>, message: TaskUserMessage): TaskWriteOutcome {
-        schedule.resyncAfterReschedule(tasks)
-        return TaskWriteOutcome(
-            message = message,
-            reloadDates = true,
-            refreshWidget = true,
-            syncGeofences = true,
-        )
-    }
 
     suspend fun movePlanBlock(
         taskId: Long,
@@ -481,7 +450,6 @@ class TaskWrites @Inject constructor(
             message = TaskUserMessage.FocusTimeLogged(
                 sessionMinutes = minutes,
                 totalLoggedMinutes = total,
-                estimatedMinutes = task.estimatedMinutes,
             ),
             refreshWidget = true,
         )
@@ -500,9 +468,6 @@ class TaskWrites @Inject constructor(
     ): TaskWriteOutcome {
         val result = toggleSubTaskUseCase(taskId, subTaskId, isCompleted)
         val task = result.task ?: return TaskWriteOutcome()
-        if (result.isBlocked) {
-            return TaskWriteOutcome(blockedCompletion = task to result.blockingTasks)
-        }
         val completion = result.completion ?: return TaskWriteOutcome()
         if (completion.reopenConflict) return TaskWriteOutcome(message = TaskUserMessage.RepeatReopenConflict)
         schedule.syncCompletionResult(completion)
@@ -743,7 +708,6 @@ class TaskWrites @Inject constructor(
                 val outcome = updateCompletion(
                     taskId = completion.id,
                     isCompleted = false,
-                    forceBlocked = true,
                 )
                 undoStore.clear()
                 outcome.copy(message = outcome.message ?: TaskUserMessage.TaskRestored)

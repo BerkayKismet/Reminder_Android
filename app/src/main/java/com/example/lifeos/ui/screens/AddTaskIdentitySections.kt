@@ -250,13 +250,11 @@ internal fun AddTaskDurationField(state: AddTaskEditorState) {
         value = state.estimatedMinutesText,
         onValueChange = { input ->
             val digits = input.filter(Char::isDigit)
-            if (state.itemKind != LifeItemKind.EVENT) {
-                state.estimatedMinutesText = digits.take(3)
-            } else if (digits.isEmpty() || digits.toIntOrNull() != null) {
+            if (digits.isEmpty() || digits.toIntOrNull() != null) {
                 state.estimatedMinutesText = digits
             }
         },
-        label = { Text(stringResource(R.string.estimated_minutes_label)) },
+        label = { Text(stringResource(R.string.event_duration_label)) },
         singleLine = true,
         modifier = Modifier
             .fillMaxWidth()

@@ -1,7 +1,6 @@
 package com.example.lifeos.ui.screens
 
 import androidx.compose.runtime.mutableLongStateOf
-import com.example.lifeos.domain.WorkAvailability
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,8 +22,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.lifeos.R
-import com.example.lifeos.domain.PlanAvailabilityFinder
-import com.example.lifeos.domain.PlanInterval
 import com.example.lifeos.domain.SearchQuestion
 import com.example.lifeos.domain.SearchQuestionRules
 import com.example.lifeos.domain.model.Person
@@ -92,51 +89,6 @@ internal fun WaitingQuestionResults(
 }
 
 @Composable
-internal fun AvailabilityQuestionResults(
-    question: SearchQuestion.Availability,
-    tasks: List<Task>,
-    onOpenSlot: (PlanInterval, Int) -> Unit,
-    workAvailability: WorkAvailability,
-) {
-    var epochDay by rememberSaveable { mutableLongStateOf(question.date.toEpochDay()) }
-    var duration by rememberSaveable { mutableStateOf(question.minutes.toString()) }
-    val date = LocalDate.ofEpochDay(epochDay)
-    val minutes = duration.toIntOrNull()?.takeIf { it in 1..SearchQuestionRules.MAX_DURATION_MINUTES }
-    val intervals = remember(tasks, date, minutes, workAvailability) {
-        minutes?.let { PlanAvailabilityFinder.forDay(tasks, date, it, 0, 0, workAvailability).availableIntervals }.orEmpty()
-    }
-    val locale = LocalConfiguration.current.locales[0]
-    val timeFormat = remember(locale) { DateTimeFormatter.ofPattern("HH:mm", locale) }
-
-    LazyColumn {
-        item {
-            QuestionControls(R.string.plan_availability_slots) {
-                QuestionDateField(R.string.plan_availability_date, date) { epochDay = it.toEpochDay() }
-                AvailabilityMinutesField(R.string.plan_availability_duration, duration, minutes == null) {
-                    duration = it
-                }
-            }
-        }
-        if (minutes == null) {
-            item { QuestionMessage(R.string.search_question_invalid_duration) }
-        } else {
-            if (intervals.isEmpty()) item { QuestionMessage(R.string.plan_availability_no_slots) }
-            items(intervals, key = { it.start.toString() }) { interval ->
-                TextButton(
-                    onClick = { onOpenSlot(interval, minutes) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        stringResource(R.string.search_question_open_slot, interval.display(timeFormat)),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun QuestionControls(title: Int, content: @Composable () -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -160,7 +112,7 @@ private fun QuestionDateField(label: Int, date: LocalDate, onDateChange: (LocalD
         Text(stringResource(label, date.format(format)))
     }
     if (picking) {
-        PlanAvailabilityDatePicker(
+        AppDatePicker(
             date = date,
             onDateChange = {
                 onDateChange(it)
