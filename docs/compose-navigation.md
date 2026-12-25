@@ -1,6 +1,6 @@
 # Compose ve navigasyon
 
-- Navigation 3, `Navigator` ve SaveableState + ViewModelStore entry decorator’larıyla Bugün, Plan, Alanlar ve Daha fazla sekmelerinin geri yığınlarını ayrı tutar.
+- Navigation 3, `Navigator` ve SaveableState + ViewModelStore entry decorator’larıyla Bugün, Plan ve Yaşam sekmelerinin geri yığınlarını ayrı tutar.
 
 ## UDF + MVVM (`ui/`)
 

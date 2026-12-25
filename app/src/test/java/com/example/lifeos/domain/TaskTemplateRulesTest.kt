@@ -89,18 +89,6 @@ class TaskTemplateRulesTest {
         )
     }
 
-    @Test
-    fun reorderByIdsRequiresExactIdSet() {
-        val a = sample(id = "a")
-        val b = sample(id = "b")
-        assertEquals(
-            listOf(b, a),
-            TaskTemplateRules.reorderByIds(listOf(a, b), listOf("b", "a")),
-        )
-        assertNull(TaskTemplateRules.reorderByIds(listOf(a, b), listOf("a")))
-        assertNull(TaskTemplateRules.reorderByIds(listOf(a, b), listOf("a", "x")))
-    }
-
     private fun sample(
         id: String = "id",
         name: String = "Şablon",

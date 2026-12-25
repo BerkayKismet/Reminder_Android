@@ -1,24 +1,18 @@
 package com.example.lifeos.ui.navigation
 
 import androidx.navigation3.runtime.NavKey
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
 
 /**
  * Google multiple-back-stacks tarifindeki Navigator.
  * Navigasyon olaylarını [NavigationState] üzerinde uygular.
  */
 class Navigator(val state: NavigationState) {
-    private val _reselectEvents = MutableSharedFlow<NavKey>(extraBufferCapacity = 1)
-    val reselectEvents = _reselectEvents.asSharedFlow()
-
     fun navigate(route: NavKey) {
         val topLevel = route as? AppRoute
         if ((topLevel != null) && (topLevel in TopLevelRoutes)) {
             if (topLevel == state.topLevelRoute) {
                 // Sekme yeniden seçildi: stack köküne in
                 popToRoot(topLevel)
-                _reselectEvents.tryEmit(topLevel)
             } else {
                 state.topLevelRoute = topLevel
             }

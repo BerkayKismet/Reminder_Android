@@ -19,17 +19,12 @@ class FakePersonRepository : PersonRepository {
     override fun observeActivePeople(): Flow<List<Person>> =
         MutableStateFlow(people.filter { !it.isArchived }.sortedBy { it.displayName })
 
-    override fun observeAllPeople(): Flow<List<Person>> = flow
-
     override suspend fun getAllPeople(): List<Person> = people.toList()
 
     override suspend fun getPersonById(id: Long): Person? = people.find { it.id == id }
 
     override suspend fun getPeopleByImportBatchId(batchId: String): List<Person> =
         people.filter { it.importBatchId == batchId }
-
-    override suspend fun getPersonByContactsLookupKey(lookupKey: String): Person? =
-        people.find { it.contactsLookupKey == lookupKey }
 
     override suspend fun insertPerson(person: Person): Long {
         val id = if (person.id == 0L) nextId++ else person.id

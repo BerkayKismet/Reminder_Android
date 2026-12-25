@@ -21,17 +21,11 @@ class DefaultGoalRepository @Inject constructor(
     override fun observeActiveGoals(): Flow<List<Goal>> =
         goalDao.observeActiveGoals().map { entities -> entities.map { it.toDomain() } }
 
-    override fun observeAllGoals(): Flow<List<Goal>> =
-        goalDao.observeAllGoals().map { entities -> entities.map { it.toDomain() } }
-
     override suspend fun getAllGoals(): List<Goal> =
         goalDao.getAllGoals().map { it.toDomain() }
 
     override suspend fun getGoalById(id: Long): Goal? =
         goalDao.getGoalById(id)?.toDomain()
-
-    override suspend fun getGoalsByCategoryId(categoryId: Long): List<Goal> =
-        goalDao.getGoalsByCategoryId(categoryId).map { it.toDomain() }
 
     override suspend fun insertGoal(goal: Goal): Long =
         goalDao.insertGoal(goal.toEntity())
@@ -49,9 +43,6 @@ class DefaultGoalRepository @Inject constructor(
 
     override suspend fun archiveGoal(id: Long, archived: Boolean) =
         goalDao.updateArchived(id, archived)
-
-    override suspend fun deleteGoal(goal: Goal) =
-        goalDao.deleteGoal(goal.toEntity())
 
     override suspend fun replaceAllGoals(goals: List<Goal>) {
         goalDao.deleteAllGoals()

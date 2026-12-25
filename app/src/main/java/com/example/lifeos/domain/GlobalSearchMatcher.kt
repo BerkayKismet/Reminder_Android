@@ -4,7 +4,6 @@ import com.example.lifeos.domain.model.Asset
 import com.example.lifeos.domain.model.Attachment
 import com.example.lifeos.domain.model.Category
 import com.example.lifeos.domain.model.Goal
-import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.Person
 import com.example.lifeos.domain.model.Place
 import com.example.lifeos.domain.model.Project
@@ -42,102 +41,6 @@ data class CommandPaletteItem(
 object GlobalSearchMatcher {
     /** Arama ekranında ilk sayfa; kalanlar «Daha fazla» ile açılır (T8). */
     const val INITIAL_VISIBLE_HITS = 12
-
-    fun matchTasks(
-        query: String,
-        tasks: Collection<Task>,
-        peopleById: Map<Long, Person> = emptyMap(),
-        assetsById: Map<Long, Asset> = emptyMap(),
-        categoriesById: Map<Long, Category> = emptyMap(),
-        sharedListsById: Map<Long, SharedList> = emptyMap(),
-        limit: Int = Int.MAX_VALUE,
-    ): List<GlobalSearchHit> =
-        rankedTasks(query, tasks, peopleById, assetsById, categoriesById, sharedListsById)
-            .take(limit)
-            .map { it.hit }
-
-    fun matchSubtasks(
-        query: String,
-        tasks: Collection<Task>,
-        limit: Int = Int.MAX_VALUE,
-    ): List<GlobalSearchHit> =
-        rankedSubtasks(query, tasks).take(limit).map { it.hit }
-
-    fun matchPeople(
-        query: String,
-        people: Collection<Person>,
-        limit: Int = Int.MAX_VALUE,
-    ): List<GlobalSearchHit> =
-        rankedPeople(query, people).take(limit).map { it.hit }
-
-    fun matchAssets(
-        query: String,
-        assets: Collection<Asset>,
-        limit: Int = Int.MAX_VALUE,
-    ): List<GlobalSearchHit> =
-        rankedAssets(query, assets).take(limit).map { it.hit }
-
-    fun matchProjects(
-        query: String,
-        projects: Collection<Project>,
-        categoriesById: Map<Long, Category> = emptyMap(),
-        limit: Int = Int.MAX_VALUE,
-    ): List<GlobalSearchHit> =
-        rankedProjects(query, projects, categoriesById).take(limit).map { it.hit }
-
-    fun matchGoals(
-        query: String,
-        goals: Collection<Goal>,
-        categoriesById: Map<Long, Category> = emptyMap(),
-        limit: Int = Int.MAX_VALUE,
-    ): List<GlobalSearchHit> =
-        rankedGoals(query, goals, categoriesById).take(limit).map { it.hit }
-
-    fun matchCategories(
-        query: String,
-        categories: Collection<Category>,
-        limit: Int = Int.MAX_VALUE,
-    ): List<GlobalSearchHit> =
-        rankedCategories(query, categories).take(limit).map { it.hit }
-
-    fun matchPlaces(
-        query: String,
-        places: Collection<Place>,
-        limit: Int = Int.MAX_VALUE,
-    ): List<GlobalSearchHit> =
-        rankedPlaces(query, places).take(limit).map { it.hit }
-
-    fun matchSharedLists(
-        query: String,
-        sharedLists: Collection<SharedList>,
-        limit: Int = Int.MAX_VALUE,
-    ): List<GlobalSearchHit> =
-        rankedSharedLists(query, sharedLists).take(limit).map { it.hit }
-
-    fun matchAttachments(
-        query: String,
-        attachments: Collection<Attachment>,
-        tasksById: Map<Long, Task> = emptyMap(),
-        peopleById: Map<Long, Person> = emptyMap(),
-        assetsById: Map<Long, Asset> = emptyMap(),
-        projectsById: Map<Long, Project> = emptyMap(),
-        limit: Int = Int.MAX_VALUE,
-    ): List<GlobalSearchHit> =
-        rankedAttachments(
-            query = query,
-            attachments = attachments,
-            tasksById = tasksById,
-            peopleById = peopleById,
-            assetsById = assetsById,
-            projectsById = projectsById,
-        ).take(limit).map { it.hit }
-
-    fun matchCommands(
-        query: String,
-        commands: Collection<CommandPaletteItem>,
-        limit: Int = Int.MAX_VALUE,
-    ): List<GlobalSearchHit> =
-        rankedCommands(query, commands).take(limit).map { it.hit }
 
     fun searchAll(
         query: String,
@@ -472,7 +375,3 @@ object GlobalSearchMatcher {
         }
     }
 }
-
-/** GTD: tarihli NEXT/WAITING = scheduled yüzeyi (ayrı enum yok). */
-fun Task.isGtdScheduled(): Boolean =
-    date != null && (gtdStatus == GtdStatus.NEXT || gtdStatus == GtdStatus.WAITING)

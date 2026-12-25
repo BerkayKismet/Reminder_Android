@@ -30,14 +30,6 @@ class DailyDigestCalculatorTest {
             .toInstant()
             .toEpochMilli()
         assertEquals(expected, trigger)
-        assertEquals(
-            LocalDate.of(2026, 3, 10),
-            DailyDigestCalculator.nextOccurrenceDate(
-                digestTime = LocalTime.of(8, 0),
-                zoneId = zone,
-                nowEpochMilli = now,
-            ),
-        )
     }
 
     @Test
@@ -60,14 +52,6 @@ class DailyDigestCalculatorTest {
             .toInstant()
             .toEpochMilli()
         assertEquals(expected, trigger)
-        assertEquals(
-            LocalDate.of(2026, 3, 11),
-            DailyDigestCalculator.nextOccurrenceDate(
-                digestTime = LocalTime.of(8, 0),
-                zoneId = zone,
-                nowEpochMilli = now,
-            ),
-        )
     }
 
     @Test

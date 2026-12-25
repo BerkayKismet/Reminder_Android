@@ -23,7 +23,6 @@ class TaskWriteGuardsTest {
             TaskWriteOutcome(
                 message = TaskUserMessage.TaskUpdateFailed,
                 reloadDates = true,
-                refreshStats = true,
                 refreshWidget = true,
                 syncGeofences = true,
             ),

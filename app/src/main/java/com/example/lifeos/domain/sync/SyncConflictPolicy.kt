@@ -39,14 +39,3 @@ object SyncConflictResolver {
         }
     }
 }
-
-/** Sync kapsamı — bildirim runtime / alarm kuyruğu dışarıda. */
-enum class SyncEntityScope {
-    CATEGORIES,
-    PEOPLE,
-    ASSETS,
-    SHARED_LISTS,
-    TASKS,
-    HABIT_LOGS,
-    USER_PREFERENCES_SUBSET,
-}

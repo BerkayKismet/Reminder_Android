@@ -21,9 +21,6 @@ class DefaultAssetRepository @Inject constructor(
     override fun observeActiveAssets(): Flow<List<Asset>> =
         assetDao.observeActiveAssets().map { entities -> entities.map { it.toDomain() } }
 
-    override fun observeAllAssets(): Flow<List<Asset>> =
-        assetDao.observeAllAssets().map { entities -> entities.map { it.toDomain() } }
-
     override suspend fun getAllAssets(): List<Asset> =
         assetDao.getAllAssets().map { it.toDomain() }
 
@@ -51,9 +48,6 @@ class DefaultAssetRepository @Inject constructor(
 
     override suspend fun archiveAsset(id: Long, archived: Boolean) =
         assetDao.updateArchived(id, archived)
-
-    override suspend fun deleteAsset(asset: Asset) =
-        assetDao.deleteAsset(asset.toEntity())
 
     override suspend fun replaceAllAssets(assets: List<Asset>) {
         assetDao.deleteAllAssets()

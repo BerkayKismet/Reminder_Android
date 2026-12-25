@@ -14,8 +14,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,7 +33,6 @@ import com.example.lifeos.R
 import com.example.lifeos.domain.LifeLinkRules
 import com.example.lifeos.domain.model.Asset
 import com.example.lifeos.domain.model.Category
-import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Person
 import com.example.lifeos.domain.model.Project
@@ -207,30 +204,6 @@ internal fun AddTaskPlanningSection(
     linkableTasks: List<Task>,
     editingTaskId: Long?,
 ) {
-    Text(
-        text = stringResource(R.string.gtd_picker_label),
-        fontSize = 16.sp,
-        fontWeight = FontWeight.Medium,
-        modifier = Modifier.padding(bottom = 8.dp),
-    )
-    LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.padding(bottom = 8.dp),
-    ) {
-        items(GtdStatus.entries) { status ->
-            FilterChip(
-                selected = state.gtdStatus == status,
-                onClick = { state.gtdStatus = status },
-                label = { Text(gtdLabel(status)) },
-            )
-        }
-    }
-    Text(
-        text = stringResource(R.string.gtd_scheduled_hint),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(bottom = 16.dp),
-    )
     if (projects.isNotEmpty()) {
         LinkedEntityPicker(
             title = stringResource(R.string.project_picker_label),
@@ -298,51 +271,6 @@ internal fun AddTaskPlanningSection(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun gtdLabel(status: GtdStatus): String {
-    return stringResource(
-        when (status) {
-            GtdStatus.INBOX -> R.string.gtd_inbox
-            GtdStatus.NEXT -> R.string.gtd_next
-            GtdStatus.WAITING -> R.string.gtd_waiting
-            GtdStatus.SOMEDAY -> R.string.gtd_someday
-        },
-    )
-}
-
-@Composable
-internal fun AddTaskStarRow(
-    isStarred: Boolean,
-    onToggle: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .clickable(onClick = onToggle)
-            .padding(vertical = 4.dp)
-            .padding(bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onToggle) {
-            Icon(
-                imageVector = if (isStarred) Icons.Filled.Star else Icons.Filled.StarBorder,
-                contentDescription = stringResource(R.string.star_task_cd),
-                tint = if (isStarred) {
-                    MaterialTheme.colorScheme.tertiary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
-        }
-        Text(
-            text = stringResource(if (isStarred) R.string.unstar_task else R.string.star_task),
-            modifier = Modifier.weight(1f),
-            fontSize = 16.sp,
-        )
     }
 }
 

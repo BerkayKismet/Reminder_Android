@@ -12,11 +12,14 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -32,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.lifeos.R
 import com.example.lifeos.domain.TaskTagRules
-import com.example.lifeos.domain.model.ContextTags
 import com.example.lifeos.domain.model.ContextTriggerType
 import com.example.lifeos.domain.model.HabitUnit
 import com.example.lifeos.domain.model.LifeItemKind
@@ -212,6 +214,21 @@ internal fun AddTaskTitleFields(state: AddTaskEditorState) {
         value = state.taskItem,
         onValueChange = { state.taskItem = it },
         label = { Text(stringResource(R.string.task_item_label)) },
+        trailingIcon = {
+            IconToggleButton(checked = state.isStarred, onCheckedChange = { state.isStarred = it }) {
+                Icon(
+                    imageVector = if (state.isStarred) Icons.Filled.Star else Icons.Filled.StarBorder,
+                    contentDescription = stringResource(
+                        if (state.isStarred) R.string.unstar_task else R.string.star_task,
+                    ),
+                    tint = if (state.isStarred) {
+                        MaterialTheme.colorScheme.tertiary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+        },
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 12.dp),
@@ -245,43 +262,6 @@ internal fun AddTaskDurationField(state: AddTaskEditorState) {
             .fillMaxWidth()
             .padding(bottom = 12.dp),
     )
-}
-
-@Composable
-internal fun AddTaskEffortSection(state: AddTaskEditorState) {
-    if (state.itemKind != LifeItemKind.EVENT) AddTaskDurationField(state)
-    Text(
-        text = stringResource(R.string.energy_label),
-        fontSize = 14.sp,
-        fontWeight = FontWeight.Medium,
-        modifier = Modifier.padding(bottom = 8.dp),
-    )
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.padding(bottom = 16.dp),
-    ) {
-        FilterChip(
-            selected = state.contextTag == null,
-            onClick = { state.contextTag = null },
-            label = { Text(stringResource(R.string.energy_none)) },
-        )
-        FilterChip(
-            selected = state.contextTag == ContextTags.ENERGY_LOW,
-            onClick = { state.contextTag = ContextTags.ENERGY_LOW },
-            label = { Text(stringResource(R.string.energy_low)) },
-        )
-        FilterChip(
-            selected = state.contextTag == ContextTags.ENERGY_MEDIUM,
-            onClick = { state.contextTag = ContextTags.ENERGY_MEDIUM },
-            label = { Text(stringResource(R.string.energy_medium)) },
-        )
-        FilterChip(
-            selected = state.contextTag == ContextTags.ENERGY_HIGH,
-            onClick = { state.contextTag = ContextTags.ENERGY_HIGH },
-            label = { Text(stringResource(R.string.energy_high)) },
-        )
-    }
 }
 
 @Composable

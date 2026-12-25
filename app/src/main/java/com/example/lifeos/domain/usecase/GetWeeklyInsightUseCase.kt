@@ -1,5 +1,6 @@
 package com.example.lifeos.domain.usecase
 
+import com.example.lifeos.domain.TaskStatsCalculator
 import com.example.lifeos.domain.WeeklyInsight
 import com.example.lifeos.domain.WeeklyInsightCalculator
 import com.example.lifeos.domain.repository.TaskRepository
@@ -8,7 +9,6 @@ import javax.inject.Inject
 
 class GetWeeklyInsightUseCase @Inject constructor(
     private val taskRepository: TaskRepository,
-    private val getTaskStatsUseCase: GetTaskStatsUseCase,
 ) {
     suspend operator fun invoke(today: LocalDate = LocalDate.now()): WeeklyInsight {
         val weekStart = today.minusDays(6)
@@ -23,11 +23,11 @@ class GetWeeklyInsightUseCase @Inject constructor(
             val date = task.date ?: return@filter false
             !task.isCompleted && !task.isArchived && date.isBefore(today)
         }
-        val stats = getTaskStatsUseCase(today)
+        val completedDates = taskRepository.getCompletedDates(today).toSet()
         return WeeklyInsightCalculator.summarize(
             weekTasks = weekTasks,
             overdueTasks = overdueTasks,
-            habitStreakDays = stats.streakDays,
+            habitStreakDays = TaskStatsCalculator.streakDays(completedDates, today),
             today = today,
         )
     }

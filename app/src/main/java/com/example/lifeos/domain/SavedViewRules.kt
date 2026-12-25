@@ -147,21 +147,6 @@ object SavedViewRules {
         return true
     }
 
-    fun sameCriteria(a: SavedView, b: SavedView): Boolean {
-        return a.categoryIds == b.categoryIds &&
-            TaskTagRules.normalizeList(a.tags.toList()).toSet() ==
-            TaskTagRules.normalizeList(b.tags.toList()).toSet() &&
-            a.projectId == b.projectId &&
-            a.gtdStatus == b.gtdStatus &&
-            a.showStarredOnly == b.showStarredOnly &&
-            a.showArchivedOnly == b.showArchivedOnly &&
-            a.openOnly == b.openOnly &&
-            normalizePlaceKey(a.placeKey) == normalizePlaceKey(b.placeKey) &&
-            normalizeMaxMinutes(a.maxEstimatedMinutes) ==
-            normalizeMaxMinutes(b.maxEstimatedMinutes) &&
-            a.itemKind == b.itemKind
-    }
-
     fun upsert(existing: List<SavedView>, view: SavedView): List<SavedView> {
         val without = existing.filterNot { it.id == view.id }
         val next = without + view

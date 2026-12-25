@@ -27,6 +27,7 @@ data class MoreScreenNavigation(
     val onOpenSettings: () -> Unit,
     val onOpenBackup: () -> Unit,
     val onOpenTrash: () -> Unit = {},
+    val onOpenNotebooks: () -> Unit = {},
     val onOpenTemplates: () -> Unit = {},
     val onOpenCategories: () -> Unit,
     val onOpenPeople: () -> Unit,

@@ -88,7 +88,6 @@ class GetHealthHabitContextUseCaseTest {
         override suspend fun setVersionedBackupFolderUri(uri: String?) = Unit
         override suspend fun setWebDavUrl(url: String?) = Unit
         override suspend fun setWebDavUsername(username: String?) = Unit
-        override suspend fun setLastG1SyncAtEpochMillis(epochMillis: Long?) = Unit
         override suspend fun setLastSyncErrorAtEpochMillis(epochMillis: Long?) = Unit
         override suspend fun setAutoSyncInterval(
             interval: com.example.lifeos.domain.model.AutoSyncInterval,
@@ -104,8 +103,6 @@ class GetHealthHabitContextUseCaseTest {
         override suspend fun setHealthConnectEnabled(enabled: Boolean) {
             state.value = state.value.copy(healthConnectEnabled = enabled)
         }
-        override suspend fun setMoreFavorites(tools: List<com.example.lifeos.domain.model.MoreTool>) = Unit
-        override suspend fun setTodaySectionOrder(sections: List<com.example.lifeos.domain.model.TodaySection>) = Unit
         override suspend fun setLastBackupAtEpochMillis(epochMillis: Long?) = Unit
         override suspend fun setBackupReminderMutedUntilEpochMillis(epochMillis: Long?) = Unit
         override suspend fun setEveningWindDownDismissedEpochDay(epochDay: Long?) = Unit

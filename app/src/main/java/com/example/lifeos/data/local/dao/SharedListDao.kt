@@ -1,7 +1,6 @@
 package com.example.lifeos.data.local.dao
 
 import androidx.room.Dao
-import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -14,9 +13,6 @@ import kotlinx.coroutines.flow.Flow
 interface SharedListDao {
     @Query("SELECT * FROM shared_lists WHERE isArchived = 0 ORDER BY displayName ASC")
     fun observeActiveSharedLists(): Flow<List<SharedListEntity>>
-
-    @Query("SELECT * FROM shared_lists ORDER BY displayName ASC")
-    fun observeAllSharedLists(): Flow<List<SharedListEntity>>
 
     @Query("SELECT * FROM shared_lists ORDER BY displayName ASC")
     suspend fun getAllSharedLists(): List<SharedListEntity>
@@ -81,9 +77,6 @@ interface SharedListDao {
 
     @Query("UPDATE shared_lists SET isArchived = :archived WHERE id = :id")
     suspend fun updateArchived(id: Long, archived: Boolean)
-
-    @Delete
-    suspend fun deleteSharedList(list: SharedListEntity)
 
     @Query("DELETE FROM shared_lists")
     suspend fun deleteAllSharedLists()

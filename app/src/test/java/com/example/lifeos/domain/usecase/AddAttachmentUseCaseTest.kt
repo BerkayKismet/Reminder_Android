@@ -118,15 +118,6 @@ class AddAttachmentUseCaseTest {
         override fun observeForTask(taskId: Long): Flow<List<Attachment>> =
             flowOf(attachments.filter { it.taskId == taskId })
 
-        override fun observeForPerson(personId: Long): Flow<List<Attachment>> =
-            flowOf(attachments.filter { it.personId == personId })
-
-        override fun observeForAsset(assetId: Long): Flow<List<Attachment>> =
-            flowOf(attachments.filter { it.assetId == assetId })
-
-        override fun observeForProject(projectId: Long): Flow<List<Attachment>> =
-            flowOf(attachments.filter { it.projectId == projectId })
-
         override fun observeAllAttachments(): Flow<List<Attachment>> = flowOf(attachments.toList())
 
         override suspend fun getAllAttachments(): List<Attachment> = attachments.toList()
@@ -147,10 +138,6 @@ class AddAttachmentUseCaseTest {
         override suspend fun replaceAllAttachments(attachments: List<Attachment>) {
             this.attachments.clear()
             this.attachments.addAll(attachments)
-        }
-
-        override suspend fun clearTaskLinks(taskId: Long) {
-            attachments.removeAll { it.taskId == taskId }
         }
 
         override suspend fun clearPersonLinks(personId: Long) {

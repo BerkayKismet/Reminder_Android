@@ -25,15 +25,8 @@ class DefaultExpenseRepository @Inject constructor(
     override suspend fun getAllLogs(): List<ExpenseLog> =
         expenseLogDao.getAllLogs().map { it.toDomain() }
 
-    override suspend fun getLogById(id: Long): ExpenseLog? =
-        expenseLogDao.getLogById(id)?.toDomain()
-
     override suspend fun insertLog(log: ExpenseLog): Long =
         expenseLogDao.insertLog(log.toEntity())
-
-    override suspend fun deleteLog(log: ExpenseLog) {
-        expenseLogDao.deleteLog(log.toEntity())
-    }
 
     override suspend fun replaceAllLogs(logs: List<ExpenseLog>) {
         expenseLogDao.deleteAllLogs()

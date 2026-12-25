@@ -86,7 +86,7 @@ data class Task(
     val sharedListId: Long? = null,
     /** Opsiyonel proje bağı (Faz H). */
     val projectId: Long? = null,
-    /** GTD durumu; scheduled ayrı enum değil ([com.example.lifeos.domain.isGtdScheduled]). */
+    /** GTD durumu; scheduled ayrı enum değil. */
     val gtdStatus: GtdStatus = GtdStatus.INBOX,
     /** Bu görev tamamlanmadan önce bitmesi gereken görev (tek FK). */
     val blockedByTaskId: Long? = null,

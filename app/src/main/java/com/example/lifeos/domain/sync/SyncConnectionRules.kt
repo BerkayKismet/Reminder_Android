@@ -86,12 +86,6 @@ object SyncConnectionRules {
         }
     }
 
-    fun timestampsAfterSyncSuccess(nowEpochMillis: Long): SyncConnectionTimestamps =
-        SyncConnectionTimestamps(
-            lastSuccessAtEpochMillis = nowEpochMillis.coerceAtLeast(1L),
-            lastErrorAtEpochMillis = null,
-        )
-
     fun timestampsAfterSyncFailure(
         lastSuccessAtEpochMillis: Long?,
         nowEpochMillis: Long,

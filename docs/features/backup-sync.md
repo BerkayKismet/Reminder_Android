@@ -4,9 +4,9 @@
 
 ## Veri yönetimi
 
-- **Veri yönetimi** Bugün, Ayarlar ve Daha fazla’dan açılır. Yerel yedek ve son başarılı eşitleme tarihleri ayrı görünür. Bağlantı ayarları eşitleme açıldığında gösterilir.
+- **Veri yönetimi** Bugün, dan Ayarlar’dan açılır. Yerel yedek ve son başarılı eşitleme tarihleri ayrı görünür. Bağlantı ayarları eşitleme açıldığında gösterilir.
 - Yedek ekranı 3 adımlık rehber; aile panosu sync/push sınırını açık yazar
-- Daha fazla’da **yedek** öne alındı; Bugün’de 14 günden eski/yok hatırlatması
+- da’da **yedek** öne alındı; Bugün’de 14 günden eski/yok hatırlatması
 - Yedek nagsi: **3 gün ertele** / **30 gün sorma**; yedek alınca susturma kalkar
 
 ## Yedekleme ve eşitleme

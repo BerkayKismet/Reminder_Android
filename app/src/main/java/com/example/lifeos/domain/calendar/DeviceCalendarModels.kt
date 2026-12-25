@@ -31,6 +31,4 @@ object DeviceCalendarUids {
         val raw = uid.removePrefix("task-").removeSuffix(SUFFIX)
         return raw.toLongOrNull()
     }
-
-    fun isAppOwned(uid: String?): Boolean = taskIdOrNull(uid) != null
 }

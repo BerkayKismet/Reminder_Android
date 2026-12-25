@@ -99,8 +99,6 @@ class FinanceViewModelTest {
         override fun observeRecent(limit: Int): Flow<List<ExpenseLog>> = flowOf(emptyList())
         override fun observeBetween(from: LocalDate, to: LocalDate): Flow<List<ExpenseLog>> = flowOf(emptyList())
         override suspend fun getAllLogs() = logs.toList()
-        override suspend fun getLogById(id: Long): ExpenseLog? = null
-        override suspend fun deleteLog(log: ExpenseLog) = Unit
         override suspend fun replaceAllLogs(logs: List<ExpenseLog>) = Unit
     }
 

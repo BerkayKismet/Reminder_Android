@@ -23,9 +23,6 @@ class DefaultJournalRepository @Inject constructor(
     override fun observeEntryForDate(date: LocalDate): Flow<JournalEntry?> =
         journalEntryDao.observeEntryForDate(date).map { it?.toDomain() }
 
-    override fun observeRecentEntries(limit: Int): Flow<List<JournalEntry>> =
-        journalEntryDao.observeRecentEntries(limit).map { list -> list.map { it.toDomain() } }
-
     override suspend fun getAllEntries(): List<JournalEntry> =
         journalEntryDao.getAllEntries().map { it.toDomain() }
 
@@ -54,10 +51,6 @@ class DefaultJournalRepository @Inject constructor(
             entry.copy(id = stored.id, createdAt = stored.createdAt, textRevisions = revisions).toEntity(),
         )
         stored.id
-    }
-
-    override suspend fun deleteEntry(entry: JournalEntry) {
-        journalEntryDao.deleteEntry(entry.toEntity())
     }
 
     override suspend fun replaceAllEntries(entries: List<JournalEntry>) {

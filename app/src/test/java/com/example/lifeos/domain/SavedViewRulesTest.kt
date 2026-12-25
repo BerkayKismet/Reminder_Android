@@ -1,7 +1,5 @@
 package com.example.lifeos.domain
 
-import com.example.lifeos.domain.model.GtdStatus
-import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.SavedPlaceKeys
 import com.example.lifeos.domain.model.Task
 import org.junit.Assert.assertEquals
@@ -119,19 +117,6 @@ class SavedViewRulesTest {
         assertEquals(SavedViewRules.MAX_VIEWS, capped.size)
         assertEquals("overflow", capped.last().id)
         assertFalse(capped.any { it.id == "id1" })
-    }
-
-    @Test
-    fun sameCriteria_ignoresNameAndId() {
-        val a = SavedViewRules.capture(
-            name = "Bir",
-            gtdStatus = GtdStatus.NEXT,
-            itemKind = LifeItemKind.TASK,
-            id = "1",
-        )!!
-        val b = a.copy(id = "2", name = "İki")
-        assertTrue(SavedViewRules.sameCriteria(a, b))
-        assertFalse(SavedViewRules.sameCriteria(a, a.copy(openOnly = true)))
     }
 
     private fun task(

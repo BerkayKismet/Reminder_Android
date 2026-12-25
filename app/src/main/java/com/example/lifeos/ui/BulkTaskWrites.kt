@@ -38,7 +38,6 @@ class BulkTaskWrites @Inject constructor(
         return TaskWriteOutcome(
             exitSelection = true,
             reloadDates = createdSuccessor,
-            refreshStats = true,
             refreshWidget = true,
             blockedCompletion = blocked,
             syncGeofences = true,
@@ -66,7 +65,6 @@ class BulkTaskWrites @Inject constructor(
             },
             exitSelection = true,
             reloadDates = true,
-            refreshStats = true,
             refreshWidget = true,
             syncGeofences = true,
         )
@@ -244,7 +242,6 @@ class BulkTaskWrites @Inject constructor(
                 message = message,
                 exitSelection = true,
                 reloadDates = true,
-                refreshStats = true,
                 refreshWidget = true,
                 syncGeofences = syncAlarms,
             )
@@ -252,7 +249,6 @@ class BulkTaskWrites @Inject constructor(
                 message = message,
                 retainSelectionIds = selection.ids,
                 reloadDates = result.hasSuccess,
-                refreshStats = result.hasSuccess,
                 refreshWidget = result.hasSuccess,
                 syncGeofences = syncAlarms && result.hasSuccess,
             )

@@ -87,7 +87,4 @@ object SearchTextRules {
         }
         return bestQuality(fields, needle)
     }
-
-    fun hitMatchQuality(title: String, subtitle: String?, needle: String): MatchQuality =
-        bestQuality(listOf(title, subtitle), needle)
 }

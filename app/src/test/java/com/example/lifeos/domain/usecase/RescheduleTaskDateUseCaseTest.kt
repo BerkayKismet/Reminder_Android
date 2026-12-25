@@ -43,7 +43,7 @@ class RescheduleTaskDateUseCaseTest {
     }
 
     @Test
-    fun toTomorrow_movesDateAndIncrementsCount() = runBlocking {
+    fun reschedule_movesDateAndIncrementsCount() = runBlocking {
         val tasks = FakeTaskRepository()
         val task = tasks.insertTask(
             Task(
@@ -55,7 +55,7 @@ class RescheduleTaskDateUseCaseTest {
         )
         val useCase = RescheduleTaskDateUseCase(tasks)
 
-        val updated = useCase.toTomorrow(task.id, today)
+        val updated = useCase(task.id, today.plusDays(1))
 
         assertEquals(today.plusDays(1), updated?.date)
         assertEquals(2, updated?.rescheduleCount)
@@ -85,33 +85,6 @@ class RescheduleTaskDateUseCaseTest {
     }
 
     @Test
-    fun toToday_setsToday() = runBlocking {
-        val tasks = FakeTaskRepository()
-        val task = tasks.insertTask(
-            Task(title = "Gecikmiş", date = today.minusDays(3), categoryId = 1L),
-        )
-        val useCase = RescheduleTaskDateUseCase(tasks)
-
-        val updated = useCase.toToday(task.id, today)
-
-        assertEquals(today, updated?.date)
-        assertEquals(1, updated?.rescheduleCount)
-    }
-
-    @Test
-    fun shiftByDays_addsToCurrentDate() = runBlocking {
-        val tasks = FakeTaskRepository()
-        val task = tasks.insertTask(
-            Task(title = "Kaydır", date = today, categoryId = 1L),
-        )
-        val useCase = RescheduleTaskDateUseCase(tasks)
-
-        val updated = useCase.shiftByDays(task.id, 3)
-
-        assertEquals(today.plusDays(3), updated?.date)
-    }
-
-    @Test
     fun sameDate_isNoOpWithoutIncrement() = runBlocking {
         val tasks = FakeTaskRepository()
         val task = tasks.insertTask(
@@ -124,7 +97,7 @@ class RescheduleTaskDateUseCaseTest {
         )
         val useCase = RescheduleTaskDateUseCase(tasks)
 
-        val updated = useCase.toToday(task.id, today)
+        val updated = useCase(task.id, today)
 
         assertEquals(today, updated?.date)
         assertEquals(4, updated?.rescheduleCount)
@@ -146,8 +119,8 @@ class RescheduleTaskDateUseCaseTest {
         )
         val useCase = RescheduleTaskDateUseCase(tasks)
 
-        assertNull(useCase.toTomorrow(done.id, today))
-        assertNull(useCase.toTomorrow(habit.id, today))
+        assertNull(useCase(done.id, today.plusDays(1)))
+        assertNull(useCase(habit.id, today.plusDays(1)))
     }
 
     @Test

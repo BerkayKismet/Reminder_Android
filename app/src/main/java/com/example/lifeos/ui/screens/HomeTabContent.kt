@@ -1,5 +1,7 @@
 package com.example.lifeos.ui.screens
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -12,7 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_MEDIUM_LOWER_BOUND
@@ -27,7 +28,6 @@ import com.example.lifeos.ui.catalog.CatalogUserAction
 import com.example.lifeos.ui.components.ArchiveFilterRow
 import com.example.lifeos.ui.components.CategoryFilterRow
 import com.example.lifeos.ui.components.DurationFilterRow
-import com.example.lifeos.ui.components.GtdFilterRow
 import com.example.lifeos.ui.components.LifeAreasSection
 import com.example.lifeos.ui.components.MergeTagsDialog
 import com.example.lifeos.ui.components.PlaceFilterRow
@@ -40,6 +40,7 @@ import com.example.lifeos.ui.components.TagFilterRow
 import com.example.lifeos.ui.components.TodayHubSection
 import com.example.lifeos.ui.journal.JournalUserAction
 import com.example.lifeos.ui.navigation.HomeScreenNavigation
+import com.example.lifeos.ui.navigation.MoreScreenNavigation
 import com.example.lifeos.ui.settings.SettingsUserAction
 import java.time.LocalDate
 
@@ -129,7 +130,6 @@ internal fun HomeSearchAndFilters(
         // Etkin bir filtre kapalı bölümde gizli kalmasın.
         val moreActive = filters.placeKey != null ||
             filters.maxEstimatedMinutes != null ||
-            filters.gtdStatus != null ||
             filters.starredOnly ||
             filters.archivedOnly
         if (!moreActive) {
@@ -150,10 +150,6 @@ internal fun HomeSearchAndFilters(
                 onSelected = {
                     onAction(TaskUserAction.SetMaxEstimatedMinutesFilter(it))
                 },
-            )
-            GtdFilterRow(
-                selected = filters.gtdStatus,
-                onSelected = { onAction(TaskUserAction.SetGtdStatusFilter(it)) },
             )
             StarredFilterRow(
                 showStarredOnly = filters.starredOnly,
@@ -178,25 +174,12 @@ internal fun HomeTodayContent(
     onSettingsAction: (SettingsUserAction) -> Unit,
     onCatalogAction: (CatalogUserAction) -> Unit,
     onJournalAction: (JournalUserAction) -> Unit,
-    onOpenNotebooks: (() -> Unit)?,
 ) {
-    val insight = uiState.weeklyInsight
-    val resources = LocalResources.current
     val hasUndatedInbox = remember(uiState.todayHub.undatedInbox) {
         UndatedInboxRules.processingQueue(uiState.todayHub.undatedInbox).isNotEmpty()
     }
     TodayHubSection(
         hub = uiState.todayHub,
-        sectionOrder = uiState.preferences.todaySectionOrder,
-        planningContent = {
-            if (!uiState.selectionMode) {
-                TodayTaskPlanningSuggestion(
-                    tasks = uiState.activeTasks,
-                    workAvailability = uiState.preferences.workAvailability,
-                    onAction = onAction,
-                )
-            }
-        },
         onProcessUndatedInbox = if (!hasUndatedInbox) null else {
             {
                 onAction(TaskUserAction.ResetInboxWrite)
@@ -255,9 +238,6 @@ internal fun HomeTodayContent(
         onPromoteNote = { noteId ->
             onAction(TaskUserAction.PromoteNoteToTask(noteId))
         },
-        onApplyRoutine = { slot ->
-            onAction(TaskUserAction.ApplyRoutine(slot))
-        },
         onMarkPersonContacted = { personId ->
             onCatalogAction(CatalogUserAction.MarkPersonContacted(personId))
         },
@@ -270,23 +250,6 @@ internal fun HomeTodayContent(
         },
         onOpenJournal = {
             onJournalAction(JournalUserAction.Show)
-        },
-        onOpenNotebooks = onOpenNotebooks,
-        onOpenLifeReview = { onAction(TaskUserAction.OpenLifeReview) },
-        weeklyInsightTitle = stringResource(R.string.weekly_insight_title),
-        weeklyInsightBody = stringResource(
-            R.string.weekly_insight_body,
-            insight.completedCount,
-            insight.openCount,
-            insight.overdueCount,
-            insight.habitStreakDays,
-        ),
-        rescheduleLines = insight.topRescheduled.map { item ->
-            resources.getString(
-                R.string.reschedule_insight_item,
-                item.title,
-                item.rescheduleCount,
-            )
         },
         healthHabitContext = uiState.healthHabitContext,
         onOpenBackup = navigation.onOpenBackup,
@@ -306,7 +269,6 @@ internal fun HomeTodayContent(
                 SettingsUserAction.MuteBackupReminder(BackupFreshness.MUTE_DAYS),
             )
         },
-        onOpenPlaceOuting = { dialogs.showPlaceOuting = true },
         showEveningWindDownCard = EveningWindDownRules.shouldOffer(
             hasOpenWork = uiState.todayHub.overdueTasks.any { !it.isCompleted } ||
                 uiState.todayHub.todayTasks.any { !it.isCompleted } ||
@@ -326,20 +288,30 @@ internal fun HomeAreasContent(
     uiState: TaskUiState,
     catalog: CatalogUiState,
     navigation: HomeScreenNavigation,
+    moreNavigation: MoreScreenNavigation?,
+    onSettingsAction: (SettingsUserAction) -> Unit,
 ) {
-    LifeAreasSection(
-        categories = catalog.categories,
-        tasks = uiState.activeTasks,
-        projects = catalog.projects,
-        goals = catalog.goals,
-        habitCompletions = catalog.habitCompletions,
-        onManageAreas = navigation.onOpenCategories,
-        onTaskClick = navigation.onOpenEditTask,
-        onOpenGoals = navigation.onOpenGoals,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp),
-    )
+    val areas: @Composable () -> Unit = {
+        LifeAreasSection(
+            categories = catalog.categories,
+            tasks = uiState.activeTasks,
+            projects = catalog.projects,
+            goals = catalog.goals,
+            habitCompletions = catalog.habitCompletions,
+            onManageAreas = navigation.onOpenCategories,
+            onTaskClick = navigation.onOpenEditTask,
+            onOpenGoals = navigation.onOpenGoals,
+        )
+    }
+    if (moreNavigation == null) {
+        areas()
+    } else {
+        LifeHubContent(
+            navigation = moreNavigation,
+            lastBackupAtEpochMillis = uiState.preferences.lastBackupAtEpochMillis,
+            areas = areas,
+        )
+    }
 }
 
 @Composable
@@ -351,13 +323,23 @@ internal fun HomeCalendarContent(
 ) {
     val useTwoPaneCalendar = currentWindowAdaptiveInfoV2().windowSizeClass
         .isWidthAtLeastBreakpoint(WIDTH_DP_MEDIUM_LOWER_BOUND)
-    PlanTabContent(
-        uiState = uiState,
-        catalog = catalog,
-        onAction = onAction,
-        onOpenEditTask = navigation.onOpenEditTask,
-        onOpenFocus = navigation.onOpenFocus,
-        useTwoPaneCalendar = useTwoPaneCalendar,
-        modifier = Modifier.fillMaxWidth(),
-    )
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (!uiState.selectionMode) {
+            TodayTaskPlanningSuggestion(
+                tasks = uiState.activeTasks,
+                workAvailability = uiState.preferences.workAvailability,
+                onAction = onAction,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+        }
+        PlanTabContent(
+            uiState = uiState,
+            catalog = catalog,
+            onAction = onAction,
+            onOpenEditTask = navigation.onOpenEditTask,
+            onOpenFocus = navigation.onOpenFocus,
+            useTwoPaneCalendar = useTwoPaneCalendar,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }

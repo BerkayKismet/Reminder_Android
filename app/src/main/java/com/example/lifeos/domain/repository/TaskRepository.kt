@@ -42,12 +42,7 @@ interface TaskRepository {
     suspend fun getRepeatingSeriesAnchors(): List<Task>
     suspend fun hasOccurrence(seriesId: Long, date: LocalDate): Boolean
     suspend fun assignSeriesId(taskId: Long, seriesId: Long)
-    suspend fun countTasksOn(date: LocalDate): Int
-    suspend fun countCompletedOn(date: LocalDate): Int
-    suspend fun countTasksBetween(from: LocalDate, to: LocalDate): Int
-    suspend fun countCompletedBetween(from: LocalDate, to: LocalDate): Int
     suspend fun getCompletedDates(until: LocalDate): List<LocalDate>
-    suspend fun getTasksByPersonId(personId: Long): List<Task>
     suspend fun getTasksByAssetId(assetId: Long): List<Task>
     suspend fun getTasksBySharedListId(sharedListId: Long): List<Task>
     suspend fun getTasksByProjectId(projectId: Long): List<Task>

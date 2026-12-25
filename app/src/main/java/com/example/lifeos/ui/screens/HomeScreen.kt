@@ -34,9 +34,10 @@ import com.example.lifeos.ui.catalog.CatalogUiState
 import com.example.lifeos.ui.catalog.CatalogUserAction
 import com.example.lifeos.ui.components.QuickAddBar
 import com.example.lifeos.ui.components.SelectionActionBar
-import com.example.lifeos.ui.components.TodaySectionOrderDialog
+import com.example.lifeos.ui.routine.PersonalRoutineDialog
 import com.example.lifeos.ui.journal.JournalUserAction
 import com.example.lifeos.ui.navigation.HomeScreenNavigation
+import com.example.lifeos.ui.navigation.MoreScreenNavigation
 import com.example.lifeos.ui.settings.SettingsUserAction
 import java.time.LocalDate
 import java.time.LocalTime
@@ -53,12 +54,12 @@ fun HomeScreen(
     snackbarHostState: SnackbarHostState,
     navigation: HomeScreenNavigation,
     modifier: Modifier = Modifier,
-    onOpenNotebooks: (() -> Unit)? = null,
+    moreNavigation: MoreScreenNavigation? = null,
 ) {
     val dialogs = rememberHomeDialogState()
     val evening = rememberEveningPreparationState(uiState.activeTasks)
     var filtersExpanded by rememberSaveable { mutableStateOf(value = false) }
-    var showSectionOrder by rememberSaveable { mutableStateOf(false) }
+    var showRoutines by rememberSaveable { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val listState = rememberLazyListState()
     val fabExpanded by remember {
@@ -82,15 +83,7 @@ fun HomeScreen(
         onOpenEditTask = navigation.onOpenEditTask,
     )
 
-    if (showSectionOrder) {
-        TodaySectionOrderDialog(
-            order = uiState.preferences.todaySectionOrder,
-            onSave = { sections, onSaved ->
-                onSettingsAction(SettingsUserAction.SetTodaySectionOrder(sections, onSaved))
-            },
-            onClose = { showSectionOrder = false },
-        )
-    }
+    if (showRoutines) PersonalRoutineDialog(onClose = { showRoutines = false })
 
     Scaffold(
         modifier = modifier,
@@ -107,7 +100,8 @@ fun HomeScreen(
                 navigation = navigation,
                 activeFilterCount = uiState.filters.activeCount,
                 onToggleFilters = { filtersExpanded = !filtersExpanded },
-                onEditTodaySections = { showSectionOrder = true },
+                onOpenRoutines = { showRoutines = true },
+                onOpenPlaceOuting = { dialogs.showPlaceOuting = true },
                 onAction = onAction,
             )
         },
@@ -162,14 +156,18 @@ fun HomeScreen(
                         onSettingsAction = onSettingsAction,
                         onCatalogAction = onCatalogAction,
                         onJournalAction = onJournalAction,
-                        onOpenNotebooks = onOpenNotebooks,
                     )
 
-                    HomeTab.AREAS -> HomeAreasContent(uiState, catalog, navigation)
+                    HomeTab.AREAS -> HomeAreasContent(
+                        uiState = uiState,
+                        catalog = catalog,
+                        navigation = navigation,
+                        moreNavigation = moreNavigation,
+                        onSettingsAction = onSettingsAction,
+                    )
 
                     HomeTab.CALENDAR -> HomeCalendarContent(uiState, catalog, navigation, onAction)
 
-                    HomeTab.MORE -> Unit
                 }
             }
 

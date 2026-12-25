@@ -7,8 +7,6 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -30,7 +28,7 @@ class TodayStarterFlowTest {
     val compose = createComposeRule()
 
     @Test
-    fun todayShowsPersonalTaskAndKeepsWeeklyInsightCollapsed() {
+    fun todayShowsPersonalTaskWithoutSummaryCards() {
         val date = LocalDate.of(2026, 12, 13)
         val personalTask = Task(id = 1, title = "Kendi görevim", date = date, categoryId = 1)
         val state = TaskUiState(
@@ -69,7 +67,5 @@ class TodayStarterFlowTest {
         compose.onNodeWithText(personalTask.title).assertExists()
         val weeklyInsight = context.getString(R.string.weekly_insight_title)
         compose.onNodeWithText(weeklyInsight).assertDoesNotExist()
-        compose.onNodeWithText(context.getString(R.string.today_load_title)).performScrollTo().performClick()
-        compose.onNodeWithText(weeklyInsight).assertExists()
     }
 }

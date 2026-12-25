@@ -41,7 +41,6 @@ internal class FakeUserPreferencesRepository(
     override suspend fun setVersionedBackupFolderUri(uri: String?) = Unit
     override suspend fun setWebDavUrl(url: String?) = Unit
     override suspend fun setWebDavUsername(username: String?) = Unit
-    override suspend fun setLastG1SyncAtEpochMillis(epochMillis: Long?) = Unit
     override suspend fun setLastSyncErrorAtEpochMillis(epochMillis: Long?) = Unit
     override suspend fun setAutoSyncInterval(interval: AutoSyncInterval) = Unit
     override suspend fun setHomeLocation(latitude: Double, longitude: Double) {
@@ -65,8 +64,6 @@ internal class FakeUserPreferencesRepository(
     override suspend fun setCalendarSources(readIds: Set<Long>, writeId: Long?) = Unit
     override suspend fun setCalendarLastSyncAt(epochMillis: Long?) = Unit
     override suspend fun setHealthConnectEnabled(enabled: Boolean) = Unit
-    override suspend fun setMoreFavorites(tools: List<com.example.lifeos.domain.model.MoreTool>) = Unit
-    override suspend fun setTodaySectionOrder(sections: List<com.example.lifeos.domain.model.TodaySection>) = Unit
     override suspend fun setLastBackupAtEpochMillis(epochMillis: Long?) = Unit
     override suspend fun setBackupReminderMutedUntilEpochMillis(epochMillis: Long?) = Unit
     override suspend fun setEveningWindDownDismissedEpochDay(epochDay: Long?) = Unit

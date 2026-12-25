@@ -21,7 +21,8 @@
     <string name="life_areas_empty_hint">Alan seç veya üstten alan ekle; hedef ve proje buradan görünür.</string>
     <string name="life_area_goal_label">Hedef</string>
     <string name="tab_today">Bugün</string>
-    <string name="tab_areas">Alanlar</string>
+    <string name="tab_areas">Yaşam</string>
+    <string name="tab_life_areas">Alanlar</string>
     <string name="kind_task">Görev</string>
     <string name="kind_habit">Alışkanlık</string>
     <string name="kind_event">Etkinlik</string>
@@ -30,10 +31,6 @@
     <string name="today_habits_title">Alışkanlıklar (%1$d)</string>
     <string name="today_tasks_empty">Bugün için görev yok</string>
     <string name="today_now_title">Şimdi ne?</string>
-    <string name="today_now_habit">Alışkanlık: %1$s</string>
-    <string name="today_now_blocked">Görevler önkoşulların tamamlanmasını bekliyor.</string>
-    <string name="today_now_open">Aç</string>
-    <string name="today_now_complete">Tamamla</string>
     <string name="today_events_title">Etkinlikler (%1$d)</string>
     <string name="today_notes_title">Notlar (%1$d)</string>
     <string name="note_promote_to_task">Göreve çevir</string>
@@ -130,7 +127,6 @@
     <string name="starred_only">Yalnız yıldızlı</string>
     <string name="star_task">Yıldızla</string>
     <string name="unstar_task">Yıldızı kaldır</string>
-    <string name="star_task_cd">Görevi yıldızla</string>
     <string name="private_task">Özel içerik</string>
     <string name="private_task_off">Özel değil</string>
     <string name="private_task_cd">Özel içerik olarak işaretle</string>
@@ -241,7 +237,6 @@
     <string name="search_no_results_with_filters">Bu arama ve filtrelerle eşleşme yok</string>
     <string name="search_clear_narrowing_filters">Filtreleri kaldır</string>
     <string name="tab_calendar">Plan</string>
-    <string name="tab_more">Daha fazla</string>
     <string name="places_empty_hint">Ev, iş veya sık gittiğin yerleri kaydet</string>
     <string name="plan_pane_calendar">Takvim</string>
     <string name="plan_pane_agenda">Ajanda</string>
@@ -313,6 +308,7 @@
     <string name="inbox_process_saving">Kaydediliyor…</string>
     <string name="undated_plan_today">Bugüne planla</string>
     <string name="undated_plan_tomorrow">Yarına planla</string>
+    <string name="today_attention_title">Dikkat gerektirenler · %1$d</string>
     <string name="today_done_title">Bugün bitti</string>
     <string name="today_done_body">Güzel — açık taahhüt kalmadı. İstersen güne bir cümle bırak.</string>
     <string name="today_done_journal">Günlüğe yaz</string>
@@ -326,6 +322,8 @@
     <string name="templates_empty_hint">Görev formundan “Şablon olarak kaydet” ile ekleyebilirsin.</string>
     <string name="templates_delete_keeps_tasks">Şablonu silmek ondan üretilmiş görevleri silmez.</string>
     <string name="template_save">Şablon olarak kaydet</string>
+    <string name="editor_options_more">Diğer seçenekler</string>
+    <string name="editor_options_less">Daha az seçenek</string>
     <string name="template_saved">Şablon kaydedildi</string>
     <string name="template_save_failed">Şablon kaydedilemedi</string>
     <string name="template_duplicated">Şablon çoğaltıldı</string>
@@ -448,7 +446,6 @@
     <string name="settings_auto_sync_passphrase_cleared">Otomatik sync parolası silindi</string>
     <string name="settings_sync_passphrase_message">G0 şifreli zarf parolası. Unutursanız bu sync dosyası açılamaz.</string>
     <string name="sync_push_success">Sync dosyası klasöre yazıldı</string>
-    <string name="sync_pull_success">Sync dosyası geri yüklendi</string>
     <string name="sync_skipped">Sync atlandı (opt-in veya klasör kapalı)</string>
     <string name="sync_empty">Klasörde sync dosyası yok</string>
     <string name="sync_failed">Sync işlemi başarısız</string>
@@ -507,13 +504,6 @@
     <string name="default_notification_time">Varsayılan bildirim saati</string>
     <string name="default_category">Varsayılan kategori</string>
     <string name="default_category_none">Yok</string>
-    <string name="stats_title">İlerleme</string>
-    <string name="stats_today">Bugün</string>
-    <string name="stats_week">Son 7 gün</string>
-    <string name="stats_streak">Seri</string>
-    <string name="stats_streak_days">%1$d gün</string>
-    <string name="stats_streak_days_forgiven" tools:ignore="PluralsCandidate">%1$d gün · %2$d telafi</string>
-    <string name="stats_ratio">%1$d/%2$d</string>
     <string name="subtasks_label">Alt görevler</string>
     <string name="subtask_hint">Alt görev ekle</string>
     <string name="add_subtask">Ekle</string>
@@ -738,10 +728,6 @@
     <string name="shared_list_activity_progress" tools:ignore="PluralsCandidate">%1$d açık · %2$d tamam</string>
     <string name="shared_list_activity_latest">Son: %1$s</string>
     <string name="shared_list_activity_empty">Henüz öğe yok</string>
-    <string name="today_journal_title">Bugünün günlüğü</string>
-    <string name="today_journal_empty">Henüz yazılmadı — kısa bir yansıma ekle</string>
-    <string name="today_journal_write">Günlük yaz</string>
-    <string name="today_journal_edit">Düzenle</string>
     <string name="create_journal">Günlük</string>
     <string name="journal_title">Günlük</string>
     <string name="journal_dated_title">Günlük · %1$s</string>
@@ -760,7 +746,6 @@
     <string name="journal_operation_failed">Günlük işlemi tamamlanamadı.</string>
     <string name="journal_body_label">Yansıma</string>
     <string name="journal_saved">Günlük kaydedildi</string>
-    <string name="journal_save_failed">Günlük kaydedilemedi</string>
     <string name="attachment_add">Ek ekle</string>
     <string name="attachment_added">Ek eklendi</string>
     <string name="attachment_add_failed">Ek eklenemedi</string>
@@ -791,9 +776,6 @@
     <string name="bill_reminder_failed">Fatura hatırlatması oluşturulamadı</string>
     <string name="estimated_minutes_label">Tahmini süre (dk)</string>
     <string name="estimated_minutes_chip">%1$d dk</string>
-    <string name="today_load_title">Günün özeti</string>
-    <string name="today_load_summary" tools:ignore="PluralsCandidate">Yaklaşık %1$d dk · %2$d öğede süre var</string>
-    <string name="today_load_empty">Süre tahmini yok — forma dakika ekleyebilirsin</string>
     <string name="focus_menu">Odak</string>
     <string name="focus_title">Odak</string>
     <string name="focus_start">Odaklan</string>
@@ -825,9 +807,6 @@
     <string name="focus_time_logged_vs_estimate" tools:ignore="PluralsCandidate">+%1$d dk işlendi · toplam %2$d / tahmin %3$d dk</string>
     <string name="weekly_insight_title">Haftalık özet</string>
     <string name="weekly_insight_body" tools:ignore="PluralsCandidate">%1$d tamamlandı · %2$d açık · %3$d geciken · seri %4$d gün</string>
-    <string name="reschedule_insight_title">Kaydırılanlar</string>
-    <string name="reschedule_insight_item" tools:ignore="PluralsCandidate">%1$s · %2$d kez kaydırıldı</string>
-    <string name="reschedule_insight_empty">Bu hafta belirgin bir kaydırma yok</string>
 
     <!-- Faz H — Organizasyon -->
     <string name="projects_menu">Projeler</string>
@@ -917,14 +896,6 @@
     <string name="goal_progress_untracked">İlerleme henüz bağlı değil</string>
     <string name="goal_saved">Hedef kaydedildi</string>
     <string name="goal_save_failed">Hedef kaydedilemedi</string>
-
-    <string name="gtd_filter_all">Durum: tümü</string>
-    <string name="gtd_inbox">Gelen kutusu</string>
-    <string name="gtd_next">Sırada</string>
-    <string name="gtd_waiting">Birini bekliyor</string>
-    <string name="gtd_someday">Belki sonra</string>
-    <string name="gtd_scheduled_hint">Sırada / Bekliyor = zamanlı işler</string>
-    <string name="gtd_picker_label">İş durumu</string>
     <string name="blocked_by_picker_label">Önkoşullar</string>
     <string name="blocked_completion_title">Bağımlı görev açık</string>
     <string name="blocked_completion_body">“%1$s” için açık önkoşullar:\n%2$s</string>
@@ -1018,11 +989,6 @@
     <string name="place_coords_missing">Konum henüz yok</string>
     <string name="place_saved">Yer kaydedildi</string>
     <string name="place_save_failed">Yer kaydedilemedi</string>
-    <string name="energy_label">Enerji</string>
-    <string name="energy_none">Yok</string>
-    <string name="energy_low">Düşük</string>
-    <string name="energy_medium">Orta</string>
-    <string name="energy_high">Yüksek</string>
     <string name="weekly_density_title">Haftalık yoğunluk</string>
     <string name="weekly_density_minutes">%1$d dk planlandı</string>
     <string name="person_special_day">Özel gün</string>
@@ -1106,12 +1072,9 @@
     <string name="today_backup_remind_action">Yedeklemeye git</string>
     <string name="today_backup_remind_postpone">3 gün ertele</string>
     <string name="today_backup_remind_mute">30 gün sorma</string>
-    <string name="more_section_frequent">Sık kullanılan</string>
-    <string name="more_section_other">Diğer</string>
+    <string name="more_section_other">Araçlar</string>
     <string name="today_focus_duration_any">Her süre</string>
     <string name="today_focus_duration_limit">En fazla %1$d dk</string>
-    <string name="today_focus_energy_any">Her enerji düzeyi</string>
-    <string name="today_focus_energy_limit">Enerji · En fazla %1$s</string>
     <string name="today_focus_no_match">Bu süre ve enerji seçimine uyan, başlayabileceğin bir görev yok.</string>
     <string name="today_focus_relax">Filtreleri gevşet</string>
     <string name="today_focus_manage">Odak listesini düzenle</string>
@@ -1120,7 +1083,6 @@
     <string name="today_focus_pinned">Bugün için sabitlendi</string>
     <string name="today_focus_blocked_by">Beklenen önkoşullar: %1$s</string>
     <string name="today_focus_reason_minutes">Tahmini süre %1$d dk</string>
-    <string name="today_focus_reason_energy">Enerji ihtiyacı %1$s</string>
     <string name="today_focus_save_failed">Odak seçimi kaydedilemedi. Yeniden deneyebilirsin.</string>
     <string name="today_focus_title" tools:ignore="PluralsCandidate">Bugün odak · %1$d</string>
     <string name="today_later_title" tools:ignore="PluralsCandidate">Sonra · %1$d</string>
@@ -1186,10 +1148,6 @@
     <string name="backup_versioned_empty">Bu klasörde henüz tarihli kopya yok.</string>
     <string name="backup_versioned_list_title">Kayıtlı kopyalar</string>
     <string name="backup_versioned_copy_item">%1$s · Denetle / geri yükle</string>
-    <string name="more_edit_favorites">Favorileri düzenle</string>
-    <string name="more_move_up">Yukarı taşı</string>
-    <string name="more_remove_favorite">Kaldır</string>
-    <string name="more_favorite_limit" tools:ignore="PluralsCandidate">En fazla %1$d favori seçebilirsin.</string>
     <string name="data_management_title">Veri yönetimi</string>
     <string name="trash_title">Çöp kutusu</string>
     <string name="trash_menu">Çöp kutusu</string>
@@ -1467,7 +1425,7 @@
     <string name="weekly_goal_save_failed">Oturum kaydedilemedi. Seçimini kontrol edip tekrar dene.</string>
     <string name="saved_place_none">Yer yok</string>
     <string name="place_outing_title">Dışarı çıkmadan</string>
-    <string name="place_outing_no_places">Daha fazla → Yerler bölümünden bir yer ekleyin.</string>
+    <string name="place_outing_no_places">Yaşam → Yerler bölümünden bir yer ekleyin.</string>
     <string name="place_outing_preparations">Hazırlık listesi</string>
     <string name="place_outing_no_preparations">Hazırlık listesi boş.</string>
     <string name="place_outing_open_work">Bu yerdeki açık işler</string>
@@ -1677,26 +1635,12 @@
     <string name="inventory_qr_save_failed">QR etiketi kaydedilemedi. Tekrar deneyebilirsin.</string>
     <string name="section_expanded">Açık</string>
     <string name="section_collapsed">Kapalı</string>
-    <string name="today_section_tools">Araçlar</string>
     <string name="today_overdue_plan">Yeniden planla</string>
     <string name="today_show_all">Tümünü göster (%1$d)</string>
     <string name="today_show_less">Daha az göster</string>
     <string name="today_show_completed">Tamamlananları göster (%1$d)</string>
     <string name="today_hide_completed">Tamamlananları gizle (%1$d)</string>
     <string name="today_focus_options">Odak seçenekleri</string>
-    <string name="today_section_order">Bölüm sırasını düzenle</string>
-    <string name="today_section_order_reset">Varsayılan sıraya dön</string>
-    <string name="today_section_order_save_failed">Bölüm sırası kaydedilemedi. Yeniden deneyebilirsin.</string>
-    <string name="today_section_move_up">%1$s bölümünü yukarı taşı</string>
-    <string name="today_section_move_down">%1$s bölümünü aşağı taşı</string>
-    <string name="today_section_planning">Planlama önerisi</string>
-    <string name="today_section_overdue">Gecikenler</string>
-    <string name="today_section_contact">İletişim</string>
-    <string name="today_section_maintenance">Bakım</string>
-    <string name="today_section_habits">Alışkanlıklar</string>
-    <string name="today_section_tasks_events">Görevler ve etkinlikler</string>
-    <string name="today_section_notes">Gelen notlar</string>
-    <string name="today_section_context_reminders">Bağlamlı hatırlatmalar</string>
     <string name="device_check_open">Bu cihazı denetle</string>
     <string name="device_check_title">Bu cihazda eksikler</string>
     <string name="device_check_local">Kayıtların cihazda ve kullanılabilir. Eksikleri istediğin zaman tamamlayabilirsin.</string>

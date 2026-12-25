@@ -28,23 +28,17 @@ import androidx.compose.ui.unit.dp
 import com.example.lifeos.R
 import com.example.lifeos.domain.TodayFocusFilter
 import com.example.lifeos.domain.TodayFocusRules
-import com.example.lifeos.domain.model.ContextTags
 import com.example.lifeos.domain.model.Task
 
 @Composable
 internal fun TodayFocusFilters(
     filter: TodayFocusFilter,
     onMinutesChange: (Int?) -> Unit,
-    onEnergyChange: (String?) -> Unit,
 ) {
     val durations = listOf(null, 5, 10, 15, 30, 60)
     TodayFocusFilterMenu(filter.maxMinutes, durations, onMinutesChange) { minutes ->
         if (minutes == null) stringResource(R.string.today_focus_duration_any)
         else stringResource(R.string.today_focus_duration_limit, minutes)
-    }
-    TodayFocusFilterMenu(filter.maxEnergy, listOf(null) + ContextTags.energyEntries, onEnergyChange) { energy ->
-        if (energy == null) stringResource(R.string.today_focus_energy_any)
-        else stringResource(R.string.today_focus_energy_limit, todayFocusEnergyLabel(energy))
     }
 }
 
@@ -122,20 +116,7 @@ internal fun TodayFocusSelectionDialog(
 internal fun todayFocusReason(task: Task, filter: TodayFocusFilter, pinned: Boolean): String? {
     if (pinned) return stringResource(R.string.today_focus_pinned)
     if (!filter.isActive) return null
-    val minutes = task.estimatedMinutes?.takeIf { filter.maxMinutes != null }?.let {
+    return task.estimatedMinutes?.takeIf { filter.maxMinutes != null }?.let {
         stringResource(R.string.today_focus_reason_minutes, it)
-    }
-    val energy = ContextTags.normalize(task.contextTag)?.takeIf { filter.maxEnergy != null }?.let {
-        stringResource(R.string.today_focus_reason_energy, todayFocusEnergyLabel(it))
-    }
-    return listOfNotNull(minutes, energy).joinToString(" · ")
+    }.orEmpty()
 }
-
-@Composable
-private fun todayFocusEnergyLabel(energy: String): String = stringResource(
-    when (energy) {
-        ContextTags.ENERGY_LOW -> R.string.energy_low
-        ContextTags.ENERGY_MEDIUM -> R.string.energy_medium
-        else -> R.string.energy_high
-    },
-)

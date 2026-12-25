@@ -51,12 +51,6 @@ data class StorageInventory(
 
     val totalBytes: Long
         get() = entries.sumOf { it.sizeBytes.coerceAtLeast(0L) }
-
-    val inUseBytes: Long
-        get() = inUseEntries.sumOf { it.sizeBytes.coerceAtLeast(0L) }
-
-    val orphanBytes: Long
-        get() = orphanEntries.sumOf { it.sizeBytes.coerceAtLeast(0L) }
 }
 
 data class StorageCleanupPreview(

@@ -217,35 +217,6 @@ open class FakeTaskRepository : TaskRepository {
         }
     }
 
-    override suspend fun countTasksOn(date: LocalDate): Int =
-        tasks.count { it.date == date && !it.isArchived && !it.isSkipped && !it.isInTrash }
-
-    override suspend fun countCompletedOn(date: LocalDate): Int =
-        tasks.count {
-            it.date == date && !it.isArchived && !it.isSkipped && !it.isInTrash && it.isCompleted
-        }
-
-    override suspend fun countTasksBetween(from: LocalDate, to: LocalDate): Int =
-        tasks.count { task ->
-            val date = task.date ?: return@count false
-            !task.isArchived &&
-                !task.isSkipped &&
-                !task.isInTrash &&
-                !date.isBefore(from) &&
-                !date.isAfter(to)
-        }
-
-    override suspend fun countCompletedBetween(from: LocalDate, to: LocalDate): Int =
-        tasks.count { task ->
-            val date = task.date ?: return@count false
-            task.isCompleted &&
-                !task.isArchived &&
-                !task.isSkipped &&
-                !task.isInTrash &&
-                !date.isBefore(from) &&
-                !date.isAfter(to)
-        }
-
     override suspend fun getCompletedDates(until: LocalDate): List<LocalDate> =
         tasks
             .asSequence()
@@ -260,9 +231,6 @@ open class FakeTaskRepository : TaskRepository {
             .distinct()
             .sorted()
             .toList()
-
-    override suspend fun getTasksByPersonId(personId: Long): List<Task> =
-        tasks.filter { it.personId == personId && !it.isInTrash }
 
     override suspend fun getTasksByAssetId(assetId: Long): List<Task> =
         tasks.filter { it.assetId == assetId && !it.isInTrash }

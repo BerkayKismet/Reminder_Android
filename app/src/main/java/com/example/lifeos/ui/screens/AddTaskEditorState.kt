@@ -113,6 +113,15 @@ internal class AddTaskEditorState {
     var subtasks by mutableStateOf<List<SubTask>>(emptyList())
     var newSubtaskTitle by mutableStateOf("")
 
+    /** "Diğer seçenekler" bölümündeki alanlardan biri dolu mu. */
+    fun hasDetails(): Boolean = (placeKey != null && (itemKind == LifeItemKind.TASK || itemKind == LifeItemKind.EVENT)) ||
+        deadlineDate != null || scheduleZoneId != null || tags.isNotEmpty() || tagDraft.isNotBlank() ||
+        (itemKind != LifeItemKind.EVENT && estimatedMinutesText.isNotBlank()) ||
+        subtasks.isNotEmpty() || newSubtaskTitle.isNotBlank() ||
+        selectedPersonId != null || selectedAssetId != null || selectedSharedListId != null ||
+        selectedProjectId != null || blockedByTaskId != null || additionalPrerequisiteIds.isNotEmpty() ||
+        isPrivate
+
     fun applyTemplate(
         template: TaskTemplate,
         categories: List<Category>,

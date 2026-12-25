@@ -272,7 +272,6 @@ class SyncDeviceCalendarUseCaseTest {
         override suspend fun setVersionedBackupFolderUri(uri: String?) = Unit
         override suspend fun setWebDavUrl(url: String?) = Unit
         override suspend fun setWebDavUsername(username: String?) = Unit
-        override suspend fun setLastG1SyncAtEpochMillis(epochMillis: Long?) = Unit
         override suspend fun setLastSyncErrorAtEpochMillis(epochMillis: Long?) = Unit
         override suspend fun setAutoSyncInterval(
             interval: com.example.lifeos.domain.model.AutoSyncInterval,
@@ -300,8 +299,6 @@ class SyncDeviceCalendarUseCaseTest {
         override suspend fun setHealthConnectEnabled(enabled: Boolean) {
             state.value = state.value.copy(healthConnectEnabled = enabled)
         }
-        override suspend fun setMoreFavorites(tools: List<com.example.lifeos.domain.model.MoreTool>) = Unit
-        override suspend fun setTodaySectionOrder(sections: List<com.example.lifeos.domain.model.TodaySection>) = Unit
         override suspend fun setLastBackupAtEpochMillis(epochMillis: Long?) = Unit
         override suspend fun setBackupReminderMutedUntilEpochMillis(epochMillis: Long?) = Unit
         override suspend fun setEveningWindDownDismissedEpochDay(epochDay: Long?) = Unit
@@ -374,12 +371,7 @@ class SyncDeviceCalendarUseCaseTest {
         override suspend fun getRepeatingSeriesAnchors() = unused()
         override suspend fun hasOccurrence(seriesId: Long, date: LocalDate) = unused()
         override suspend fun assignSeriesId(taskId: Long, seriesId: Long) = unused()
-        override suspend fun countTasksOn(date: LocalDate) = unused()
-        override suspend fun countCompletedOn(date: LocalDate) = unused()
-        override suspend fun countTasksBetween(from: LocalDate, to: LocalDate) = unused()
-        override suspend fun countCompletedBetween(from: LocalDate, to: LocalDate) = unused()
         override suspend fun getCompletedDates(until: LocalDate) = unused()
-        override suspend fun getTasksByPersonId(personId: Long) = unused()
         override suspend fun getTasksByAssetId(assetId: Long) = unused()
         override suspend fun getTasksBySharedListId(sharedListId: Long) = unused()
         override suspend fun getTasksByProjectId(projectId: Long) = unused()

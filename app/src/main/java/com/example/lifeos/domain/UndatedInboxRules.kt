@@ -29,8 +29,6 @@ object UndatedInboxRules {
     fun processingQueue(tasks: List<Task>): List<Task> =
         tasks.filter(::canProcess).sortedWith(compareBy(Task::createdAt, Task::id))
 
-    fun canAppearInOverdue(task: Task): Boolean = !isUndated(task)
-
     fun canAppearInTimeBlocks(task: Task): Boolean = !isUndated(task)
 
     fun canScheduleTimedAlarm(task: Task): Boolean =

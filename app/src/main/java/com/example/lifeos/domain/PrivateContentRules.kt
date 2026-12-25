@@ -7,8 +7,6 @@ import com.example.lifeos.domain.model.Task
  * Son uygulamalar için pencere güvenliği ve kısayoldan açma kilidi buradan kararlaştırılır.
  */
 object PrivateContentRules {
-    fun shouldHideFromExternalSurfaces(isPrivate: Boolean): Boolean = isPrivate
-
     fun visibleInWidget(task: Task): Boolean = !task.isPrivate
 
     fun externalTitle(
@@ -24,15 +22,6 @@ object PrivateContentRules {
         isPrivate: Boolean,
         privatePlaceholder: String,
     ): String = if (isPrivate) privatePlaceholder else title
-
-    /**
-     * Uygulama kilidi açıkken özel kayda kısayol/bildirimden erişim unlock ister.
-     * Kilit kapalıysa özel bayrak yalnızca dış yüzey redaksiyonu içindir.
-     */
-    fun requiresUnlockToOpen(
-        isPrivate: Boolean,
-        appLockEnabled: Boolean,
-    ): Boolean = isPrivate && appLockEnabled
 
     /**
      * Kilit ekranı veya ekranda özel içerik varken son uygulamalar önizlemesini kapatır.

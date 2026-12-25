@@ -7,10 +7,7 @@ data class TodayLoadSummary(
     val estimatedMinutes: Int,
     val tasksWithEstimate: Int,
     val openTimedTasks: Int,
-) {
-    val hasAnyEstimate: Boolean
-        get() = tasksWithEstimate > 0
-}
+)
 
 /** Bugünün açık zamanlı öğeleri için tahmini yük (dakika). */
 object TodayLoadCalculator {

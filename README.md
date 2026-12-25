@@ -14,7 +14,7 @@ Arayüz açık temada beyaz yüzeyler ve mavi vurgular, koyu temada lacivert ton
 | --- | --- |
 | [Kayıt, arama ve düzenleme](docs/features/tasks.md) | Görevler, hızlı ekleme, gelen kutusunu sırayla işleme (AH-F), Türkçe arama soruları ve plan taşıma komutları, etiketler, taslaklar, çöp kutusu, görev adıyla duyurulan işlem menüsü, erişilebilir alt görev onayları ve büyük yazıda kaydırılabilir görev formu |
 | [Plan ve takvim](docs/features/planning.md) | Tekrarlar, haftalık uygunluk ve tarih istisnaları (AH-D), çakışan işleri yeniden yerleştirme (AH-E), haftalık yük, çalışma parçaları ve kalan süre (X-B, X-F), ICS ve cihaz takvimi |
-| [Bugün, odak ve alışkanlıklar](docs/features/focus.md) | Odak seçimi (X-A), odakla uyumlu Şimdi ne? önerisi (AH-A), alışkanlık takvimi, miktar takibi ve tarih aralığıyla ara verme (X-E), sayaç, kişisel rutinler (X-D), akşam kapanışında yarının hazırlıkları (AH-H), kayıtlı yere göre dışarı çıkma hazırlığı (AH-I), Bugün bölüm sırası (AF-A) ve kısayollar |
+| [Bugün, odak ve alışkanlıklar](docs/features/focus.md) | Odak seçimi (X-A), odakla uyumlu Şimdi ne? önerisi (AH-A), alışkanlık takvimi, miktar takibi ve tarih aralığıyla ara verme (X-E), sayaç, kişisel rutinler (X-D), akşam kapanışında yarının hazırlıkları (AH-H), kayıtlı yere göre dışarı çıkma hazırlığı (AH-I), kısayollar |
 | [Projeler, hedefler ve notlar](docs/features/projects.md) | Önkoşullar, kararlar, haftalık değerlendirme ve hedefe zaman ayırma (AH-G), tarihli günlük arşivi, kişisel soru şablonu (Y-A), not defterleri ve seçili Markdown aktarımı (Y-B), çift yönlü not bağlantıları ve satırlardan iş oluşturma (Y-C), not ve günlük sürüm geçmişi (Y-D), sesli not (Y-E), kayıt içinden görsel ve PDF eklerini önizleme (Y-F), belge kırpma ve cihazda çıkarılan metinde arama (Y-G), kişi, proje ve varlık kartlarında konu geçmişi (Y-H) |
 | [İnsanlar, varlıklar, finans ve sağlık](docs/features/areas.md) | Kişi kartlarında özel günler, gizli hediye fikirleri, görüşme geçmişi, verilen sözler ve ödünç eşyalar (Z-A ve Z-B), aile panosunda sorumlu atama, haftalık sıra, tek haftalık devir, önizlemeli liste dosyaları, satır uzlaştırma ve paylaşımı durdurma (Z-C, Z-D, Z-E ve Z-G), reyonlu alışveriş ve seçili ürünlerle yeni liste (Z-F), aile takviminde seçili meşgul saatlerden ortak boşluk (Z-H), oda ve kutuya göre ev envanteri ve yazdırılabilir QR etiketleri (AA-A), iade, garanti ve belge yenileme uyarıları (AA-B), tarih ve kilometreye göre bakım defteri (AA-C), evcil hayvan ve bitki bakımını ortak listede yapanıyla izleme (AA-D), giderler, ilaçlar ve Health Connect |
 | [Bildirimler, yerler ve widget](docs/features/notifications.md) | Konum, günlük özet, Glance ve App Functions |
@@ -93,8 +93,8 @@ cd Reminder_Android
 ## Kullanım özeti
 
 1. **Bugün** hub’dan güne bakın; hızlı ekleme veya form ile öğe oluşturun
-2. Plan’da gün seçin veya Ajanda ile yaklaşanlara bakın; Alanlar / proje / GTD ile filtreleyin
-3. Daha fazla → İnsanlar / Varlıklar / Finans / Projeler / Yerler / Paylaşılan listeler
+2. Plan’da gün seçin veya Ajanda ile yaklaşanlara bakın; Alanlar / proje ile filtreleyin
+3. Yaşam → İnsanlar / Varlıklar / Finans / Projeler / Yerler / Paylaşılan listeler
 4. Yedekleme: düz JSON, şifreli zarf veya .ics (içe/dışa)
 5. Ayarlar: tema, kilit, konum hatırlatma, isteğe bağlı sync klasörü, isteğe bağlı cihaz takvimi / Health Connect
 6. İsteğe bağlı Bugün widget’ı ve launcher kısayolları

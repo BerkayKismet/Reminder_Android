@@ -10,7 +10,6 @@ import com.example.lifeos.domain.sync.SyncPullResult
 import com.example.lifeos.domain.sync.SyncResult
 import com.example.lifeos.domain.sync.SyncSnapshot
 import com.example.lifeos.domain.sync.SyncTransport
-import com.example.lifeos.domain.sync.SyncTransportId
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -25,8 +24,6 @@ class UserOwnedStorageSyncTransport @Inject constructor(
     @ApplicationContext private val context: Context,
     private val userPreferencesRepository: UserPreferencesRepository,
 ) : SyncTransport {
-    override val id: SyncTransportId = SyncTransportId.USER_OWNED_STORAGE
-
     override suspend fun isReady(): Boolean {
         val uri = folderUri() ?: return false
         val tree = DocumentFile.fromTreeUri(context, uri.toUri()) ?: return false

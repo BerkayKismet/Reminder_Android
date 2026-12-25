@@ -18,8 +18,6 @@ class FakeAssetRepository : AssetRepository {
     override fun observeActiveAssets(): Flow<List<Asset>> =
         MutableStateFlow(assets.filter { !it.isArchived }.sortedBy { it.displayName })
 
-    override fun observeAllAssets(): Flow<List<Asset>> = flow
-
     override suspend fun getAllAssets(): List<Asset> = assets.toList()
 
     override suspend fun getAssetById(id: Long): Asset? = assets.find { it.id == id }
@@ -44,11 +42,6 @@ class FakeAssetRepository : AssetRepository {
             assets[index] = assets[index].copy(isArchived = archived)
             publish()
         }
-    }
-
-    override suspend fun deleteAsset(asset: Asset) {
-        assets.removeAll { it.id == asset.id }
-        publish()
     }
 
     override suspend fun replaceAllAssets(assets: List<Asset>) {

@@ -3,7 +3,6 @@ package com.example.lifeos.ui
 import com.example.lifeos.domain.FakeTaskRepository
 import com.example.lifeos.domain.FakeUserPreferencesRepository
 import com.example.lifeos.domain.LifeReviewItem
-import com.example.lifeos.domain.WeeklyInsight
 import com.example.lifeos.domain.model.Project
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.model.UserPreferences
@@ -11,7 +10,6 @@ import com.example.lifeos.domain.repository.GoalRepository
 import com.example.lifeos.domain.repository.HabitRepository
 import com.example.lifeos.domain.repository.LifeReviewProgressRepository
 import com.example.lifeos.domain.repository.ProjectRepository
-import com.example.lifeos.domain.usecase.GetTaskStatsUseCase
 import com.example.lifeos.domain.usecase.GetWeeklyInsightUseCase
 import com.example.lifeos.domain.usecase.GoalSessionResult
 import com.example.lifeos.domain.usecase.WeeklyGoalPlanningUseCase
@@ -40,7 +38,6 @@ class LifeReviewControllerTest {
     private var editorFails = false
     private var session: () -> GoalSessionResult = { GoalSessionResult(emptyList(), saved = true) }
     private val opened = mutableListOf<LifeReviewItem>()
-    private val insights = mutableListOf<WeeklyInsight>()
     private val messages = mutableListOf<TaskUserMessage>()
     private val outcomes = mutableListOf<TaskWriteOutcome>()
 
@@ -53,7 +50,7 @@ class LifeReviewControllerTest {
         projectRepository = projects,
         progressRepository = progress,
         userPreferencesRepository = FakeUserPreferencesRepository(UserPreferences()),
-        getWeeklyInsight = GetWeeklyInsightUseCase(tasks, GetTaskStatsUseCase(tasks)),
+        getWeeklyInsight = GetWeeklyInsightUseCase(tasks),
         weeklyGoalPlanning = WeeklyGoalPlanningUseCase(
             goals = emptyListRepository<GoalRepository>(),
             habits = emptyListRepository<HabitRepository>(),
@@ -65,7 +62,6 @@ class LifeReviewControllerTest {
             check(!editorFails)
             opened += it
         },
-        onInsightLoaded = insights::add,
         showUserMessage = messages::add,
         applyWriteOutcome = outcomes::add,
         scheduleSession = { _, _, _ -> session() },
@@ -86,7 +82,6 @@ class LifeReviewControllerTest {
         controller.openLifeReview()
         assertNotNull(controller.state.value.review)
         assertFalse(controller.state.value.busy)
-        assertEquals(1, insights.size)
     }
 
     @Test
@@ -155,7 +150,7 @@ class LifeReviewControllerTest {
         assertFalse(controller.state.value.sessionSaveFailed)
         assertFalse(controller.state.value.busy)
         assertEquals(
-            listOf(TaskWriteOutcome(reloadDates = true, refreshStats = true, refreshWidget = true)),
+            listOf(TaskWriteOutcome(reloadDates = true, refreshWidget = true)),
             outcomes,
         )
     }

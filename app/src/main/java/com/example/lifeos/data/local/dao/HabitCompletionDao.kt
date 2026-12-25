@@ -11,9 +11,6 @@ import java.time.LocalDate
 @Dao
 interface HabitCompletionDao {
     @Query("SELECT * FROM habit_logs WHERE date = :date")
-    fun observeCompletionsForDate(date: LocalDate): Flow<List<HabitCompletionEntity>>
-
-    @Query("SELECT * FROM habit_logs WHERE date = :date")
     suspend fun getCompletionsForDate(date: LocalDate): List<HabitCompletionEntity>
 
     @Query("SELECT * FROM habit_logs WHERE habitId = :habitId AND date = :date LIMIT 1")

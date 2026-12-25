@@ -9,7 +9,6 @@ import com.example.lifeos.domain.sync.SyncPullResult
 import com.example.lifeos.domain.sync.SyncResult
 import com.example.lifeos.domain.sync.SyncSnapshot
 import com.example.lifeos.domain.sync.SyncTransport
-import com.example.lifeos.domain.sync.SyncTransportId
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -28,8 +27,6 @@ class WebDavSyncTransport @Inject constructor(
     private val userPreferencesRepository: UserPreferencesRepository,
     private val syncSecretsStore: SyncSecretsStore,
 ) : SyncTransport {
-    override val id: SyncTransportId = SyncTransportId.WEBDAV
-
     override suspend fun isReady(): Boolean {
         val prefs = userPreferencesRepository.preferencesFlow.first()
         val url = prefs.webDavUrl?.trim().orEmpty()

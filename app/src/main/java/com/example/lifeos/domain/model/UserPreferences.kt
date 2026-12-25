@@ -64,8 +64,6 @@ data class UserPreferences(
      * Akşam kapanışı kartı bu epoch-day için gizlendi (LocalDate.toEpochDay).
      */
     val eveningWindDownDismissedEpochDay: Long? = null,
-    val moreFavorites: List<MoreTool> = MoreTool.defaultFavorites,
     val dailyDigestCategoryIds: Set<Long> = emptySet(),
     val workAvailability: WorkAvailability = WorkAvailability(),
-    val todaySectionOrder: List<TodaySection> = TodaySection.defaultOrder,
 )

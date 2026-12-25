@@ -885,7 +885,7 @@ class TaskWritesTest {
 
         val outcome = habitWrites.editHabitAmount(habit.id, LocalDate.now(), HabitAmountEdit.Add(2))
 
-        assertTrue(outcome.refreshStats)
+        assertTrue(outcome.refreshWidget)
         assertEquals(listOf(habit.id), schedule.cancelled)
     }
 
@@ -1120,9 +1120,6 @@ class TaskWritesTest {
         override suspend fun getActiveHabits(): List<Task> =
             tasks.tasks.filter { (it.kind == LifeItemKind.HABIT) && !it.isArchived }
 
-        override fun observeCompletionsForDate(date: LocalDate): Flow<List<HabitCompletion>> =
-            emptyFlow()
-
         override suspend fun getCompletionsForDate(date: LocalDate): List<HabitCompletion> =
             completions.filter { it.date == date }
 
@@ -1159,9 +1156,7 @@ class TaskWritesTest {
 
     private class FakePlaceRepository : PlaceRepository {
         override fun observeActivePlaces(): Flow<List<Place>> = emptyFlow()
-        override fun observeAllPlaces(): Flow<List<Place>> = emptyFlow()
         override suspend fun getAllPlaces(): List<Place> = emptyList()
-        override suspend fun getPlaceById(id: Long): Place? = null
         override suspend fun getPlaceByKey(key: String): Place? = null
         override suspend fun insertPlace(place: Place): Long = 1L
         override suspend fun updatePlaceCoordinates(placeKey: String, latitude: Double?, longitude: Double?) {
@@ -1171,7 +1166,6 @@ class TaskWritesTest {
 
         override suspend fun updatePlace(place: Place) = Unit
         override suspend fun archivePlace(id: Long, archived: Boolean) = Unit
-        override suspend fun deletePlace(place: Place) = Unit
         override suspend fun replaceAllPlaces(places: List<Place>) = Unit
     }
 
@@ -1184,14 +1178,11 @@ class TaskWritesTest {
 
     private class FakeGoalRepository : GoalRepository {
         override fun observeActiveGoals(): Flow<List<Goal>> = emptyFlow()
-        override fun observeAllGoals(): Flow<List<Goal>> = emptyFlow()
         override suspend fun getAllGoals(): List<Goal> = emptyList()
         override suspend fun getGoalById(id: Long): Goal? = null
-        override suspend fun getGoalsByCategoryId(categoryId: Long): List<Goal> = emptyList()
         override suspend fun insertGoal(goal: Goal): Long = 1L
         override suspend fun updateGoal(goal: Goal, expected: Goal?) = Unit
         override suspend fun archiveGoal(id: Long, archived: Boolean) = Unit
-        override suspend fun deleteGoal(goal: Goal) = Unit
         override suspend fun replaceAllGoals(goals: List<Goal>) = Unit
         override suspend fun clearProjectLinks(projectId: Long) = Unit
         override suspend fun clearHabitLinks(habitId: Long) = Unit
@@ -1199,16 +1190,12 @@ class TaskWritesTest {
 
     private class EmptyAttachmentRepository : AttachmentRepository {
         override fun observeForTask(taskId: Long): Flow<List<Attachment>> = emptyFlow()
-        override fun observeForPerson(personId: Long): Flow<List<Attachment>> = emptyFlow()
-        override fun observeForAsset(assetId: Long): Flow<List<Attachment>> = emptyFlow()
-        override fun observeForProject(projectId: Long): Flow<List<Attachment>> = emptyFlow()
         override fun observeAllAttachments(): Flow<List<Attachment>> = emptyFlow()
         override suspend fun getAllAttachments(): List<Attachment> = emptyList()
         override suspend fun getAttachmentById(id: Long): Attachment? = null
         override suspend fun insertAttachment(attachment: Attachment): Long = 1L
         override suspend fun deleteAttachment(attachment: Attachment) = Unit
         override suspend fun replaceAllAttachments(attachments: List<Attachment>) = Unit
-        override suspend fun clearTaskLinks(taskId: Long) = Unit
         override suspend fun clearPersonLinks(personId: Long) = Unit
         override suspend fun clearAssetLinks(assetId: Long) = Unit
         override suspend fun clearProjectLinks(projectId: Long) = Unit

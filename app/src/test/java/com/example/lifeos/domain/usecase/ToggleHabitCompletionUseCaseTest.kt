@@ -165,8 +165,6 @@ class ToggleHabitCompletionUseCaseTest {
 
         override fun observeActiveHabits(): Flow<List<Task>> = emptyFlow()
         override suspend fun getActiveHabits(): List<Task> = emptyList()
-        override fun observeCompletionsForDate(date: LocalDate): Flow<List<HabitCompletion>> =
-            emptyFlow()
 
         override suspend fun getCompletionsForDate(date: LocalDate): List<HabitCompletion> =
             completions.filter { it.date == date }

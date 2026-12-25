@@ -143,22 +143,6 @@ object RepeatOccurrenceCalculator {
         }
     }
 
-    fun nextAfter(
-        fromDate: LocalDate,
-        repeatType: RepeatType,
-        repeatInterval: Int,
-        preferredDayOfMonth: Int = fromDate.dayOfMonth,
-    ): LocalDate? {
-        val interval = repeatInterval.coerceAtLeast(1)
-        return when (repeatType) {
-            RepeatType.DAILY, RepeatType.CUSTOM -> fromDate.plusDays(interval.toLong())
-            RepeatType.WEEKLY -> fromDate.plusWeeks(interval.toLong())
-            RepeatType.MONTHLY -> fromDate.plusMonths(interval.toLong()).withPreferredDay(preferredDayOfMonth)
-            RepeatType.YEARLY -> fromDate.plusYears(interval.toLong()).withPreferredDay(preferredDayOfMonth)
-            RepeatType.NONE, RepeatType.AFTER_COMPLETION -> null
-        }
-    }
-
     fun occurrencesBetween(
         anchorDate: LocalDate,
         repeatType: RepeatType,

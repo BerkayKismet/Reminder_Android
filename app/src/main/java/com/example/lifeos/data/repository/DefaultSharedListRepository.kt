@@ -18,9 +18,6 @@ class DefaultSharedListRepository @Inject constructor(
     override fun observeActiveSharedLists(): Flow<List<SharedList>> =
         sharedListDao.observeActiveSharedLists().map { entities -> entities.map { it.toDomain() } }
 
-    override fun observeAllSharedLists(): Flow<List<SharedList>> =
-        sharedListDao.observeAllSharedLists().map { entities -> entities.map { it.toDomain() } }
-
     override suspend fun getAllSharedLists(): List<SharedList> =
         sharedListDao.getAllSharedLists().map { it.toDomain() }
 
@@ -41,9 +38,6 @@ class DefaultSharedListRepository @Inject constructor(
 
     override suspend fun archiveSharedList(id: Long, archived: Boolean) =
         sharedListDao.updateArchived(id, archived)
-
-    override suspend fun deleteSharedList(list: SharedList) =
-        sharedListDao.deleteSharedList(list.toEntity())
 
     override suspend fun replaceAllSharedLists(lists: List<SharedList>) {
         sharedListDao.deleteAllSharedLists()

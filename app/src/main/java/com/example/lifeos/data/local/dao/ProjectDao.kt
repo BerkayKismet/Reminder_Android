@@ -1,7 +1,6 @@
 package com.example.lifeos.data.local.dao
 
 import androidx.room.Dao
-import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -17,16 +16,10 @@ interface ProjectDao {
     fun observeActiveProjects(): Flow<List<ProjectEntity>>
 
     @Query("SELECT * FROM projects ORDER BY title ASC")
-    fun observeAllProjects(): Flow<List<ProjectEntity>>
-
-    @Query("SELECT * FROM projects ORDER BY title ASC")
     suspend fun getAllProjects(): List<ProjectEntity>
 
     @Query("SELECT * FROM projects WHERE id = :id LIMIT 1")
     suspend fun getProjectById(id: Long): ProjectEntity?
-
-    @Query("SELECT * FROM projects WHERE categoryId = :categoryId AND isArchived = 0 ORDER BY title ASC")
-    suspend fun getProjectsByCategoryId(categoryId: Long): List<ProjectEntity>
 
     @Insert
     suspend fun insertProject(project: ProjectEntity): Long
@@ -58,9 +51,6 @@ interface ProjectDao {
 
     @Query("UPDATE projects SET isArchived = :archived WHERE id = :id")
     suspend fun updateArchived(id: Long, archived: Boolean)
-
-    @Delete
-    suspend fun deleteProject(project: ProjectEntity)
 
     @Query("DELETE FROM projects")
     suspend fun deleteAllProjects()

@@ -1,7 +1,6 @@
 package com.example.lifeos.data.local.dao
 
 import androidx.room.Dao
-import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -14,9 +13,6 @@ import kotlinx.coroutines.flow.Flow
 interface JournalEntryDao {
     @Query("SELECT * FROM journal_entries WHERE entryDate = :date LIMIT 1")
     fun observeEntryForDate(date: LocalDate): Flow<JournalEntryEntity?>
-
-    @Query("SELECT * FROM journal_entries ORDER BY entryDate DESC LIMIT :limit")
-    fun observeRecentEntries(limit: Int): Flow<List<JournalEntryEntity>>
 
     @Query("SELECT * FROM journal_entries ORDER BY entryDate DESC")
     suspend fun getAllEntries(): List<JournalEntryEntity>
@@ -35,9 +31,6 @@ interface JournalEntryDao {
 
     @Update
     suspend fun updateEntry(entry: JournalEntryEntity)
-
-    @Delete
-    suspend fun deleteEntry(entry: JournalEntryEntity)
 
     @Query("DELETE FROM journal_entries")
     suspend fun deleteAllEntries()

@@ -34,11 +34,6 @@ data class SharedListPackage(
         const val MAX_REVISIONS = 20_000
         private const val MAX_TEXT_LENGTH = 4_096
 
-        fun fromList(list: SharedList, tasks: List<Task>): SharedListPackage {
-            require(!list.isArchived && list.id > 0)
-            return SharedListPackage(newSharedListId(), list.displayName, shareableRows(list, tasks).values.map { it.copy(assignment = null, shoppingItem = null, completion = null) })
-        }
-
         fun isShareableTask(task: Task): Boolean =
             task.kind == LifeItemKind.TASK && !task.isPrivate && !task.isArchived &&
                 !task.isInTrash && !task.isSkipped &&

@@ -64,7 +64,6 @@ internal class TaskSelectionController {
                     (state.filteredOverdueTasks + state.filteredUpcomingTasks).map { it.id }
                 }
             }
-            HomeTab.MORE -> emptyList()
         }.toSet()
         mutableState.value = TaskSelectionState(selectionMode = true, selectedTaskIds = visibleIds)
     }

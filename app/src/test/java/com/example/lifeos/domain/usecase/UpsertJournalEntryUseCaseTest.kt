@@ -73,9 +73,6 @@ class UpsertJournalEntryUseCaseTest {
         override fun observeEntryForDate(date: LocalDate): Flow<JournalEntry?> =
             flowOf(entries.find { it.entryDate == date })
 
-        override fun observeRecentEntries(limit: Int): Flow<List<JournalEntry>> =
-            flowOf(entries.take(limit))
-
         override suspend fun getAllEntries(): List<JournalEntry> = entries.toList()
 
         override suspend fun getEntryById(id: Long): JournalEntry? = entries.find { it.id == id }
@@ -93,10 +90,6 @@ class UpsertJournalEntryUseCaseTest {
                 entries += entry.copy(id = id)
                 id
             }
-        }
-
-        override suspend fun deleteEntry(entry: JournalEntry) {
-            entries.removeAll { it.id == entry.id }
         }
 
         override suspend fun replaceAllEntries(entries: List<JournalEntry>) {

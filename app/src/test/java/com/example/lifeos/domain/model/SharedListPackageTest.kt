@@ -9,8 +9,8 @@ class SharedListPackageTest {
     private val task = Task(id = 1L, title = "Ekmek", categoryId = 1L, sharedListId = list.id)
 
     @Test
-    fun snapshotIncludesOnlyVisibleSelectedListRowsInOrder() {
-        val snapshot = SharedListPackage.fromList(
+    fun shareableRowsIncludeOnlyVisibleSelectedListRowsInOrder() {
+        val rows = SharedListPackage.shareableRows(
             list,
             listOf(
                 task.copy(manualOrder = 2, description = "Yerel açıklama", personId = 8L),
@@ -25,18 +25,10 @@ class SharedListPackageTest {
             ),
         )
 
-        assertEquals("Alışveriş", snapshot.displayName)
         assertEquals(
             listOf(SharedListPackage.Row("Süt", true), SharedListPackage.Row("Ekmek", false)),
-            snapshot.rows,
+            rows.values.toList(),
         )
-    }
-
-    @Test
-    fun rejectsArchivedList() {
-        assertThrows(IllegalArgumentException::class.java) {
-            SharedListPackage.fromList(list.copy(isArchived = true), listOf(task))
-        }
     }
 
     @Test
@@ -45,7 +37,7 @@ class SharedListPackageTest {
             SharedListPackage("not-a-package", list.displayName, emptyList())
         }
         assertThrows(IllegalArgumentException::class.java) {
-            SharedListPackage.fromList(list, listOf(task.copy(title = " ")))
+            SharedListPackage(newSharedListId(), list.displayName, listOf(SharedListPackage.Row(" ", false)))
         }
     }
 }

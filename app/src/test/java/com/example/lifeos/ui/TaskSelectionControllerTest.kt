@@ -54,8 +54,6 @@ class TaskSelectionControllerTest {
         assertEquals(setOf(1L), controller.selectedTaskIds)
         controller.selectAllVisibleTasks(state.copy(homeTab = HomeTab.CALENDAR, planPane = PlanPane.AGENDA))
         assertEquals(setOf(2L, 3L), controller.selectedTaskIds)
-        controller.selectAllVisibleTasks(state.copy(homeTab = HomeTab.MORE))
-        assertEquals(TaskSelectionState(true), controller.state.value)
     }
 
     private fun task(id: Long) = Task(id = id, title = "Görev $id", categoryId = 1)

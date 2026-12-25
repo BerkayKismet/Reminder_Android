@@ -77,15 +77,11 @@ internal class StorageAttachments : AttachmentRepository {
     }
 
     override fun observeForTask(taskId: Long): Flow<List<Attachment>> = emptyFlow()
-    override fun observeForPerson(personId: Long): Flow<List<Attachment>> = emptyFlow()
-    override fun observeForAsset(assetId: Long): Flow<List<Attachment>> = emptyFlow()
-    override fun observeForProject(projectId: Long): Flow<List<Attachment>> = emptyFlow()
     override fun observeAllAttachments(): Flow<List<Attachment>> = emptyFlow()
     override suspend fun getAttachmentById(id: Long): Attachment? = null
     override suspend fun insertAttachment(attachment: Attachment): Long = error("unused")
     override suspend fun deleteAttachment(attachment: Attachment) = error("unused")
     override suspend fun replaceAllAttachments(attachments: List<Attachment>) = error("unused")
-    override suspend fun clearTaskLinks(taskId: Long) = error("unused")
     override suspend fun clearPersonLinks(personId: Long) = error("unused")
     override suspend fun clearAssetLinks(assetId: Long) = error("unused")
     override suspend fun clearProjectLinks(projectId: Long) = error("unused")

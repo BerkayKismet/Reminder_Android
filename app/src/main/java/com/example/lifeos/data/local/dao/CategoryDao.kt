@@ -17,12 +17,6 @@ interface CategoryDao {
     @Query("SELECT * FROM categories ORDER BY name ASC")
     suspend fun getAllCategoriesSync(): List<CategoryEntity>
 
-    @Query("SELECT * FROM categories WHERE id = :id")
-    suspend fun getCategoryById(id: Long): CategoryEntity?
-
-    @Query("SELECT * FROM categories WHERE name = :name")
-    suspend fun getCategoryByName(name: String): CategoryEntity?
-
     @Insert
     suspend fun insertCategory(category: CategoryEntity): Long
 
@@ -34,9 +28,6 @@ interface CategoryDao {
 
     @Delete
     suspend fun deleteCategory(category: CategoryEntity)
-
-    @Query("DELETE FROM categories WHERE id = :id")
-    suspend fun deleteCategoryById(id: Long)
 
     @Query("DELETE FROM categories")
     suspend fun deleteAllCategories()

@@ -3,8 +3,6 @@ package com.example.lifeos.domain
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Task
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
@@ -25,7 +23,6 @@ class TodayLoadCalculatorTest {
         assertEquals(45, summary.estimatedMinutes)
         assertEquals(2, summary.tasksWithEstimate)
         assertEquals(3, summary.openTimedTasks)
-        assertTrue(summary.hasAnyEstimate)
     }
 
     @Test
@@ -35,7 +32,6 @@ class TodayLoadCalculatorTest {
         )
         assertEquals(0, summary.estimatedMinutes)
         assertEquals(0, summary.tasksWithEstimate)
-        assertFalse(summary.hasAnyEstimate)
     }
 
     private fun task(

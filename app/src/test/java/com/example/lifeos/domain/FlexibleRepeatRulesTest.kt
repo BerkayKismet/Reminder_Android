@@ -1,7 +1,6 @@
 package com.example.lifeos.domain
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.DayOfWeek
@@ -35,28 +34,6 @@ class FlexibleRepeatRulesTest {
         val days = setOf(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY)
         val mask = FlexibleRepeatRules.toMask(days)
         assertEquals(days, FlexibleRepeatRules.fromMask(mask))
-    }
-
-    @Test
-    fun occursOnMaskedWeekdays_sameWeekOtherDay() {
-        val anchor = LocalDate.of(2026, 3, 10) // Salı
-        val mask = FlexibleRepeatRules.toMask(setOf(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY))
-        assertTrue(
-            FlexibleRepeatRules.occursOnMaskedWeekdays(
-                anchorDate = anchor,
-                weekDaysMask = mask,
-                intervalWeeks = 1,
-                targetDate = LocalDate.of(2026, 3, 12), // Perşembe
-            ),
-        )
-        assertFalse(
-            FlexibleRepeatRules.occursOnMaskedWeekdays(
-                anchorDate = anchor,
-                weekDaysMask = mask,
-                intervalWeeks = 1,
-                targetDate = LocalDate.of(2026, 3, 11), // Çarşamba
-            ),
-        )
     }
 
     @Test

@@ -20,9 +20,6 @@ data object CalendarRoute : AppRoute
 data object AreasRoute : AppRoute
 
 @Serializable
-data object MoreRoute : AppRoute
-
-@Serializable
 data object SearchRoute : AppRoute
 
 @Serializable
@@ -84,5 +81,4 @@ val TopLevelRoutes: Set<AppRoute> = setOf(
     TodayRoute,
     CalendarRoute,
     AreasRoute,
-    MoreRoute,
 )

@@ -1,9 +1,6 @@
 package com.example.lifeos.domain.sync
 
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SyncConflictResolverTest {
@@ -28,21 +25,5 @@ class SyncConflictResolverTest {
             remoteUpdatedAtEpochMs = 5L,
         )
         assertEquals("local", chosen)
-    }
-
-    @Test
-    fun noOpTransportNeverPushes() = runBlocking {
-        val transport = NoOpSyncTransport()
-        assertFalse(transport.isReady())
-        val push = transport.push(
-            SyncSnapshot(
-                payloadUtf8 = "{}",
-                contentVersion = 9,
-                createdAtEpochMs = 1L,
-            ),
-        )
-        assertEquals(SyncResult.Skipped, push)
-        assertEquals(SyncPullResult.Skipped, transport.pull())
-        assertTrue(transport.id == SyncTransportId.NO_OP)
     }
 }

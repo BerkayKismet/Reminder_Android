@@ -29,12 +29,12 @@ internal fun EntryProviderScope<NavKey>.planEntries(
     navigationState: NavigationState,
     navigator: Navigator,
     homeNavigation: HomeScreenNavigation,
+    moreNavigation: MoreScreenNavigation,
     snackbarHostState: SnackbarHostState,
     onAction: (TaskUserAction) -> Unit,
     onSettingsAction: (SettingsUserAction) -> Unit,
     onCatalogAction: (CatalogUserAction) -> Unit,
     onJournalAction: (JournalUserAction) -> Unit,
-    onOpenNotebooks: (() -> Unit)?,
 ) {
     val planContent: @Composable () -> Unit = {
         HomeScreen(
@@ -54,7 +54,6 @@ internal fun EntryProviderScope<NavKey>.planEntries(
             uiState = uiState,
             catalog = catalog,
             homeTab = HomeTab.TODAY,
-            onOpenNotebooks = onOpenNotebooks,
             onAction = onAction,
             onSettingsAction = onSettingsAction,
             onCatalogAction = onCatalogAction,
@@ -83,6 +82,7 @@ internal fun EntryProviderScope<NavKey>.planEntries(
             uiState = uiState,
             catalog = catalog,
             homeTab = HomeTab.AREAS,
+            moreNavigation = moreNavigation,
             onAction = onAction,
             onSettingsAction = onSettingsAction,
             onCatalogAction = onCatalogAction,

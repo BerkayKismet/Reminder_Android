@@ -18,9 +18,6 @@ object BulkEditRules {
         val hasFailure: Boolean
             get() = failedIds.isNotEmpty()
 
-        val isPartial: Boolean
-            get() = hasSuccess && hasFailure
-
         val isEmpty: Boolean
             get() = succeededIds.isEmpty() && failedIds.isEmpty()
     }

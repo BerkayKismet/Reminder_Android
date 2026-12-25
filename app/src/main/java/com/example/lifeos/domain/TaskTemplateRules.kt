@@ -122,14 +122,4 @@ object TaskTemplateRules {
         if (index < 0 || index >= templates.lastIndex) return null
         return move(templates, index, index + 1)
     }
-
-    fun reorderByIds(
-        templates: List<TaskTemplate>,
-        orderedIds: List<String>,
-    ): List<TaskTemplate>? {
-        if (orderedIds.size != templates.size) return null
-        if (orderedIds.toSet() != templates.map { it.id }.toSet()) return null
-        val byId = templates.associateBy { it.id }
-        return orderedIds.mapNotNull { byId[it] }
-    }
 }

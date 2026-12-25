@@ -4,7 +4,6 @@ import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Task
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
@@ -74,13 +73,5 @@ object IcsExporter {
             .replace(",", "\\,")
             .replace("\n", "\\n")
             .replace("\r", "")
-    }
-
-    /** Visible for tests: formats a local date+time into UTC ICS stamp using system zone. */
-    fun formatStart(date: LocalDate, time: LocalTime): String {
-        return LocalDateTime.of(date, time)
-            .atZone(ZoneOffset.systemDefault())
-            .withZoneSameInstant(ZoneOffset.UTC)
-            .format(dateTimeUtc)
     }
 }

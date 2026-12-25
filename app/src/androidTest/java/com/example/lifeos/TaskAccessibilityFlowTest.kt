@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
@@ -143,7 +144,7 @@ class TaskAccessibilityFlowTest {
     }
 
     @Test
-    fun editorActionsCanBeReachedAtDoubleFontScale() {
+    fun editorShowsAddAndOpensMoreOptionsAtDoubleFontScale() {
         compose.setContent {
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 2f)) {
@@ -154,8 +155,9 @@ class TaskAccessibilityFlowTest {
                 }
             }
         }
-
-        compose.onNodeWithText(context.getString(R.string.cancel)).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.add)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.add)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.tags_label)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.editor_options_more)).performScrollTo().performClick()
+        compose.onNodeWithText(context.getString(R.string.tags_label)).performScrollTo().assertIsDisplayed()
     }
 }

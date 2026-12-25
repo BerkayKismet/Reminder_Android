@@ -5,33 +5,17 @@ package com.example.lifeos.domain.sync
  * Varsayılan kurulumda ağ yok; gerçek taşıyıcı G1b’de bağlanır.
  */
 interface SyncTransport {
-    val id: SyncTransportId
-
     /** Opt-in kapalıysa veya taşıyıcı yapılandırılmamışsa false. */
     suspend fun isReady(): Boolean
 
     /**
      * Yerel anlık görüntüyü uzak depoya yazar.
-     * No-op taşıyıcı [SyncResult.Skipped] döner; ağ çağrısı yapmaz.
+     * Taşıyıcı hazır değilse [SyncResult.Skipped] döner; ağ çağrısı yapmaz.
      */
     suspend fun push(snapshot: SyncSnapshot): SyncResult
 
     /** Uzaktan anlık görüntü çeker; yoksa null. */
     suspend fun pull(): SyncPullResult
-}
-
-enum class SyncTransportId {
-    /** Ağ yok — G1a varsayılan. */
-    NO_OP,
-
-    /** G1b: kullanıcının SAF DocumentTree deposu. */
-    USER_OWNED_STORAGE,
-
-    /** Faz N: kullanıcının WebDAV deposu (Nextcloud vb.). */
-    WEBDAV,
-
-    /** Bilinçli sınırlı: sistem Auto Backup (uygulama kontrolünde değil). */
-    ANDROID_AUTO_BACKUP,
 }
 
 data class SyncSnapshot(

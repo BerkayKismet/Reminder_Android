@@ -15,8 +15,6 @@ class PrivateContentRulesTest {
 
     @Test
     fun hidesPrivateFromExternalSurfaces() {
-        assertTrue(PrivateContentRules.shouldHideFromExternalSurfaces(isPrivate = true))
-        assertFalse(PrivateContentRules.shouldHideFromExternalSurfaces(isPrivate = false))
         assertFalse(PrivateContentRules.visibleInWidget(privateTask))
         assertTrue(PrivateContentRules.visibleInWidget(publicTask))
     }
@@ -44,28 +42,6 @@ class PrivateContentRulesTest {
         assertEquals(
             "Açık",
             PrivateContentRules.digestLine("Açık", isPrivate = false, "Özel kayıt"),
-        )
-    }
-
-    @Test
-    fun unlockRequiredOnlyWhenAppLockAndPrivate() {
-        assertTrue(
-            PrivateContentRules.requiresUnlockToOpen(
-                isPrivate = true,
-                appLockEnabled = true,
-            ),
-        )
-        assertFalse(
-            PrivateContentRules.requiresUnlockToOpen(
-                isPrivate = true,
-                appLockEnabled = false,
-            ),
-        )
-        assertFalse(
-            PrivateContentRules.requiresUnlockToOpen(
-                isPrivate = false,
-                appLockEnabled = true,
-            ),
         )
     }
 

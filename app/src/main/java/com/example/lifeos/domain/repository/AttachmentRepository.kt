@@ -9,16 +9,12 @@ import kotlinx.coroutines.flow.Flow
  */
 interface AttachmentRepository {
     fun observeForTask(taskId: Long): Flow<List<Attachment>>
-    fun observeForPerson(personId: Long): Flow<List<Attachment>>
-    fun observeForAsset(assetId: Long): Flow<List<Attachment>>
-    fun observeForProject(projectId: Long): Flow<List<Attachment>>
     fun observeAllAttachments(): Flow<List<Attachment>>
     suspend fun getAllAttachments(): List<Attachment>
     suspend fun getAttachmentById(id: Long): Attachment?
     suspend fun insertAttachment(attachment: Attachment): Long
     suspend fun deleteAttachment(attachment: Attachment)
     suspend fun replaceAllAttachments(attachments: List<Attachment>)
-    suspend fun clearTaskLinks(taskId: Long)
     suspend fun clearPersonLinks(personId: Long)
     suspend fun clearAssetLinks(assetId: Long)
     suspend fun clearProjectLinks(projectId: Long)

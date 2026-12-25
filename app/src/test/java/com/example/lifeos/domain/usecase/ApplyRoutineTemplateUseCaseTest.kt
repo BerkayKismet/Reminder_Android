@@ -61,8 +61,6 @@ class ApplyRoutineTemplateUseCaseTest {
         override fun observeActiveHabits(): Flow<List<Task>> = emptyFlow()
         override suspend fun getActiveHabits(): List<Task> =
             tasks.tasks.filter { it.kind == LifeItemKind.HABIT && !it.isArchived }
-        override fun observeCompletionsForDate(date: LocalDate): Flow<List<HabitCompletion>> =
-            emptyFlow()
         override suspend fun getCompletionsForDate(date: LocalDate): List<HabitCompletion> =
             emptyList()
         override suspend fun getCompletion(habitId: Long, date: LocalDate): HabitCompletion? = null

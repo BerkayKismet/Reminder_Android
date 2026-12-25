@@ -5,6 +5,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -58,6 +59,12 @@ class NavigationState(
     fun toDecoratedEntries(
         entryProvider: (NavKey) -> NavEntry<NavKey>,
     ): List<NavEntry<NavKey>> {
+        // Navigation 3 entry'leri yığın değişene kadar önbellekte tutar; içerik her zaman
+        // güncel provider'dan okunmazsa ekranlar eski uiState ile kalır.
+        val latestEntryProvider by rememberUpdatedState(entryProvider)
+        val liveEntryProvider: (NavKey) -> NavEntry<NavKey> = { key ->
+            NavEntry(navEntry = entryProvider(key)) { latestEntryProvider(it).Content() }
+        }
         val decoratedEntries = backStacks.mapValues { [_, stack] ->
             val decorators = listOf(
                 // Google: SaveableStateHolder + ViewModelStore per NavEntry
@@ -67,7 +74,7 @@ class NavigationState(
             rememberDecoratedNavEntries(
                 backStack = stack,
                 entryDecorators = decorators,
-                entryProvider = entryProvider,
+                entryProvider = liveEntryProvider,
             )
         }
 

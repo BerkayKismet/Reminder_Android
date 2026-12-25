@@ -15,9 +15,6 @@ object TrashRules {
     fun expireBeforeEpochMillis(nowEpochMillis: Long): Long =
         nowEpochMillis - retentionMillis()
 
-    fun isExpired(deletedAtEpochMillis: Long, nowEpochMillis: Long): Boolean =
-        deletedAtEpochMillis <= expireBeforeEpochMillis(nowEpochMillis)
-
     fun daysRemaining(deletedAtEpochMillis: Long, nowEpochMillis: Long): Int {
         val remaining = deletedAtEpochMillis + retentionMillis() - nowEpochMillis
         if (remaining <= 0L) return 0

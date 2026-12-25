@@ -2,8 +2,6 @@ package com.example.lifeos.domain
 
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
-import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
 /**
@@ -65,26 +63,5 @@ object FlexibleRepeatRules {
     ): String {
         val joined = shortLabels(days, locale).joinToString(", ")
         return if (recurring) "Her $joined" else joined
-    }
-
-    /**
-     * Maske doluysa hedef gün maskede olmalı ve hafta aralığı çapın haftasına uymalı.
-     * Maske 0 ise çağıran mevcut WEEKLY (aynı DOW) kuralını kullanır.
-     */
-    fun occursOnMaskedWeekdays(
-        anchorDate: LocalDate,
-        weekDaysMask: Int,
-        intervalWeeks: Int,
-        targetDate: LocalDate,
-    ): Boolean {
-        if (!targetDate.isAfter(anchorDate)) return false
-        val days = fromMask(weekDaysMask)
-        if (days.isEmpty()) return false
-        if (targetDate.dayOfWeek !in days) return false
-        val interval = intervalWeeks.coerceAtLeast(1)
-        val anchorWeek = anchorDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        val targetWeek = targetDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        val weeks = ChronoUnit.WEEKS.between(anchorWeek, targetWeek)
-        return (weeks >= 0L) && ((weeks % interval) == 0L)
     }
 }

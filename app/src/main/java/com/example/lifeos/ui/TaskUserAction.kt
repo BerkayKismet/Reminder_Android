@@ -4,7 +4,6 @@ import com.example.lifeos.domain.WorkDay
 import com.example.lifeos.domain.WorkWindow
 import com.example.lifeos.domain.MultilineAddMode
 import com.example.lifeos.domain.ShareCaptureInput
-import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.HabitPause
 import com.example.lifeos.domain.model.RoutineSlot
@@ -96,12 +95,10 @@ sealed interface TaskUserAction {
     /** T6: [from] etiketini [into] ile birleştir; kayıt çoğalmaz. */
     data class MergeTags(val from: String, val into: String) : TaskUserAction
     data class SetProjectFilter(val projectId: Long?) : TaskUserAction
-    data class SetGtdStatusFilter(val status: GtdStatus?) : TaskUserAction
     data object ToggleStarredFilter : TaskUserAction
     data object ToggleArchivedFilter : TaskUserAction
     data class SetSortOrder(val order: TaskSortOrder) : TaskUserAction
     data object ToggleHideCompleted : TaskUserAction
-    data class SetItemKindFilter(val kind: LifeItemKind?) : TaskUserAction
     /** T7: yer filtresi (tekrar tıklanınca temizlenir). */
     data class SetPlaceKeyFilter(val placeKey: String?) : TaskUserAction
     /** T7: süre üst sınırı; aynı değere tekrar tıklanınca temizlenir. */
@@ -110,7 +107,6 @@ sealed interface TaskUserAction {
     data class SaveCurrentView(val name: String) : TaskUserAction
     data class ApplySavedView(val view: SavedView) : TaskUserAction
     data class DeleteSavedView(val viewId: String) : TaskUserAction
-    data object ClearSavedViewSelection : TaskUserAction
 
     data object ShowTaskEditor : TaskUserAction
     data class ShowProjectWaitingEditor(val project: Project) : TaskUserAction
@@ -142,7 +138,6 @@ sealed interface TaskUserAction {
     data object HideTaskEditor : TaskUserAction
     data class SaveTaskDraft(val draft: TaskEditorDraft) : TaskUserAction
     data object DiscardTaskDraft : TaskUserAction
-    data object ResumeTaskDraft : TaskUserAction
     data class AddTask(val form: AddTaskForm) : TaskUserAction
     data class UpdateTask(val form: AddTaskForm) : TaskUserAction
     data class SaveTaskTemplate(val name: String, val form: AddTaskForm) : TaskUserAction

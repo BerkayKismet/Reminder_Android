@@ -21,6 +21,5 @@ internal fun TaskScheduleCommands.resyncAfterReschedule(tasks: Collection<Task>)
 internal fun taskDeletedOutcome(count: Int): TaskWriteOutcome = TaskWriteOutcome(
     message = TaskUserMessage.TaskDeleted(count),
     reloadDates = true,
-    refreshStats = true,
     refreshWidget = true,
 )

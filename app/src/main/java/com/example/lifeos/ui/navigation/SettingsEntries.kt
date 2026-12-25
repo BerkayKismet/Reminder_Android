@@ -14,7 +14,6 @@ import com.example.lifeos.ui.catalog.CatalogUiState
 import com.example.lifeos.ui.screens.BackupScreen
 import com.example.lifeos.ui.screens.DataSyncSection
 import com.example.lifeos.ui.screens.DeviceCheckSection
-import com.example.lifeos.ui.screens.MoreScreen
 import com.example.lifeos.ui.screens.SettingsScreen
 import com.example.lifeos.ui.screens.StorageScreen
 import com.example.lifeos.ui.screens.TemplatesScreen
@@ -31,21 +30,12 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(
     catalog: CatalogUiState,
     navigator: Navigator,
     homeNavigation: HomeScreenNavigation,
-    moreNavigation: MoreScreenNavigation,
     settingsUi: SettingsUiState,
     backupImport: BackupImportUiState,
     versionedBackup: VersionedBackupUiState,
     onSettingsAction: (SettingsUserAction) -> Unit,
     onBackupAction: (BackupUserAction) -> Unit,
 ) {
-    entry<MoreRoute> {
-        MoreScreen(
-            navigation = moreNavigation,
-            favorites = uiState.preferences.moreFavorites,
-            onSaveFavorites = { onSettingsAction(SettingsUserAction.SetMoreFavorites(it)) },
-            lastBackupAtEpochMillis = uiState.preferences.lastBackupAtEpochMillis,
-        )
-    }
     entry<SettingsRoute> {
         SettingsScreen(
             preferences = uiState.preferences,

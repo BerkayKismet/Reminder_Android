@@ -88,8 +88,6 @@ class JournalViewModelTest {
         }
 
         override fun observeEntryForDate(date: java.time.LocalDate): Flow<JournalEntry?> = emptyFlow()
-        override fun observeRecentEntries(limit: Int): Flow<List<JournalEntry>> = emptyFlow()
-        override suspend fun deleteEntry(entry: JournalEntry) = error("unused")
         override suspend fun replaceAllEntries(entries: List<JournalEntry>) = error("unused")
     }
 

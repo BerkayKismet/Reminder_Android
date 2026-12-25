@@ -73,11 +73,8 @@ class UpsertProjectUseCaseTest {
         override fun observeActiveProjects(): Flow<List<Project>> =
             flowOf(projects.filterNot { it.isArchived })
 
-        override fun observeAllProjects(): Flow<List<Project>> = flowOf(projects)
         override suspend fun getAllProjects(): List<Project> = projects.toList()
         override suspend fun getProjectById(id: Long): Project? = projects.find { it.id == id }
-        override suspend fun getProjectsByCategoryId(categoryId: Long): List<Project> =
-            projects.filter { it.categoryId == categoryId }
 
         override suspend fun insertProject(project: Project): Long {
             val id = if (project.id == 0L) nextId++ else project.id
@@ -94,10 +91,6 @@ class UpsertProjectUseCaseTest {
         override suspend fun archiveProject(id: Long, archived: Boolean) {
             val index = projects.indexOfFirst { it.id == id }
             if (index >= 0) projects[index] = projects[index].copy(isArchived = archived)
-        }
-
-        override suspend fun deleteProject(project: Project) {
-            projects.removeAll { it.id == project.id }
         }
 
         override suspend fun replaceAllProjects(projects: List<Project>) {

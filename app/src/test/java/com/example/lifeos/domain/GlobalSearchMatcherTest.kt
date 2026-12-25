@@ -205,18 +205,4 @@ class GlobalSearchMatcherTest {
         assertEquals(15, hits.size)
         assertTrue(hits.size > GlobalSearchMatcher.INITIAL_VISIBLE_HITS)
     }
-
-    @Test
-    fun isGtdScheduledOnlyForNextAndWaiting() {
-        val base = Task(
-            title = "x",
-            date = LocalDate.of(2026, 4, 1),
-            categoryId = 1,
-        )
-        assertTrue(base.copy(gtdStatus = GtdStatus.NEXT).isGtdScheduled())
-        assertTrue(base.copy(gtdStatus = GtdStatus.WAITING).isGtdScheduled())
-        assertTrue(!base.copy(gtdStatus = GtdStatus.INBOX).isGtdScheduled())
-        assertTrue(!base.copy(gtdStatus = GtdStatus.SOMEDAY).isGtdScheduled())
-        assertTrue(!base.copy(date = null, gtdStatus = GtdStatus.NEXT).isGtdScheduled())
-    }
 }

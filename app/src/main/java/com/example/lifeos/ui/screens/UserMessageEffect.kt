@@ -49,7 +49,6 @@ internal fun UserMessageEffect(
     val focusSaveFailed = stringResource(R.string.focus_save_failed)
     val backupWrongPassphrase = stringResource(R.string.backup_wrong_passphrase)
     val syncPushSuccess = stringResource(R.string.sync_push_success)
-    val syncPullSuccess = stringResource(R.string.sync_pull_success)
     val syncSkipped = stringResource(R.string.sync_skipped)
     val syncEmpty = stringResource(R.string.sync_empty)
     val syncFailed = stringResource(R.string.sync_failed)
@@ -82,7 +81,6 @@ internal fun UserMessageEffect(
     val goalSavedMessage = stringResource(R.string.goal_saved)
     val goalSaveFailedMessage = stringResource(R.string.goal_save_failed)
     val journalSavedMessage = stringResource(R.string.journal_saved)
-    val journalSaveFailedMessage = stringResource(R.string.journal_save_failed)
     val attachmentAddedMessage = stringResource(R.string.attachment_added)
     val attachmentAddFailedMessage = stringResource(R.string.attachment_add_failed)
     val shareAttachmentUnreadableMessage =
@@ -301,7 +299,6 @@ internal fun UserMessageEffect(
                         }
                         TaskUserMessage.BackupWrongPassphrase -> backupWrongPassphrase
                         TaskUserMessage.SyncPushSuccess -> syncPushSuccess
-                        TaskUserMessage.SyncPullSuccess -> syncPullSuccess
                         TaskUserMessage.SyncSkipped -> syncSkipped
                         TaskUserMessage.SyncEmpty -> syncEmpty
                         TaskUserMessage.SyncFailed -> syncFailed
@@ -343,7 +340,6 @@ internal fun UserMessageEffect(
                         TaskUserMessage.GoalSaved -> goalSavedMessage
                         TaskUserMessage.GoalSaveFailed -> goalSaveFailedMessage
                         TaskUserMessage.JournalSaved -> journalSavedMessage
-                        TaskUserMessage.JournalSaveFailed -> journalSaveFailedMessage
                         TaskUserMessage.AttachmentAdded -> attachmentAddedMessage
                         TaskUserMessage.AttachmentAddFailed -> attachmentAddFailedMessage
                         TaskUserMessage.ShareAttachmentUnreadable ->

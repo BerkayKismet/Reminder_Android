@@ -35,7 +35,7 @@ class HabitWrites @Inject constructor(
         } catch (_: Exception) {
             TaskUserMessage.TaskUpdatedAlarmSyncFailed
         }
-        return TaskWriteOutcome(message = message, refreshStats = true, refreshWidget = true)
+        return TaskWriteOutcome(message = message, refreshWidget = true)
     }
 
     private fun afterHabitWrite(result: ToggleHabitCompletionResult, date: LocalDate): TaskWriteOutcome {
@@ -54,6 +54,6 @@ class HabitWrites @Inject constructor(
                 message = TaskUserMessage.TaskUpdatedAlarmSyncFailed
             }
         }
-        return TaskWriteOutcome(message = message, refreshStats = true, refreshWidget = true)
+        return TaskWriteOutcome(message = message, refreshWidget = true)
     }
 }

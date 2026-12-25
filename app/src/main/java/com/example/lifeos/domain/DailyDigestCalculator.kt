@@ -1,7 +1,6 @@
 package com.example.lifeos.domain
 
 import java.time.Instant
-import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 
@@ -21,15 +20,5 @@ object DailyDigestCalculator {
             candidate = now.toLocalDate().plusDays(1).atTime(digestTime).atZone(zoneId)
         }
         return candidate.toInstant().toEpochMilli()
-    }
-
-    fun nextOccurrenceDate(
-        digestTime: LocalTime,
-        zoneId: ZoneId = ZoneId.systemDefault(),
-        nowEpochMilli: Long = System.currentTimeMillis(),
-    ): LocalDate {
-        return Instant.ofEpochMilli(
-            nextTriggerEpochMilli(digestTime, zoneId, nowEpochMilli)
-        ).atZone(zoneId).toLocalDate()
     }
 }

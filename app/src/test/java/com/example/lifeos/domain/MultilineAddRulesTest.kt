@@ -36,13 +36,12 @@ class MultilineAddRulesTest {
         val middleId = preview.lines[1].id
         val cleared = MultilineAddRules.updateLine(preview, middleId, "   ")
         assertEquals(3, cleared.lines.size)
-        assertEquals(1, cleared.blankLineCount)
+        assertFalse(cleared.lines[1].isUsable)
         assertEquals(listOf("süt", "yumurta"), cleared.usableTitles)
         assertTrue(cleared.canConfirm)
 
         val fixed = MultilineAddRules.updateLine(cleared, middleId, "peynir")
         assertEquals(listOf("süt", "peynir", "yumurta"), fixed.usableTitles)
-        assertEquals(0, fixed.blankLineCount)
     }
 
     @Test

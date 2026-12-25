@@ -95,11 +95,8 @@ class UpsertGoalUseCaseTest {
         override fun observeActiveGoals(): Flow<List<Goal>> =
             flowOf(goals.filterNot { it.isArchived })
 
-        override fun observeAllGoals(): Flow<List<Goal>> = flowOf(goals)
         override suspend fun getAllGoals(): List<Goal> = goals.toList()
         override suspend fun getGoalById(id: Long): Goal? = goals.find { it.id == id }
-        override suspend fun getGoalsByCategoryId(categoryId: Long): List<Goal> =
-            goals.filter { it.categoryId == categoryId && !it.isArchived }
 
         override suspend fun insertGoal(goal: Goal): Long {
             val id = nextId++
@@ -116,10 +113,6 @@ class UpsertGoalUseCaseTest {
         override suspend fun archiveGoal(id: Long, archived: Boolean) {
             val index = goals.indexOfFirst { it.id == id }
             if (index >= 0) goals[index] = goals[index].copy(isArchived = archived)
-        }
-
-        override suspend fun deleteGoal(goal: Goal) {
-            goals.removeAll { it.id == goal.id }
         }
 
         override suspend fun replaceAllGoals(goals: List<Goal>) {
@@ -148,16 +141,12 @@ class UpsertGoalUseCaseTest {
         override fun observeActiveProjects(): Flow<List<Project>> =
             flowOf(projects.filterNot { it.isArchived })
 
-        override fun observeAllProjects(): Flow<List<Project>> = flowOf(projects)
         override suspend fun getAllProjects(): List<Project> = projects.toList()
         override suspend fun getProjectById(id: Long): Project? = projects.find { it.id == id }
-        override suspend fun getProjectsByCategoryId(categoryId: Long): List<Project> =
-            projects.filter { it.categoryId == categoryId }
 
         override suspend fun insertProject(project: Project): Long = project.id
         override suspend fun updateProject(project: Project) = Unit
         override suspend fun archiveProject(id: Long, archived: Boolean) = Unit
-        override suspend fun deleteProject(project: Project) = Unit
         override suspend fun replaceAllProjects(projects: List<Project>) = Unit
     }
 }

@@ -21,13 +21,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -42,13 +42,10 @@ import com.example.lifeos.domain.model.Category
 import com.example.lifeos.domain.model.ContextTriggerType
 import com.example.lifeos.domain.model.HealthHabitContext
 import com.example.lifeos.domain.model.Person
-import com.example.lifeos.domain.model.RoutineSlot
 import com.example.lifeos.domain.model.Task
 import com.example.lifeos.domain.model.TodayHabitStatus
 import com.example.lifeos.domain.model.TodayHub
-import com.example.lifeos.domain.model.TodaySection
 import com.example.lifeos.ui.TodayFocusState
-import com.example.lifeos.ui.routine.PersonalRoutineEntry
 import java.time.LocalDate
 
 /** Geciken listesi bundan uzunsa kalanı tek düğmenin arkasında durur. */
@@ -63,7 +60,6 @@ fun TodayHubSection(
     onTaskCompleted: (Long, Boolean) -> Unit,
     onTaskClick: (Task) -> Unit,
     onPromoteNote: (Long) -> Unit,
-    onApplyRoutine: (RoutineSlot) -> Unit,
     modifier: Modifier = Modifier,
     onPostponeTomorrow: (Task) -> Unit = {},
     onPostponeThisEvening: (Task) -> Unit = {},
@@ -78,11 +74,6 @@ fun TodayHubSection(
     onOpenAssets: () -> Unit = {},
     onCreateMaintenanceReminder: (Long) -> Unit = {},
     onOpenJournal: () -> Unit = {},
-    onOpenNotebooks: (() -> Unit)? = null,
-    onOpenLifeReview: (() -> Unit)? = null,
-    weeklyInsightTitle: String? = null,
-    weeklyInsightBody: String? = null,
-    rescheduleLines: List<String> = emptyList(),
     healthHabitContext: HealthHabitContext = HealthHabitContext(),
     onOpenBackup: () -> Unit = {},
     /** Veri varken yedek yok/eskiyse nazik hatırlatma. */
@@ -90,21 +81,16 @@ fun TodayHubSection(
     lastBackupAtEpochMillis: Long? = null,
     onPostponeBackupReminder: () -> Unit = {},
     onMuteBackupReminder: () -> Unit = {},
-    onOpenPlaceOuting: (() -> Unit)? = null,
     showEveningWindDownCard: Boolean = false,
     onOpenEveningWindDown: () -> Unit = {},
     todayFocus: TodayFocusState? = null,
     onSaveTodayFocus: (LocalDate, List<Long>) -> Unit = { _, _ -> },
-    sectionOrder: List<TodaySection> = TodaySection.defaultOrder,
-    planningContent: @Composable () -> Unit = {},
 ) {
     val date = todayFocus?.date?.toEpochDay()
     var maxMinutes by rememberSaveable(date) { mutableStateOf<Int?>(null) }
-    var maxEnergy by rememberSaveable(date) { mutableStateOf<String?>(null) }
-    val filter = TodayFocusFilter(maxMinutes, maxEnergy)
+    val filter = TodayFocusFilter(maxMinutes)
     val relaxFilters = {
         maxMinutes = null
-        maxEnergy = null
     }
     val openPrerequisites = todayFocus?.openPrerequisites ?: TodayFocusRules.openPrerequisites(
         hub.todayTasks + hub.overdueTasks,
@@ -112,10 +98,6 @@ fun TodayHubSection(
     )
     val suggestion = NowSuggestionRules.suggest(hub, todayFocus?.pinnedIds.orEmpty(), filter, openPrerequisites)
     val suggestedTask = suggestion as? NowSuggestion.OpenTask
-    val suggestedHabit = (suggestion as? NowSuggestion.ToggleHabit)?.habit
-    val waitsForPrerequisites = suggestion is NowSuggestion.AddSomething &&
-        !filter.isActive &&
-        openPrerequisites.isNotEmpty()
     val hasOpenWork = hub.overdueTasks.isNotEmpty() ||
         hub.undatedInbox.isNotEmpty() ||
         hub.todayTasks.any { !it.isCompleted } ||
@@ -127,173 +109,108 @@ fun TodayHubSection(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        sectionOrder.forEach { section ->
-            key(section) {
-                when (section) {
-                    TodaySection.PLANNING -> planningContent()
-                    TodaySection.NOW -> {
-                        if (suggestedHabit != null || waitsForPrerequisites) {
-                            TodayNowSuggestionCard(
-                                habit = suggestedHabit,
-                                onOpenHabitCalendar = onOpenHabitCalendar,
-                                onToggleHabit = onToggleHabit,
-                            )
-                        }
-                    }
-                    TodaySection.BACKUP -> {
-                        if (showBackupReminder) {
-                            TodayBackupReminderCard(
-                                lastBackupAtEpochMillis = lastBackupAtEpochMillis,
-                                onOpenBackup = onOpenBackup,
-                                onPostpone = onPostponeBackupReminder,
-                                onMute = onMuteBackupReminder,
-                            )
-                        }
-                    }
-                    TodaySection.TOOLS -> {
-                        TodayTools(
-                            onApplyRoutine = onApplyRoutine,
-                            onOpenPlaceOuting = onOpenPlaceOuting,
-                            onOpenNotebooks = onOpenNotebooks,
-                        )
-                    }
-                    TodaySection.DONE -> {
-                        if (showTodayDone) {
-                            TodayHubCard(title = stringResource(R.string.today_done_title)) {
-                                TodayBodyText(stringResource(R.string.today_done_body))
-                                TextButton(onClick = onOpenJournal) {
-                                    Text(stringResource(R.string.today_done_journal))
-                                }
-                            }
-                        }
-                    }
-                    TodaySection.EVENING -> {
-                        if (showEveningWindDownCard) {
-                            TodayHubCard(title = stringResource(R.string.evening_wind_down_card_title)) {
-                                TodayBodyText(stringResource(R.string.evening_wind_down_card_body))
-                                TextButton(onClick = onOpenEveningWindDown) {
-                                    Text(stringResource(R.string.evening_wind_down_card_action))
-                                }
-                            }
-                        }
-                    }
-                    TodaySection.SUMMARY -> {
-                        TodayLoadCard(
-                            estimatedLoadMinutes = hub.estimatedLoadMinutes,
-                            estimatedLoadTaskCount = hub.estimatedLoadTaskCount,
-                            journal = hub.todayJournal,
-                            onOpenJournal = onOpenJournal,
-                            onOpenLifeReview = onOpenLifeReview,
-                            weeklyInsightTitle = weeklyInsightTitle,
-                            weeklyInsightBody = weeklyInsightBody,
-                            rescheduleLines = rescheduleLines,
-                            healthHabitContext = healthHabitContext,
-                        )
-                    }
-                    TodaySection.OVERDUE -> {
-                        TodayOverdueSection(
-                            overdueTasks = hub.overdueTasks,
-                            suggestedTaskId = suggestedTask?.takeIf { it.overdue }?.task?.id,
-                            filter = filter,
-                            openPrerequisites = openPrerequisites,
-                            categories = categories,
-                            onRescheduleOverdueToToday = onRescheduleOverdueToToday,
-                            onRescheduleOverdueToTomorrow = onRescheduleOverdueToTomorrow,
-                            onOpenWeeklyDistribution = onOpenWeeklyDistribution,
-                            onTaskCompleted = onTaskCompleted,
-                            onTaskClick = onTaskClick,
-                            onPostponeTomorrow = onPostponeTomorrow,
-                            onPostponeThisEvening = onPostponeThisEvening,
-                        )
-                    }
-                    TodaySection.INBOX -> {
-                        TodayUndatedInboxSection(
-                            tasks = hub.undatedInbox,
-                            categories = categories,
-                            onTaskCompleted = onTaskCompleted,
-                            onTaskClick = onTaskClick,
-                            onPlanToday = onPlanUndatedToday,
-                            onPlanTomorrow = onPlanUndatedTomorrow,
-                            onProcessInbox = onProcessUndatedInbox,
-                        )
-                    }
-                    TodaySection.CONTACT -> {
-                        TodayContactSection(
-                            people = hub.contactDuePeople,
-                            onMarkPersonContacted = onMarkPersonContacted,
-                            onOpenPeople = onOpenPeople,
-                        )
-                    }
-                    TodaySection.MAINTENANCE -> {
-                        TodayMaintenanceSection(
-                            assets = hub.maintenanceDueAssets,
-                            onOpenAssets = onOpenAssets,
-                            onCreateMaintenanceReminder = onCreateMaintenanceReminder,
-                        )
-                    }
-                    TodaySection.HABITS -> {
-                        TodayHabitsSection(
-                            habits = hub.habits,
-                            categories = categories,
-                            onToggleHabit = onToggleHabit,
-                            onOpenHabitCalendar = onOpenHabitCalendar,
-                            onTaskClick = onTaskClick,
-                        )
-                    }
-                    TodaySection.TASKS_AND_EVENTS -> {
-                        TodayTasksAndEventsSection(
-                            tasks = hub.todayTasks,
-                            events = hub.todayEvents,
-                            todayFocus = todayFocus,
-                            openPrerequisites = openPrerequisites,
-                            filter = filter,
-                            onMinutesChange = { maxMinutes = it },
-                            onEnergyChange = { maxEnergy = it },
-                            onRelaxFilters = relaxFilters,
-                            onSaveTodayFocus = onSaveTodayFocus,
-                            suggestedTaskId = suggestedTask?.takeUnless { it.overdue }?.task?.id,
-                            categories = categories,
-                            onTaskCompleted = onTaskCompleted,
-                            onTaskClick = onTaskClick,
-                            onPostponeTomorrow = onPostponeTomorrow,
-                            onPostponeThisEvening = onPostponeThisEvening,
-                        )
-                    }
-                    TodaySection.NOTES -> {
-                        TodayNotesSection(
-                            notes = hub.inboxNotes,
-                            categories = categories,
-                            onPromoteNote = onPromoteNote,
-                            onTaskClick = onTaskClick,
-                        )
-                    }
-                    TodaySection.CONTEXT_REMINDERS -> {
-                        TodayContextRemindersSection(
-                            reminders = hub.contextReminders,
-                            categories = categories,
-                            onTaskClick = onTaskClick,
-                            onTaskCompleted = onTaskCompleted,
-                        )
-                    }
+        TodayOverdueSection(
+            overdueTasks = hub.overdueTasks,
+            suggestedTaskId = suggestedTask?.takeIf { it.overdue }?.task?.id,
+            filter = filter,
+            openPrerequisites = openPrerequisites,
+            categories = categories,
+            onRescheduleOverdueToToday = onRescheduleOverdueToToday,
+            onRescheduleOverdueToTomorrow = onRescheduleOverdueToTomorrow,
+            onOpenWeeklyDistribution = onOpenWeeklyDistribution,
+            onTaskCompleted = onTaskCompleted,
+            onTaskClick = onTaskClick,
+            onPostponeTomorrow = onPostponeTomorrow,
+            onPostponeThisEvening = onPostponeThisEvening,
+        )
+        TodayTasksAndEventsSection(
+            tasks = hub.todayTasks,
+            events = hub.todayEvents,
+            todayFocus = todayFocus,
+            openPrerequisites = openPrerequisites,
+            filter = filter,
+            onMinutesChange = { maxMinutes = it },
+            onRelaxFilters = relaxFilters,
+            onSaveTodayFocus = onSaveTodayFocus,
+            suggestedTaskId = suggestedTask?.takeUnless { it.overdue }?.task?.id,
+            categories = categories,
+            onTaskCompleted = onTaskCompleted,
+            onTaskClick = onTaskClick,
+            onPostponeTomorrow = onPostponeTomorrow,
+            onPostponeThisEvening = onPostponeThisEvening,
+        )
+        TodayHabitsSection(
+            habits = hub.habits,
+            categories = categories,
+            healthHabitContext = healthHabitContext,
+            onToggleHabit = onToggleHabit,
+            onOpenHabitCalendar = onOpenHabitCalendar,
+            onTaskClick = onTaskClick,
+        )
+        if (showTodayDone) {
+            TodayHubCard(title = stringResource(R.string.today_done_title)) {
+                TodayBodyText(stringResource(R.string.today_done_body))
+                TextButton(onClick = onOpenJournal) {
+                    Text(stringResource(R.string.today_done_journal))
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun TodayTools(
-    onApplyRoutine: (RoutineSlot) -> Unit,
-    onOpenPlaceOuting: (() -> Unit)?,
-    onOpenNotebooks: (() -> Unit)?,
-) {
-    TodayCollapsibleCard(title = stringResource(R.string.today_section_tools)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TodayToolChip(stringResource(R.string.routine_morning)) { onApplyRoutine(RoutineSlot.MORNING) }
-            TodayToolChip(stringResource(R.string.routine_evening)) { onApplyRoutine(RoutineSlot.EVENING) }
-            PersonalRoutineEntry()
-            onOpenPlaceOuting?.let { TodayToolChip(stringResource(R.string.place_outing_title), it) }
-            onOpenNotebooks?.let { TodayToolChip(stringResource(R.string.notebooks_title), it) }
+        if (showEveningWindDownCard) {
+            TodayHubCard(title = stringResource(R.string.evening_wind_down_card_title)) {
+                TodayBodyText(stringResource(R.string.evening_wind_down_card_body))
+                TextButton(onClick = onOpenEveningWindDown) {
+                    Text(stringResource(R.string.evening_wind_down_card_action))
+                }
+            }
+        }
+        val attentionCount = hub.undatedInbox.size +
+            hub.contextReminders.size +
+            hub.inboxNotes.size +
+            hub.contactDuePeople.size +
+            hub.maintenanceDueAssets.size +
+            if (showBackupReminder) 1 else 0
+        if (attentionCount > 0) {
+            TodayCollapsibleCard(title = stringResource(R.string.today_attention_title, attentionCount)) {
+                TodayUndatedInboxSection(
+                    tasks = hub.undatedInbox,
+                    categories = categories,
+                    onTaskCompleted = onTaskCompleted,
+                    onTaskClick = onTaskClick,
+                    onPlanToday = onPlanUndatedToday,
+                    onPlanTomorrow = onPlanUndatedTomorrow,
+                    onProcessInbox = onProcessUndatedInbox,
+                )
+                TodayContextRemindersSection(
+                    reminders = hub.contextReminders,
+                    categories = categories,
+                    onTaskClick = onTaskClick,
+                    onTaskCompleted = onTaskCompleted,
+                )
+                TodayNotesSection(
+                    notes = hub.inboxNotes,
+                    categories = categories,
+                    onPromoteNote = onPromoteNote,
+                    onTaskClick = onTaskClick,
+                )
+                TodayContactSection(
+                    people = hub.contactDuePeople,
+                    onMarkPersonContacted = onMarkPersonContacted,
+                    onOpenPeople = onOpenPeople,
+                )
+                TodayMaintenanceSection(
+                    assets = hub.maintenanceDueAssets,
+                    onOpenAssets = onOpenAssets,
+                    onCreateMaintenanceReminder = onCreateMaintenanceReminder,
+                )
+                if (showBackupReminder) {
+                    TodayBackupReminder(
+                        lastBackupAtEpochMillis = lastBackupAtEpochMillis,
+                        onOpenBackup = onOpenBackup,
+                        onPostpone = onPostponeBackupReminder,
+                        onMute = onMuteBackupReminder,
+                    )
+                }
+            }
         }
     }
 }
@@ -393,18 +310,17 @@ private fun TodayContactSection(
     onOpenPeople: () -> Unit,
 ) {
     if (people.isEmpty()) return
-    TodayCollapsibleCard(title = stringResource(R.string.today_contact_due_title, people.size)) {
-        people.take(5).forEach { person ->
-            ContactDueRow(
-                person = person,
-                onMarkContacted = { onMarkPersonContacted(person.id) },
-                onOpenPeople = onOpenPeople,
-            )
-        }
-        if (people.size > 5) {
-            TextButton(onClick = onOpenPeople) {
-                Text(stringResource(R.string.people_menu))
-            }
+    TodaySubgroupTitle(stringResource(R.string.today_contact_due_title, people.size))
+    people.take(5).forEach { person ->
+        ContactDueRow(
+            person = person,
+            onMarkContacted = { onMarkPersonContacted(person.id) },
+            onOpenPeople = onOpenPeople,
+        )
+    }
+    if (people.size > 5) {
+        TextButton(onClick = onOpenPeople) {
+            Text(stringResource(R.string.people_menu))
         }
     }
 }
@@ -416,17 +332,16 @@ private fun TodayMaintenanceSection(
     onCreateMaintenanceReminder: (Long) -> Unit,
 ) {
     if (assets.isEmpty()) return
-    TodayCollapsibleCard(title = stringResource(R.string.today_maintenance_due_title, assets.size)) {
-        assets.take(5).forEach { asset ->
-            MaintenanceDueRow(
-                asset = asset,
-                onOpenAssets = onOpenAssets,
-            ) { onCreateMaintenanceReminder(asset.id) }
-        }
-        if (assets.size > 5) {
-            TextButton(onClick = onOpenAssets) {
-                Text(stringResource(R.string.assets_menu))
-            }
+    TodaySubgroupTitle(stringResource(R.string.today_maintenance_due_title, assets.size))
+    assets.take(5).forEach { asset ->
+        MaintenanceDueRow(
+            asset = asset,
+            onOpenAssets = onOpenAssets,
+        ) { onCreateMaintenanceReminder(asset.id) }
+    }
+    if (assets.size > 5) {
+        TextButton(onClick = onOpenAssets) {
+            Text(stringResource(R.string.assets_menu))
         }
     }
 }
@@ -435,6 +350,7 @@ private fun TodayMaintenanceSection(
 private fun TodayHabitsSection(
     habits: List<TodayHabitStatus>,
     categories: List<Category>,
+    healthHabitContext: HealthHabitContext,
     onToggleHabit: (Long) -> Unit,
     onOpenHabitCalendar: (Task) -> Unit,
     onTaskClick: (Task) -> Unit,
@@ -449,6 +365,14 @@ private fun TodayHabitsSection(
                 onOpenCalendar = { onOpenHabitCalendar(status.habit) },
             ) { onTaskClick(status.habit) }
         }
+        if (healthHabitContext.enabled) {
+            val steps = healthHabitContext.stepsToday?.toInt()
+            if (healthHabitContext.permissionNeeded) {
+                TodayBodyText(stringResource(R.string.today_health_permission))
+            } else if (steps != null) {
+                TodayBodyText(pluralStringResource(R.plurals.today_health_steps, steps, steps))
+            }
+        }
     }
 }
 
@@ -460,7 +384,6 @@ private fun TodayTasksAndEventsSection(
     openPrerequisites: Map<Long, List<Task>>,
     filter: TodayFocusFilter,
     onMinutesChange: (Int?) -> Unit,
-    onEnergyChange: (String?) -> Unit,
     onRelaxFilters: () -> Unit,
     onSaveTodayFocus: (LocalDate, List<Long>) -> Unit,
     suggestedTaskId: Long?,
@@ -516,7 +439,6 @@ private fun TodayTasksAndEventsSection(
                     TodayFocusFilters(
                         filter = filter,
                         onMinutesChange = onMinutesChange,
-                        onEnergyChange = onEnergyChange,
                     )
                     if (eligible.isNotEmpty() || pinnedIds.isNotEmpty()) {
                         TextButton(onClick = { showSelection = true }) {
@@ -596,7 +518,7 @@ private fun TodayTasksAndEventsSection(
 }
 
 @Composable
-private fun TodaySubgroupTitle(text: String) {
+internal fun TodaySubgroupTitle(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelLarge,
@@ -615,48 +537,45 @@ private fun TodayUndatedInboxSection(
     onProcessInbox: (() -> Unit)?,
 ) {
     if (tasks.isEmpty()) return
-    TodayCollapsibleCard(
-        title = stringResource(R.string.undated_inbox_section) + " · ${tasks.size}",
-    ) {
-        onProcessInbox?.let {
-            TextButton(onClick = it) { Text(stringResource(R.string.inbox_process_open)) }
-        }
-        tasks.forEach { task ->
-            val category = categories.find { it.id == task.categoryId }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .clickable { onTaskClick(task) }
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Checkbox(
-                    checked = task.isCompleted,
-                    onCheckedChange = { onTaskCompleted(task.id, it) },
+    TodaySubgroupTitle(stringResource(R.string.undated_inbox_section) + " · ${tasks.size}")
+    onProcessInbox?.let {
+        TextButton(onClick = it) { Text(stringResource(R.string.inbox_process_open)) }
+    }
+    tasks.forEach { task ->
+        val category = categories.find { it.id == task.categoryId }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable { onTaskClick(task) }
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(
+                checked = task.isCompleted,
+                onCheckedChange = { onTaskCompleted(task.id, it) },
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = task.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
                 )
-                Column(modifier = Modifier.weight(1f)) {
+                category?.let {
                     Text(
-                        text = task.title,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Medium,
+                        text = it.name,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    category?.let {
-                        Text(
-                            text = it.name,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                 }
-                TodayMenuButton(
-                    contentDescription = stringResource(R.string.task_actions, task.title),
-                    actions = listOf(
-                        stringResource(R.string.undated_plan_today) to { onPlanToday(task) },
-                        stringResource(R.string.undated_plan_tomorrow) to { onPlanTomorrow(task) },
-                    ),
-                )
             }
+            TodayMenuButton(
+                contentDescription = stringResource(R.string.task_actions, task.title),
+                actions = listOf(
+                    stringResource(R.string.undated_plan_today) to { onPlanToday(task) },
+                    stringResource(R.string.undated_plan_tomorrow) to { onPlanTomorrow(task) },
+                ),
+            )
         }
     }
 }
@@ -669,14 +588,13 @@ private fun TodayNotesSection(
     onTaskClick: (Task) -> Unit,
 ) {
     if (notes.isEmpty()) return
-    TodayCollapsibleCard(title = stringResource(R.string.today_notes_title, notes.size)) {
-        notes.forEach { note ->
-            NoteRow(
-                note = note,
-                category = categories.find { it.id == note.categoryId },
-                onPromote = { onPromoteNote(note.id) },
-            ) { onTaskClick(note) }
-        }
+    TodaySubgroupTitle(stringResource(R.string.today_notes_title, notes.size))
+    notes.forEach { note ->
+        NoteRow(
+            note = note,
+            category = categories.find { it.id == note.categoryId },
+            onPromote = { onPromoteNote(note.id) },
+        ) { onTaskClick(note) }
     }
 }
 
@@ -688,24 +606,23 @@ private fun TodayContextRemindersSection(
     onTaskCompleted: (Long, Boolean) -> Unit,
 ) {
     if (reminders.isEmpty()) return
-    TodayCollapsibleCard(title = stringResource(R.string.today_context_title, reminders.size)) {
-        reminders.forEach { reminder ->
-            val contextSubtitle = when (reminder.contextTrigger) {
-                ContextTriggerType.WIFI -> reminder.wifiSsid
-                ContextTriggerType.BLUETOOTH -> reminder.bluetoothName
-                ContextTriggerType.ARRIVE,
-                ContextTriggerType.EXIT,
-                -> reminder.placeLabel
-                ContextTriggerType.NONE -> null
-            }
-            TodayTaskRow(
-                task = reminder,
-                category = categories.find { it.id == reminder.categoryId },
-                subtitleOverride = contextSubtitle,
-                onCompleted = { onTaskCompleted(reminder.id, !reminder.isCompleted) },
-                onClick = { onTaskClick(reminder) },
-            )
+    TodaySubgroupTitle(stringResource(R.string.today_context_title, reminders.size))
+    reminders.forEach { reminder ->
+        val contextSubtitle = when (reminder.contextTrigger) {
+            ContextTriggerType.WIFI -> reminder.wifiSsid
+            ContextTriggerType.BLUETOOTH -> reminder.bluetoothName
+            ContextTriggerType.ARRIVE,
+            ContextTriggerType.EXIT,
+            -> reminder.placeLabel
+            ContextTriggerType.NONE -> null
         }
+        TodayTaskRow(
+            task = reminder,
+            category = categories.find { it.id == reminder.categoryId },
+            subtitleOverride = contextSubtitle,
+            onCompleted = { onTaskCompleted(reminder.id, !reminder.isCompleted) },
+            onClick = { onTaskClick(reminder) },
+        )
     }
 }
 

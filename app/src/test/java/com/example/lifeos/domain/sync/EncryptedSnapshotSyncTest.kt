@@ -152,7 +152,6 @@ class EncryptedSnapshotSyncTest {
     }
 
     private class MemoryTransport(var remote: SyncSnapshot?) : SyncTransport {
-        override val id = SyncTransportId.USER_OWNED_STORAGE
         var uploads = 0
         var pullFailure: SyncPullResult.Failed? = null
 

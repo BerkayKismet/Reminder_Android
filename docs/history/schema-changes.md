@@ -20,7 +20,7 @@
 - Görev ve etkinliklerdeki kayıtlı yer bağı mevcut Room ve JSON yer alanlarını kullanır. G1 aynı yedek yükünü taşır. Yer alanı içermeyen eski kayıtlar ve yedekler yer seçilmemiş olarak açılır. Dışarı çıkma hazırlığı seçimleri Bugün ekranının oturum durumunda tutulur.
 - AH-D çalışma saatleri ve tarih istisnaları DataStore’da cihaz tercihi olarak tutulur. JSON yedeği ve G1 eşitlemesi görev planlarını taşır. Çalışma kuralları cihazda kalır ve eski yedekler mevcut kuralları koruyarak içe alınır.
 - Bugün odak sabitlemeleri, gün ve sıralı görev kimlikleriyle birlikte DataStore’da cihaz tercihi olarak tutulur. Görevlerin süre, enerji ve önkoşul alanları mevcut Room, JSON yedeği ve G1 kapsamındadır. Günlük sabitlemeler cihazda kalır.
-- Bugün bölüm sırası DataStore’da cihaz tercihi olarak saklanır. JSON yedeği ve G1 eşitlemesi mevcut cihazın sırasını korur.
+- Bugün bölüm sırası DataStore’da cihaz tercihi olarak saklanırdı; JSON yedeğine ve G1 eşitlemesine girmezdi. Tercih Bugün ekranı sadeleştirilirken kaldırıldı.
 - Çalışma parçaları `tasks` kayıtlarıdır. Ana görev kimliği ve susturulan plan önerileri Room 23 ve JSON v37 alanlarında saklanır. G1 aynı yedek yükünü taşır. Önceki Room kayıtları ve yedekler boş planlama alanlarıyla açılır.
 - Alışkanlık birimi `tasks`, elle girilen miktarlar ve hızlı tamamlama payı `habit_logs` tablosunda saklanır. Room 24 geçişi ve eski yedeklerin içe aktarımı önceki gün toplamlarını korur. JSON v38 ve aynı anlık görüntüyü kullanan G1, birimi ve miktar geçmişini taşır.
 - Alışkanlıkların tarih aralıkları Room 26 ile `tasks.habitPauses` alanında saklanır. JSON v40 ve aynı anlık görüntüyü kullanan G1, geçmiş ve planlanan araları taşır. Room 25’ten geçişte ve alanı içermeyen eski JSON yedeklerinde ara listesi boş başlar.

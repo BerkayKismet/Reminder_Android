@@ -7,17 +7,13 @@ import com.example.lifeos.domain.TaskFilters
 import com.example.lifeos.domain.TaskTagRules
 import com.example.lifeos.domain.TodayFocusRules
 import com.example.lifeos.domain.DailyCapacityCalculator
-import com.example.lifeos.domain.WeeklyInsight
-import com.example.lifeos.domain.EditorDraftRules
 import com.example.lifeos.domain.eventSpans
 import com.example.lifeos.domain.model.GtdStatus
 import com.example.lifeos.domain.model.HealthHabitContext
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.SavedView
 import com.example.lifeos.domain.model.Task
-import com.example.lifeos.domain.model.TaskEditorDraft
 import com.example.lifeos.domain.model.TaskReminderStatus
-import com.example.lifeos.domain.model.TaskStats
 import com.example.lifeos.domain.model.TaskTemplate
 import com.example.lifeos.domain.model.TodayHub
 import com.example.lifeos.domain.model.UserPreferences
@@ -38,7 +34,6 @@ import com.example.lifeos.domain.usecase.SaveDecisionNoteUseCase
 import com.example.lifeos.domain.usecase.DeleteTaskUseCase
 import com.example.lifeos.domain.usecase.EnsureRepeatingTasksUseCase
 import com.example.lifeos.domain.usecase.GetHealthHabitContextUseCase
-import com.example.lifeos.domain.usecase.GetTaskStatsUseCase
 import com.example.lifeos.domain.usecase.GetTodayHubUseCase
 import com.example.lifeos.domain.usecase.InboxTaskPlacement
 import com.example.lifeos.domain.usecase.ProcessInboxTaskUseCase
@@ -69,7 +64,6 @@ class TaskViewModel @Inject constructor(
     private val taskRepository: TaskRepository,
     projectRepository: ProjectRepository,
     private val ensureRepeatingTasks: EnsureRepeatingTasksUseCase,
-    private val getTaskStatsUseCase: GetTaskStatsUseCase,
     private val getTodayHubUseCase: GetTodayHubUseCase,
     private val todayFocusRepository: TodayFocusRepository,
     private val getWeeklyInsightUseCase: GetWeeklyInsightUseCase,
@@ -115,13 +109,6 @@ class TaskViewModel @Inject constructor(
         val searchQuery: String = "",
         val pendingBlockedCompletion: Pair<Task, List<Task>>? = null,
         val homeTab: HomeTab = HomeTab.TODAY,
-        val stats: TaskStats = TaskStats(),
-        val weeklyInsight: WeeklyInsight = WeeklyInsight(
-            completedCount = 0,
-            openCount = 0,
-            overdueCount = 0,
-            habitStreakDays = 0,
-        ),
         val pendingOpenToday: Boolean = false,
         val pendingOpenJournal: Boolean = false,
         val pendingOpenFocusTaskId: Long? = null,
@@ -157,7 +144,6 @@ class TaskViewModel @Inject constructor(
         weeklyGoalPlanning = weeklyGoalPlanning,
         scope = viewModelScope,
         openItemEditor = editor::openLifeReviewItem,
-        onInsightLoaded = { insight -> controls.update { it.copy(weeklyInsight = insight) } },
         showUserMessage = ::showUserMessage,
         applyWriteOutcome = ::applyWriteOutcome,
     )
@@ -259,8 +245,7 @@ class TaskViewModel @Inject constructor(
         taskFeed,
         healthHabitContext,
         plan.state,
-        editorDraftRepository.taskDraft,
-    ) { ctrl, feed, health, planState, taskDraft ->
+    ) { ctrl, feed, health, planState ->
         ctrl.controls.toUiState(
             lifeReview = ctrl.lifeReview,
             weeklyDistribution = ctrl.weeklyDistribution,
@@ -275,7 +260,6 @@ class TaskViewModel @Inject constructor(
             templates = feed.templates,
             savedViews = feed.savedViews,
             healthHabitContext = health,
-            pendingTaskDraft = taskDraft?.takeIf(EditorDraftRules::isMeaningfulTaskDraft),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -291,7 +275,6 @@ class TaskViewModel @Inject constructor(
                         refreshAgendaAnchor()
                         plan.refreshDates()
                         refreshWidget()
-                        refreshStats()
                         syncGeofences()
                     }
                     SessionRefreshKind.HEALTH -> refreshHealthHabitContext()
@@ -300,7 +283,6 @@ class TaskViewModel @Inject constructor(
             }
         }
         plan.refreshDates()
-        refreshStats()
         refreshHealthHabitContext()
         viewModelScope.launch {
             val _ = runCatchingCancellable { deleteTaskUseCase.purgeExpired() }
@@ -321,7 +303,6 @@ class TaskViewModel @Inject constructor(
         templates: List<TaskTemplate>,
         savedViews: List<SavedView>,
         healthHabitContext: HealthHabitContext,
-        pendingTaskDraft: TaskEditorDraft? = null,
     ): TaskUiState = TaskUiState(
         selectedDate = lists.selectedDate,
         tasksForSelectedDate = lists.tasksForDate.filter {
@@ -350,13 +331,10 @@ class TaskViewModel @Inject constructor(
         selectedTaskIds = selection.selectedTaskIds,
         preferences = preferences,
         templates = templates,
-        stats = stats,
-        weeklyInsight = weeklyInsight,
         pendingOpenToday = pendingOpenToday,
         pendingOpenJournal = pendingOpenJournal,
         pendingOpenFocusTaskId = pendingOpenFocusTaskId,
         healthHabitContext = healthHabitContext,
-        pendingTaskDraft = pendingTaskDraft,
         userMessage = userMessage,
         weeklyDistribution = weeklyDistribution,
         dayRecovery = dayRecovery,
@@ -378,7 +356,7 @@ class TaskViewModel @Inject constructor(
                 planTaskWork.split(
                     action.taskId, action.start, action.count, action.estimatedMinutes, LocalDate.now(),
                 ).takeIf { it.isNotEmpty() }?.let {
-                    TaskWriteOutcome(reloadDates = true, refreshStats = true, refreshWidget = true)
+                    TaskWriteOutcome(reloadDates = true, refreshWidget = true)
                 }
             }
             is TaskUserAction.MutePlanningSuggestion -> launchTaskPlanning(action.onResult) {
@@ -397,7 +375,6 @@ class TaskViewModel @Inject constructor(
                     TaskWriteOutcome(
                         message = TaskUserMessage.TaskUpdatedAlarmSyncFailed,
                         reloadDates = true,
-                        refreshStats = true,
                         refreshWidget = true,
                         syncGeofences = true,
                     )
@@ -434,22 +411,16 @@ class TaskViewModel @Inject constructor(
             is TaskUserAction.MergeTags -> mergeTags(action.from, action.into)
             is TaskUserAction.SetProjectFilter ->
                 updateFilters { copy(projectId = action.projectId) }
-            is TaskUserAction.SetGtdStatusFilter ->
-                updateFilters { copy(gtdStatus = action.status) }
             TaskUserAction.ToggleStarredFilter -> toggleStarredFilter()
             TaskUserAction.ToggleArchivedFilter -> toggleArchivedFilter()
             is TaskUserAction.SetSortOrder -> setSortOrder(action.order)
             TaskUserAction.ToggleHideCompleted -> toggleHideCompleted()
-            is TaskUserAction.SetItemKindFilter -> setItemKindFilter(action.kind)
             is TaskUserAction.SetPlaceKeyFilter -> setPlaceKeyFilter(action.placeKey)
             is TaskUserAction.SetMaxEstimatedMinutesFilter ->
                 setMaxEstimatedMinutesFilter(action.minutes)
             is TaskUserAction.SaveCurrentView -> saveCurrentView(action.name)
             is TaskUserAction.ApplySavedView -> applySavedView(action.view)
             is TaskUserAction.DeleteSavedView -> deleteSavedView(action.viewId)
-            TaskUserAction.ClearSavedViewSelection -> controls.update {
-                it.copy(activeSavedViewId = null)
-            }
             is TaskUserAction.SaveDecisionNote -> saveDecisionNoteFromEditor(action)
             TaskUserAction.ShowTaskEditor -> editor.showTaskEditor()
             is TaskUserAction.ShowProjectWaitingEditor -> viewModelScope.launch {
@@ -462,7 +433,6 @@ class TaskViewModel @Inject constructor(
             TaskUserAction.HideTaskEditor -> editor.hideTaskEditor()
             is TaskUserAction.SaveTaskDraft -> editor.saveTaskDraft(action.draft)
             TaskUserAction.DiscardTaskDraft -> editor.discardTaskDraft()
-            TaskUserAction.ResumeTaskDraft -> editor.resumeTaskDraft()
             is TaskUserAction.ToggleHabitCompletion -> launchWrite {
                 habitWrites.toggleHabit(action.habitId, agendaAnchorDate.value)
             }
@@ -754,7 +724,7 @@ class TaskViewModel @Inject constructor(
                 TaskUserMessage.TaskUpdatedAlarmSyncFailed
             }
             applyWriteOutcome(
-                TaskWriteOutcome(message = message, reloadDates = true, refreshWidget = true, refreshStats = true),
+                TaskWriteOutcome(message = message, reloadDates = true, refreshWidget = true),
             )
             action.onResult(DecisionNoteSaveStatus.SAVED)
         }
@@ -797,7 +767,6 @@ class TaskViewModel @Inject constructor(
             if (saved) applyWriteOutcome(
                 TaskWriteOutcome(
                     reloadDates = action.placement is InboxTaskPlacement.Plan,
-                    refreshStats = true,
                     refreshWidget = true,
                 ),
             )
@@ -824,7 +793,6 @@ class TaskViewModel @Inject constructor(
         if (outcome.reloadDates) {
             plan.refreshDates()
         }
-        if (outcome.refreshStats) refreshStats()
         if (outcome.refreshWidget) refreshWidget()
         if (outcome.syncGeofences) syncGeofences()
         outcome.message?.let(::showUserMessage)
@@ -832,7 +800,6 @@ class TaskViewModel @Inject constructor(
 
     private fun onAppResumed() {
         refreshAgendaAnchor()
-        refreshStats()
         refreshWidget()
         syncDailyDigest()
         syncGeofences()
@@ -849,7 +816,6 @@ class TaskViewModel @Inject constructor(
                 schedule.reschedule(created.filter { it.hasNotification && !it.isCompleted })
                 if (created.isNotEmpty()) {
                     refreshWidget()
-                    refreshStats()
                 }
             }
             plan.refreshDates()
@@ -894,7 +860,6 @@ class TaskViewModel @Inject constructor(
                     schedule.reschedule(created.filter { it.hasNotification && !it.isCompleted })
                     if (created.isNotEmpty()) {
                         refreshWidget()
-                        refreshStats()
                     }
                 }
                 plan.selectDate(taskDate)
@@ -966,9 +931,6 @@ class TaskViewModel @Inject constructor(
     private fun toggleHideCompleted() =
         updateFilters { copy(hideCompleted = !hideCompleted) }
 
-    private fun setItemKindFilter(kind: LifeItemKind?) =
-        updateFilters { copy(itemKind = kind) }
-
     private fun setPlaceKeyFilter(placeKey: String?) =
         updateFilters { togglePlaceKey(placeKey) }
 
@@ -998,7 +960,7 @@ class TaskViewModel @Inject constructor(
     private fun applySavedView(view: SavedView) {
         controls.update {
             it.copy(
-                filters = TaskFilters.from(view),
+                filters = TaskFilters.from(view).copy(gtdStatus = null),
                 activeSavedViewId = view.id,
             )
         }
@@ -1083,15 +1045,6 @@ class TaskViewModel @Inject constructor(
 
     private fun refreshWidget() {
         viewModelScope.launch { schedule.refreshWidget() }
-    }
-
-    private fun refreshStats() {
-        viewModelScope.launch {
-            val today = agendaAnchorDate.value
-            val stats = getTaskStatsUseCase(today)
-            val weeklyInsight = getWeeklyInsightUseCase(today)
-            controls.update { it.copy(stats = stats, weeklyInsight = weeklyInsight) }
-        }
     }
 
     private fun refreshAgendaAnchor() {

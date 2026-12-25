@@ -40,8 +40,6 @@ class StorageManagementRulesTest {
         assertEquals("Market", inventory.entries[0].linkTitle)
         assertEquals(StorageFileStatus.ORPHAN, inventory.entries[1].status)
         assertEquals("attachments/orphan.bin", inventory.entries[1].relativePath)
-        assertEquals(5_100L, inventory.inUseBytes)
-        assertEquals(900L, inventory.orphanBytes)
         assertEquals(6_000L, inventory.totalBytes)
     }
 

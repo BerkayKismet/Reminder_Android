@@ -19,7 +19,6 @@ class UndatedInboxRulesTest {
         val task = sample(date = null)
         assertTrue(UndatedInboxRules.isUndated(task))
         assertTrue(UndatedInboxRules.belongsInUndatedInbox(task))
-        assertFalse(UndatedInboxRules.canAppearInOverdue(task))
         assertFalse(UndatedInboxRules.canAppearInTimeBlocks(task))
         assertFalse(UndatedInboxRules.canScheduleTimedAlarm(task.copy(hasNotification = true)))
     }

@@ -1,7 +1,6 @@
 package com.example.lifeos.data.preferences
 
 import androidx.test.core.app.ApplicationProvider
-import com.example.lifeos.domain.model.MoreTool
 import com.example.lifeos.domain.model.SyncCarrier
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -22,12 +21,10 @@ class UserPreferencesRepositoryTest {
         repository.setSnoozeMinutes(0)
         repository.setWebDavUrl("  https://ornek.test/dav  ")
         repository.setSyncCarrier(SyncCarrier.WEBDAV)
-        repository.setMoreFavorites(MoreTool.entries + MoreTool.entries)
 
         assertEquals(1, current().snoozeMinutes)
         assertEquals("https://ornek.test/dav", current().webDavUrl)
         assertEquals(SyncCarrier.WEBDAV, current().syncCarrier)
-        assertEquals(MoreTool.entries.take(MoreTool.MAX_FAVORITES), current().moreFavorites)
 
         repository.setWebDavUrl(" ")
         assertNull(current().webDavUrl)

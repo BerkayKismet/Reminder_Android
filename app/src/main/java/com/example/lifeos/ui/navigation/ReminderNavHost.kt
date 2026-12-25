@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.AlertDialog
@@ -155,6 +154,7 @@ fun ReminderNavHost(
         navigator.navigate(FocusRoute(resumableFocusTaskId ?: task.id))
     }
     val moreNavigation = MoreScreenNavigation(
+        onOpenNotebooks = onOpenNotebooks ?: {},
         onOpenSettings = homeNavigation.onOpenSettings,
         onOpenBackup = homeNavigation.onOpenBackup,
         onOpenTrash = dropUnlessResumed { navigator.navigate(TrashRoute) },
@@ -176,12 +176,12 @@ fun ReminderNavHost(
             navigationState = navigationState,
             navigator = navigator,
             homeNavigation = homeNavigation,
+            moreNavigation = moreNavigation,
             snackbarHostState = snackbarHostState,
             onAction = onAction,
             onSettingsAction = onSettingsAction,
             onCatalogAction = onCatalogAction,
             onJournalAction = onJournalAction,
-            onOpenNotebooks = onOpenNotebooks,
         )
         editorEntries(
             uiState = uiState,
@@ -223,7 +223,6 @@ fun ReminderNavHost(
             catalog = catalog,
             navigator = navigator,
             homeNavigation = homeNavigation,
-            moreNavigation = moreNavigation,
             settingsUi = settingsUi,
             backupImport = backupImport,
             versionedBackup = versionedBackup,
@@ -358,11 +357,5 @@ private val TopLevelNavItems = listOf(
         homeTab = HomeTab.AREAS,
         icon = Icons.Outlined.GridView,
         labelRes = R.string.tab_areas,
-    ),
-    TopLevelNavItem(
-        route = MoreRoute,
-        homeTab = HomeTab.MORE,
-        icon = Icons.Outlined.MoreHoriz,
-        labelRes = R.string.tab_more,
     ),
 )

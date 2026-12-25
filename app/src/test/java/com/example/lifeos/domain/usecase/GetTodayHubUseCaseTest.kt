@@ -301,8 +301,6 @@ class GetTodayHubUseCaseTest {
     ) : HabitRepository {
         override fun observeActiveHabits(): Flow<List<Task>> = flowOf(habits)
         override suspend fun getActiveHabits(): List<Task> = habits
-        override fun observeCompletionsForDate(date: LocalDate): Flow<List<HabitCompletion>> =
-            flowOf(completions.filter { it.date == date })
 
         override suspend fun getCompletionsForDate(date: LocalDate): List<HabitCompletion> =
             completions.filter { it.date == date }
@@ -321,8 +319,6 @@ class GetTodayHubUseCaseTest {
         private val entry: JournalEntry?,
     ) : JournalRepository {
         override fun observeEntryForDate(date: LocalDate): Flow<JournalEntry?> = flowOf(entry)
-        override fun observeRecentEntries(limit: Int): Flow<List<JournalEntry>> =
-            flowOf(listOfNotNull(entry))
 
         override suspend fun getAllEntries(): List<JournalEntry> = listOfNotNull(entry)
         override suspend fun getEntryById(id: Long): JournalEntry? =
@@ -330,7 +326,6 @@ class GetTodayHubUseCaseTest {
 
         override suspend fun getEntryForDate(date: LocalDate): JournalEntry? = entry
         override suspend fun upsertEntry(entry: JournalEntry): Long = entry.id
-        override suspend fun deleteEntry(entry: JournalEntry) = Unit
         override suspend fun replaceAllEntries(entries: List<JournalEntry>) = Unit
     }
 }

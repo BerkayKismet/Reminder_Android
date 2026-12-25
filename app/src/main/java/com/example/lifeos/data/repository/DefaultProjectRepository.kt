@@ -18,17 +18,11 @@ class DefaultProjectRepository @Inject constructor(
     override fun observeActiveProjects(): Flow<List<Project>> =
         projectDao.observeActiveProjects().map { entities -> entities.map { it.toDomain() } }
 
-    override fun observeAllProjects(): Flow<List<Project>> =
-        projectDao.observeAllProjects().map { entities -> entities.map { it.toDomain() } }
-
     override suspend fun getAllProjects(): List<Project> =
         projectDao.getAllProjects().map { it.toDomain() }
 
     override suspend fun getProjectById(id: Long): Project? =
         projectDao.getProjectById(id)?.toDomain()
-
-    override suspend fun getProjectsByCategoryId(categoryId: Long): List<Project> =
-        projectDao.getProjectsByCategoryId(categoryId).map { it.toDomain() }
 
     override suspend fun insertProject(project: Project): Long =
         projectDao.insertProject(project.toEntity())
@@ -45,9 +39,6 @@ class DefaultProjectRepository @Inject constructor(
 
     override suspend fun archiveProject(id: Long, archived: Boolean) =
         projectDao.updateArchived(id, archived)
-
-    override suspend fun deleteProject(project: Project) =
-        projectDao.deleteProject(project.toEntity())
 
     override suspend fun replaceAllProjects(projects: List<Project>) {
         projectDao.deleteAllProjects()

@@ -54,11 +54,8 @@ class ArchiveProjectUseCaseTest {
         override fun observeActiveProjects(): Flow<List<Project>> =
             flowOf(projects.filterNot { it.isArchived })
 
-        override fun observeAllProjects(): Flow<List<Project>> = flowOf(projects)
         override suspend fun getAllProjects(): List<Project> = projects.toList()
         override suspend fun getProjectById(id: Long): Project? = projects.find { it.id == id }
-        override suspend fun getProjectsByCategoryId(categoryId: Long): List<Project> =
-            projects.filter { it.categoryId == categoryId }
 
         override suspend fun insertProject(project: Project): Long {
             val id = if (project.id == 0L) nextId++ else project.id
@@ -77,10 +74,6 @@ class ArchiveProjectUseCaseTest {
             if (index >= 0) projects[index] = projects[index].copy(isArchived = archived)
         }
 
-        override suspend fun deleteProject(project: Project) {
-            projects.removeAll { it.id == project.id }
-        }
-
         override suspend fun replaceAllProjects(projects: List<Project>) {
             this.projects.clear()
             this.projects += projects
@@ -92,11 +85,8 @@ class ArchiveProjectUseCaseTest {
         private var nextId = 1L
 
         override fun observeActiveGoals(): Flow<List<Goal>> = emptyFlow()
-        override fun observeAllGoals(): Flow<List<Goal>> = emptyFlow()
         override suspend fun getAllGoals(): List<Goal> = goals.toList()
         override suspend fun getGoalById(id: Long): Goal? = goals.find { it.id == id }
-        override suspend fun getGoalsByCategoryId(categoryId: Long): List<Goal> =
-            goals.filter { it.categoryId == categoryId }
 
         override suspend fun insertGoal(goal: Goal): Long {
             val id = if (goal.id == 0L) nextId++ else goal.id
@@ -113,10 +103,6 @@ class ArchiveProjectUseCaseTest {
         override suspend fun archiveGoal(id: Long, archived: Boolean) {
             val index = goals.indexOfFirst { it.id == id }
             if (index >= 0) goals[index] = goals[index].copy(isArchived = archived)
-        }
-
-        override suspend fun deleteGoal(goal: Goal) {
-            goals.removeAll { it.id == goal.id }
         }
 
         override suspend fun replaceAllGoals(goals: List<Goal>) {

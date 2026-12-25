@@ -6,13 +6,10 @@ import com.example.lifeos.domain.SavedViewRules
 import com.example.lifeos.domain.SearchTextRules
 import com.example.lifeos.domain.TaskFilters
 import com.example.lifeos.domain.TaskTagRules
-import com.example.lifeos.domain.WeeklyInsight
 import com.example.lifeos.domain.model.HealthHabitContext
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.SavedView
 import com.example.lifeos.domain.model.Task
-import com.example.lifeos.domain.model.TaskEditorDraft
-import com.example.lifeos.domain.model.TaskStats
 import com.example.lifeos.domain.model.TaskTemplate
 import com.example.lifeos.domain.model.TodayHub
 import com.example.lifeos.domain.model.UserPreferences
@@ -22,7 +19,6 @@ enum class HomeTab {
     TODAY,
     CALENDAR,
     AREAS,
-    MORE,
 }
 
 /** Plan sekmesi içi: takvim veya ajanda. */
@@ -66,13 +62,6 @@ data class TaskUiState(
     val selectedTaskIds: Set<Long> = emptySet(),
     val preferences: UserPreferences = UserPreferences(),
     val templates: List<TaskTemplate> = emptyList(),
-    val stats: TaskStats = TaskStats(),
-    val weeklyInsight: WeeklyInsight = WeeklyInsight(
-        completedCount = 0,
-        openCount = 0,
-        overdueCount = 0,
-        habitStreakDays = 0,
-    ),
     /** Launcher kısayolu: Bugün sekmesine dön. */
     val pendingOpenToday: Boolean = false,
     /** Widget / kısayol: günlük editörü aç. */
@@ -80,8 +69,6 @@ data class TaskUiState(
     /** Widget / kısayol: odak ekranı (görev id; yoksa null). */
     val pendingOpenFocusTaskId: Long? = null,
     val healthHabitContext: HealthHabitContext = HealthHabitContext(),
-    /** S2: yarım kalan görev formu taslağı. */
-    val pendingTaskDraft: TaskEditorDraft? = null,
     val userMessage: TaskUserMessage? = null,
     val weeklyDistribution: WeeklyDistributionState? = null,
     val dayRecovery: DayRecoveryState? = null,

@@ -202,24 +202,6 @@ internal class TaskEditorController(
         }
     }
 
-    fun resumeTaskDraft() {
-        scope.launch {
-            val draft = matchingTaskDraft(editingTaskId = null)
-                ?: matchingAnyTaskDraft()
-                ?: return@launch
-            val editing = draft.editingTaskId?.let { taskRepository.getTaskById(it) }
-            editor.update {
-                it.copy(
-                    showTaskEditor = true,
-                    editingTask = editing,
-                    editorPreferredKind = draft.kind,
-                    quickAddDraft = null,
-                    restoredDraft = draft,
-                )
-            }
-        }
-    }
-
     private suspend fun matchingTaskDraft(editingTaskId: Long?): TaskEditorDraft? {
         val draft = editorDraftRepository.taskDraft.first() ?: return null
         return draft.takeIf {
@@ -227,7 +209,4 @@ internal class TaskEditorController(
                 EditorDraftRules.matchesTaskEditor(it, editingTaskId)
         }
     }
-
-    private suspend fun matchingAnyTaskDraft(): TaskEditorDraft? =
-        editorDraftRepository.taskDraft.first()?.takeIf(EditorDraftRules::isMeaningfulTaskDraft)
 }

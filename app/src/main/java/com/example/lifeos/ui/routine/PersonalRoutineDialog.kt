@@ -25,19 +25,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.lifeos.R
 import com.example.lifeos.domain.model.PersonalRoutine
 import com.example.lifeos.domain.model.RoutineStepOutcome
-import com.example.lifeos.ui.components.TodayToolChip
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 
 @Composable
-internal fun PersonalRoutineEntry() {
-    var open by rememberSaveable { mutableStateOf(false) }
-    TodayToolChip(stringResource(R.string.personal_routines)) { open = true }
-    if (open) PersonalRoutineDialog(onClose = { open = false })
-}
-
-@Composable
-private fun PersonalRoutineDialog(
+internal fun PersonalRoutineDialog(
     onClose: () -> Unit,
     viewModel: PersonalRoutineViewModel = hiltViewModel(),
 ) {

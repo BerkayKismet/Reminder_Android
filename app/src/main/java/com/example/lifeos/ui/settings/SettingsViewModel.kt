@@ -111,10 +111,6 @@ class SettingsViewModel @Inject constructor(
             }
             is SettingsUserAction.SetLocationRemindersEnabled ->
                 setLocationRemindersEnabled(action.enabled)
-            is SettingsUserAction.SaveHomeLocation ->
-                savePlace(SavedPlaceKeys.HOME, action.latitude, action.longitude)
-            is SettingsUserAction.SaveWorkLocation ->
-                savePlace(SavedPlaceKeys.WORK, action.latitude, action.longitude)
             SettingsUserAction.ClearHomeLocation ->
                 launch { placeCoordinateSaver.clear(SavedPlaceKeys.HOME) }
             SettingsUserAction.ClearWorkLocation ->
@@ -132,17 +128,6 @@ class SettingsViewModel @Inject constructor(
             SettingsUserAction.SyncDeviceCalendarNow -> syncDeviceCalendarNow()
             is SettingsUserAction.SetHealthConnectEnabled ->
                 setHealthConnectEnabled(action.enabled)
-            is SettingsUserAction.SetTodaySectionOrder -> launch {
-                val saved = try {
-                    userPreferencesRepository.setTodaySectionOrder(action.sections)
-                    true
-                } catch (_: java.io.IOException) {
-                    false
-                }
-                action.onSaved(saved)
-            }
-            is SettingsUserAction.SetMoreFavorites ->
-                launch { userPreferencesRepository.setMoreFavorites(action.tools) }
             is SettingsUserAction.MuteBackupReminder ->
                 launch {
                     userPreferencesRepository.setBackupReminderMutedUntilEpochMillis(
@@ -480,17 +465,6 @@ class SettingsViewModel @Inject constructor(
         launch {
             userPreferencesRepository.setHealthConnectEnabled(enabled)
             sessionRefresh.request(SessionRefreshKind.HEALTH)
-        }
-    }
-
-    private fun savePlace(placeKey: String, latitude: Double?, longitude: Double?) {
-        launch {
-            when (placeCoordinateSaver.save(placeKey, latitude, longitude)) {
-                PlaceCoordinateSaver.Outcome.SAVED ->
-                    showUserMessage(TaskUserMessage.LocationSaved)
-                PlaceCoordinateSaver.Outcome.PERMISSION_NEEDED ->
-                    showUserMessage(TaskUserMessage.LocationPermissionNeeded)
-            }
         }
     }
 

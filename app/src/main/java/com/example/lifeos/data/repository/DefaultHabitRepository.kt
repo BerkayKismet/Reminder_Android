@@ -28,9 +28,6 @@ class DefaultHabitRepository @Inject constructor(
     override suspend fun getActiveHabits(): List<Task> =
         taskDao.getActiveHabits().map { it.toDomain() }
 
-    override fun observeCompletionsForDate(date: LocalDate): Flow<List<HabitCompletion>> =
-        habitCompletionDao.observeCompletionsForDate(date).map { rows -> rows.map { it.toDomain() } }
-
     override suspend fun getCompletionsForDate(date: LocalDate): List<HabitCompletion> =
         habitCompletionDao.getCompletionsForDate(date).map { it.toDomain() }
 

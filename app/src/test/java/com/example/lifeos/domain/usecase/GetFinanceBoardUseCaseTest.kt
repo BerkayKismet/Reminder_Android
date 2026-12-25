@@ -108,9 +108,7 @@ class GetFinanceBoardUseCaseTest {
             logs.map { list -> list.filter { it.loggedAt in from..to } }
 
         override suspend fun getAllLogs(): List<ExpenseLog> = logs.value
-        override suspend fun getLogById(id: Long): ExpenseLog? = logs.value.firstOrNull { it.id == id }
         override suspend fun insertLog(log: ExpenseLog): Long = log.id
-        override suspend fun deleteLog(log: ExpenseLog) = Unit
         override suspend fun replaceAllLogs(logs: List<ExpenseLog>) {
             this.logs.value = logs
         }

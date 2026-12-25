@@ -13,15 +13,6 @@ interface AttachmentDao {
     @Query("SELECT * FROM attachments WHERE taskId = :taskId ORDER BY createdAt DESC")
     fun observeForTask(taskId: Long): Flow<List<AttachmentEntity>>
 
-    @Query("SELECT * FROM attachments WHERE personId = :personId ORDER BY createdAt DESC")
-    fun observeForPerson(personId: Long): Flow<List<AttachmentEntity>>
-
-    @Query("SELECT * FROM attachments WHERE assetId = :assetId ORDER BY createdAt DESC")
-    fun observeForAsset(assetId: Long): Flow<List<AttachmentEntity>>
-
-    @Query("SELECT * FROM attachments WHERE projectId = :projectId ORDER BY createdAt DESC")
-    fun observeForProject(projectId: Long): Flow<List<AttachmentEntity>>
-
     @Query("SELECT * FROM attachments ORDER BY createdAt DESC")
     fun observeAllAttachments(): Flow<List<AttachmentEntity>>
 
@@ -42,9 +33,6 @@ interface AttachmentDao {
 
     @Delete
     suspend fun deleteAttachment(attachment: AttachmentEntity)
-
-    @Query("DELETE FROM attachments WHERE taskId = :taskId")
-    suspend fun deleteForTask(taskId: Long)
 
     @Query("DELETE FROM attachments WHERE personId = :personId")
     suspend fun deleteForPerson(personId: Long)

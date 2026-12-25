@@ -226,22 +226,8 @@ class DefaultTaskRepository @Inject constructor(
         taskDao.updateSeriesId(taskId, seriesId)
     }
 
-    override suspend fun countTasksOn(date: LocalDate): Int = taskDao.countTasksOn(date)
-
-    override suspend fun countCompletedOn(date: LocalDate): Int =
-        taskDao.countCompletedOn(date)
-
-    override suspend fun countTasksBetween(from: LocalDate, to: LocalDate): Int =
-        taskDao.countTasksBetween(from, to)
-
-    override suspend fun countCompletedBetween(from: LocalDate, to: LocalDate): Int =
-        taskDao.countCompletedBetween(from, to)
-
     override suspend fun getCompletedDates(until: LocalDate): List<LocalDate> =
         taskDao.getCompletedDates(until)
-
-    override suspend fun getTasksByPersonId(personId: Long): List<Task> =
-        taskDao.getTasksByPersonId(personId).map { it.toDomain() }
 
     override suspend fun getTasksByAssetId(assetId: Long): List<Task> =
         taskDao.getTasksByAssetId(assetId).map { it.toDomain() }

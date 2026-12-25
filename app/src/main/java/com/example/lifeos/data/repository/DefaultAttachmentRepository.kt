@@ -22,15 +22,6 @@ class DefaultAttachmentRepository @Inject constructor(
     override fun observeForTask(taskId: Long): Flow<List<Attachment>> =
         attachmentDao.observeForTask(taskId).map { list -> list.map { it.toDomain() } }
 
-    override fun observeForPerson(personId: Long): Flow<List<Attachment>> =
-        attachmentDao.observeForPerson(personId).map { list -> list.map { it.toDomain() } }
-
-    override fun observeForAsset(assetId: Long): Flow<List<Attachment>> =
-        attachmentDao.observeForAsset(assetId).map { list -> list.map { it.toDomain() } }
-
-    override fun observeForProject(projectId: Long): Flow<List<Attachment>> =
-        attachmentDao.observeForProject(projectId).map { list -> list.map { it.toDomain() } }
-
     override fun observeAllAttachments(): Flow<List<Attachment>> =
         attachmentDao.observeAllAttachments().map { list -> list.map { it.toDomain() } }
 
@@ -53,12 +44,6 @@ class DefaultAttachmentRepository @Inject constructor(
         if (attachments.isNotEmpty()) {
             attachmentDao.insertAttachments(attachments.map { it.toEntity() })
         }
-    }
-
-    override suspend fun clearTaskLinks(taskId: Long) {
-        val snapshot = getAllAttachments().filter { it.taskId == taskId }
-        attachmentDao.deleteForTask(taskId)
-        snapshot.forEach { fileStore.delete(it.relativePath) }
     }
 
     override suspend fun clearPersonLinks(personId: Long) {

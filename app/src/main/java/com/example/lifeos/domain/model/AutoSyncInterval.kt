@@ -14,9 +14,6 @@ enum class AutoSyncInterval(val hours: Long) {
         get() = hours > 0L
 
     companion object {
-        fun fromHours(hours: Long?): AutoSyncInterval =
-            entries.firstOrNull { it.hours == hours } ?: OFF
-
         fun fromStorage(value: String?): AutoSyncInterval =
             entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: OFF
     }

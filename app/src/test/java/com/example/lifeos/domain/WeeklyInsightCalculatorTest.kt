@@ -3,7 +3,6 @@ package com.example.lifeos.domain
 import com.example.lifeos.domain.model.LifeItemKind
 import com.example.lifeos.domain.model.Task
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -36,7 +35,6 @@ class WeeklyInsightCalculatorTest {
         assertEquals(2, insight.openCount)
         assertEquals(1, insight.overdueCount)
         assertEquals(4, insight.habitStreakDays)
-        assertTrue(insight.hasRescheduleInsight)
         assertEquals(listOf(3L, 2L), insight.topRescheduled.map { it.taskId })
         assertEquals(5, insight.topRescheduled.first().rescheduleCount)
     }
@@ -49,7 +47,6 @@ class WeeklyInsightCalculatorTest {
             habitStreakDays = 0,
             today = today,
         )
-        assertFalse(insight.hasRescheduleInsight)
         assertTrue(insight.topRescheduled.isEmpty())
     }
 

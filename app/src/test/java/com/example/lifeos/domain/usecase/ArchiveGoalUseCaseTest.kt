@@ -38,11 +38,8 @@ class ArchiveGoalUseCaseTest {
         private var nextId = 1L
 
         override fun observeActiveGoals(): Flow<List<Goal>> = emptyFlow()
-        override fun observeAllGoals(): Flow<List<Goal>> = emptyFlow()
         override suspend fun getAllGoals(): List<Goal> = goals.toList()
         override suspend fun getGoalById(id: Long): Goal? = goals.find { it.id == id }
-        override suspend fun getGoalsByCategoryId(categoryId: Long): List<Goal> =
-            goals.filter { it.categoryId == categoryId }
 
         override suspend fun insertGoal(goal: Goal): Long {
             val id = if (goal.id == 0L) nextId++ else goal.id
@@ -59,10 +56,6 @@ class ArchiveGoalUseCaseTest {
         override suspend fun archiveGoal(id: Long, archived: Boolean) {
             val index = goals.indexOfFirst { it.id == id }
             if (index >= 0) goals[index] = goals[index].copy(isArchived = archived)
-        }
-
-        override suspend fun deleteGoal(goal: Goal) {
-            goals.removeAll { it.id == goal.id }
         }
 
         override suspend fun replaceAllGoals(goals: List<Goal>) {

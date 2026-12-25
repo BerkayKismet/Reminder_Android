@@ -15,7 +15,7 @@ LifeOS’un amacı, aklıma geleni kaydetmekten günün planını değiştirmeye
 
 ### Ortak ürün kuralları
 
-- Bugün, Plan, Alanlar ve Daha fazla sekmelerini koru. Arama, hızlı ekleme ve şablon kitaplığını kullan. Haftalık değerlendirmeyi haftalık özetten, toplantı notunu etkinlikten aç. Aynı iş için ikinci kayıt veya ayrı asistan gelen kutusu oluşturma.
+- Bugün, Plan ve Yaşam sekmelerini koru. Arama, hızlı ekleme ve şablon kitaplığını kullan. Haftalık değerlendirmeyi Bugün menüsünden, toplantı notunu etkinlikten aç. Aynı iş için ikinci kayıt veya ayrı asistan gelen kutusu oluşturma.
 - Önerinin dayandığı kaydı ve gerekçeyi göster. Toplu değişiklikte önce etkilenecek kayıtları göster, onay anında yeniden kontrol et. Vazgeçince hiçbir şeyi değiştirme. Geri alırken sonraki elle düzenlemeleri koru.
 - Temel akışlar çevrimdışı çalışsın. Günlük, sağlık ve özel kayıtları kendiliğinden ortak listelere, dış özetlere veya öneri metinlerine taşıma.
 - [Veri, yedek ve eşitleme rehberini](data-backup-sync.md) izle. Cihaza özgü tercihleri belirt. Bildirim izni yoksa ilgili iş uygulamada bulunabilsin.
@@ -244,7 +244,7 @@ Erişilebilirlik ve sıralama tercihlerini ilgili ekranda sunalım.
 - [ ] **AF-F · Süren odak oturumunu canlı bildirimde göster** —
   Başlattığım odak veya molanın kalan süresini durum çubuğunda ve kilit ekranında görebilirim. Duraklat, sürdür ve bitir işlemleri uygulamadaki oturumla aynı sonucu verir. Bildirimi kapatırsam o oturum için yeniden çıkmaz. Canlı bildirim izni yoksa normal bildirim kullanılır. Özel görevin adı görünmez.
 
-- [ ] **AF-G · Kullanmadığım araçları Bugün ve Daha fazla’dan gizle** —
+- [ ] **AF-G · Kullanmadığım araçları dan’dan gizle** —
   Öğrenci, ev veya iş gibi bir başlangıç düzeni seçip araçları tek tek açıp kapatabilirim. Gizlenen aracın verisi ve hatırlatmaları korunur, aramadan yine açılır. Güncellemeyle gelen yeni araç mevcut düzenimi bozmaz. Varsayılan düzene tek adımda dönebilirim.
 
 - [ ] **AF-H · Alışkanlık, alışveriş ve geri sayım bileşenleri ekle** · P3 · Önkoşul **AF-D**, **AK-B** —

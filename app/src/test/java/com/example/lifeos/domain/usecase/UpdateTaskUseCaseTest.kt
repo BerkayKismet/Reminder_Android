@@ -182,12 +182,7 @@ class UpdateTaskUseCaseTest {
             }
         }
 
-        override suspend fun countTasksOn(date: LocalDate): Int = 0
-        override suspend fun countCompletedOn(date: LocalDate): Int = 0
-        override suspend fun countTasksBetween(from: LocalDate, to: LocalDate): Int = 0
-        override suspend fun countCompletedBetween(from: LocalDate, to: LocalDate): Int = 0
         override suspend fun getCompletedDates(until: LocalDate): List<LocalDate> = emptyList()
-        override suspend fun getTasksByPersonId(personId: Long): List<Task> = emptyList()
         override suspend fun getTasksByAssetId(assetId: Long): List<Task> = emptyList()
         override suspend fun getTasksBySharedListId(sharedListId: Long): List<Task> = emptyList()
         override suspend fun getTasksByProjectId(projectId: Long): List<Task> = emptyList()

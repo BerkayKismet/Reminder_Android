@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.lifeos.R
 import com.example.lifeos.domain.model.LifeItemKind
+import com.example.lifeos.domain.model.RoutineSlot
 import com.example.lifeos.ui.HomeTab
 import com.example.lifeos.ui.TaskUserAction
 import com.example.lifeos.ui.journal.JournalUserAction
@@ -59,7 +60,8 @@ internal fun HomeTopBar(
     navigation: HomeScreenNavigation,
     activeFilterCount: Int,
     onToggleFilters: () -> Unit,
-    onEditTodaySections: () -> Unit,
+    onOpenRoutines: () -> Unit,
+    onOpenPlaceOuting: () -> Unit,
     onAction: (TaskUserAction) -> Unit,
 ) {
     TopAppBar(
@@ -92,7 +94,7 @@ internal fun HomeTopBar(
                     }
                 }
             }
-            HomeOverflowMenu(homeTab, navigation, onEditTodaySections, onAction)
+            HomeOverflowMenu(homeTab, navigation, onOpenRoutines, onOpenPlaceOuting, onAction)
         },
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = MaterialTheme.colorScheme.background,
@@ -116,7 +118,6 @@ private fun HomeTitle(homeTab: HomeTab) {
                     HomeTab.TODAY -> R.string.tab_today
                     HomeTab.CALENDAR -> R.string.tab_calendar
                     HomeTab.AREAS -> R.string.tab_areas
-                    HomeTab.MORE -> R.string.tab_more
                 },
             ),
             style = MaterialTheme.typography.headlineSmall,
@@ -136,7 +137,8 @@ private fun HomeTitle(homeTab: HomeTab) {
 private fun HomeOverflowMenu(
     homeTab: HomeTab,
     navigation: HomeScreenNavigation,
-    onEditTodaySections: () -> Unit,
+    onOpenRoutines: () -> Unit,
+    onOpenPlaceOuting: () -> Unit,
     onAction: (TaskUserAction) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -165,13 +167,16 @@ private fun HomeOverflowMenu(
     ) {
         when (homeTab) {
             HomeTab.TODAY -> {
-                Item(R.string.today_section_order, onEditTodaySections)
+                Item(R.string.routine_morning) { onAction(TaskUserAction.ApplyRoutine(RoutineSlot.MORNING)) }
+                Item(R.string.routine_evening) { onAction(TaskUserAction.ApplyRoutine(RoutineSlot.EVENING)) }
+                Item(R.string.personal_routines, onOpenRoutines)
+                Item(R.string.place_outing_title, onOpenPlaceOuting)
                 Item(R.string.life_review_menu) { onAction(TaskUserAction.OpenLifeReview) }
             }
             HomeTab.CALENDAR -> {
                 Item(R.string.selection_mode_cd) { onAction(TaskUserAction.EnterSelectionMode()) }
             }
-            HomeTab.AREAS, HomeTab.MORE -> Unit
+            HomeTab.AREAS -> Unit
         }
         Item(R.string.settings_menu, navigation.onOpenSettings)
     }

@@ -158,9 +158,6 @@ interface TaskDao {
     @Query("DELETE FROM tasks WHERE id = :id AND NOT EXISTS (SELECT 1 FROM attachments WHERE taskId = :id)")
     suspend fun deleteUnattachedTask(id: Long): Int
 
-    @Query("DELETE FROM tasks WHERE seriesId = :seriesId")
-    suspend fun deleteBySeriesId(seriesId: Long)
-
     @Query("SELECT id FROM tasks WHERE seriesId = :seriesId")
     suspend fun getTaskIdsBySeriesId(seriesId: Long): List<Long>
 
@@ -242,60 +239,6 @@ interface TaskDao {
 
     @Query(
         """
-        SELECT COUNT(*) FROM tasks
-        WHERE date = :date
-          AND deletedAt IS NULL
-          AND isArchived = 0
-          AND isSkipped = 0
-          AND kind != 'NOTE'
-          AND kind != 'HABIT'
-        """,
-    )
-    suspend fun countTasksOn(date: LocalDate): Int
-
-    @Query(
-        """
-        SELECT COUNT(*) FROM tasks
-        WHERE date = :date
-          AND deletedAt IS NULL
-          AND isCompleted = 1
-          AND isArchived = 0
-          AND isSkipped = 0
-          AND kind != 'NOTE'
-          AND kind != 'HABIT'
-        """,
-    )
-    suspend fun countCompletedOn(date: LocalDate): Int
-
-    @Query(
-        """
-        SELECT COUNT(*) FROM tasks
-        WHERE date BETWEEN :from AND :to
-          AND deletedAt IS NULL
-          AND isArchived = 0
-          AND isSkipped = 0
-          AND kind != 'NOTE'
-          AND kind != 'HABIT'
-        """,
-    )
-    suspend fun countTasksBetween(from: LocalDate, to: LocalDate): Int
-
-    @Query(
-        """
-        SELECT COUNT(*) FROM tasks
-        WHERE date BETWEEN :from AND :to
-          AND deletedAt IS NULL
-          AND isCompleted = 1
-          AND isArchived = 0
-          AND isSkipped = 0
-          AND kind != 'NOTE'
-          AND kind != 'HABIT'
-        """,
-    )
-    suspend fun countCompletedBetween(from: LocalDate, to: LocalDate): Int
-
-    @Query(
-        """
         SELECT DISTINCT date FROM tasks
         WHERE isCompleted = 1
           AND deletedAt IS NULL
@@ -323,20 +266,6 @@ interface TaskDao {
         """,
     )
     suspend fun getActiveHabits(): List<TaskEntity>
-
-    @Query(
-        """
-        SELECT * FROM tasks
-        WHERE date = :date
-          AND deletedAt IS NULL
-          AND isArchived = 0
-          AND isSkipped = 0
-          AND kind != 'HABIT'
-          AND kind != 'NOTE'
-        ORDER BY notificationTime ASC, manualOrder ASC, createdAt ASC
-        """,
-    )
-    fun observeNonHabitItemsForDate(date: LocalDate): Flow<List<TaskEntity>>
 
     @Query(
         """
@@ -421,9 +350,6 @@ interface TaskDao {
         """,
     )
     suspend fun getSchedulableContextReminders(): List<TaskEntity>
-
-    @Query("SELECT * FROM tasks WHERE personId = :personId AND deletedAt IS NULL")
-    suspend fun getTasksByPersonId(personId: Long): List<TaskEntity>
 
     @Query("SELECT * FROM tasks WHERE assetId = :assetId AND deletedAt IS NULL")
     suspend fun getTasksByAssetId(assetId: Long): List<TaskEntity>

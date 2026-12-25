@@ -1,7 +1,6 @@
 package com.example.lifeos.data.local.dao
 
 import androidx.room.Dao
-import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -15,16 +14,10 @@ interface GoalDao {
     fun observeActiveGoals(): Flow<List<GoalEntity>>
 
     @Query("SELECT * FROM goals ORDER BY title ASC")
-    fun observeAllGoals(): Flow<List<GoalEntity>>
-
-    @Query("SELECT * FROM goals ORDER BY title ASC")
     suspend fun getAllGoals(): List<GoalEntity>
 
     @Query("SELECT * FROM goals WHERE id = :id LIMIT 1")
     suspend fun getGoalById(id: Long): GoalEntity?
-
-    @Query("SELECT * FROM goals WHERE categoryId = :categoryId AND isArchived = 0 ORDER BY title ASC")
-    suspend fun getGoalsByCategoryId(categoryId: Long): List<GoalEntity>
 
     @Insert
     suspend fun insertGoal(goal: GoalEntity): Long
@@ -43,9 +36,6 @@ interface GoalDao {
 
     @Query("UPDATE goals SET linkedHabitId = NULL WHERE linkedHabitId = :habitId")
     suspend fun clearHabitLinks(habitId: Long)
-
-    @Delete
-    suspend fun deleteGoal(goal: GoalEntity)
 
     @Query("DELETE FROM goals")
     suspend fun deleteAllGoals()

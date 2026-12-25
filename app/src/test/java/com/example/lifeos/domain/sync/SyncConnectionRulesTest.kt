@@ -62,14 +62,6 @@ class SyncConnectionRulesTest {
     }
 
     @Test
-    fun syncSuccessClearsError() {
-        val stamps = SyncConnectionRules.timestampsAfterSyncSuccess(nowEpochMillis = 11_000L)
-
-        assertEquals(11_000L, stamps.lastSuccessAtEpochMillis)
-        assertNull(stamps.lastErrorAtEpochMillis)
-    }
-
-    @Test
     fun reachableConnectionDoesNotForceSeparateTimestamps() {
         val view = SyncConnectionRules.view(
             probe = SyncConnectionProbeResult.Ok,

@@ -16,10 +16,8 @@ import com.example.lifeos.domain.WorkDay
 import com.example.lifeos.domain.WorkWindow
 import com.example.lifeos.domain.model.AutoSyncInterval
 import com.example.lifeos.domain.model.CalendarConflictPolicy
-import com.example.lifeos.domain.model.MoreTool
 import com.example.lifeos.domain.model.SyncCarrier
 import com.example.lifeos.domain.model.ThemeMode
-import com.example.lifeos.domain.model.TodaySection
 import com.example.lifeos.domain.model.UserPreferences
 import com.example.lifeos.domain.repository.UserPreferencesRepository
 import com.example.lifeos.domain.sync.SyncCheckpointStore
@@ -97,8 +95,6 @@ class DefaultUserPreferencesRepository @Inject constructor(
                 ?: setOfNotNull(prefs[Keys.CALENDAR_ID]?.takeIf { it > 0L }),
             calendarLastSyncAt = prefs[Keys.CALENDAR_LAST_SYNC_AT]?.takeIf { it > 0L },
             healthConnectEnabled = prefs[Keys.HEALTH_CONNECT_ENABLED] ?: false,
-            moreFavorites = MoreTool.decodeFavorites(prefs[Keys.MORE_FAVORITES]),
-            todaySectionOrder = TodaySection.decodeOrder(prefs[Keys.TODAY_SECTION_ORDER]),
             lastBackupAtEpochMillis = prefs[Keys.LAST_BACKUP_AT]?.takeIf { it > 0L },
             backupReminderMutedUntilEpochMillis =
                 prefs[Keys.BACKUP_REMINDER_MUTED_UNTIL]?.takeIf { it > 0L },
@@ -221,16 +217,6 @@ class DefaultUserPreferencesRepository @Inject constructor(
         context.dataStore.edit { it[Keys.AUTO_SYNC_INTERVAL] = interval.name }
     }
 
-    override suspend fun setLastG1SyncAtEpochMillis(epochMillis: Long?) {
-        context.dataStore.edit { prefs ->
-            if ((epochMillis == null) || (epochMillis <= 0L)) {
-                prefs.remove(Keys.LAST_G1_SYNC_AT)
-            } else {
-                prefs[Keys.LAST_G1_SYNC_AT] = epochMillis
-            }
-        }
-    }
-
     override suspend fun setLastSyncErrorAtEpochMillis(epochMillis: Long?) {
         context.dataStore.edit { prefs ->
             if ((epochMillis == null) || (epochMillis <= 0L)) {
@@ -313,23 +299,6 @@ class DefaultUserPreferencesRepository @Inject constructor(
         context.dataStore.edit { it[Keys.HEALTH_CONNECT_ENABLED] = enabled }
     }
 
-    override suspend fun setTodaySectionOrder(sections: List<TodaySection>) {
-        context.dataStore.edit { prefs ->
-            if (sections == TodaySection.defaultOrder) {
-                prefs.remove(Keys.TODAY_SECTION_ORDER)
-            } else {
-                prefs[Keys.TODAY_SECTION_ORDER] = TodaySection.encodeOrder(sections)
-            }
-        }
-    }
-
-    override suspend fun setMoreFavorites(tools: List<MoreTool>) {
-        context.dataStore.edit { prefs ->
-            prefs[Keys.MORE_FAVORITES] = tools.distinct().take(MoreTool.MAX_FAVORITES)
-                .joinToString(",") { it.name }
-        }
-    }
-
     override suspend fun setLastBackupAtEpochMillis(epochMillis: Long?) {
         context.dataStore.edit { prefs ->
             if ((epochMillis == null) || (epochMillis <= 0L)) {
@@ -401,8 +370,6 @@ class DefaultUserPreferencesRepository @Inject constructor(
         val CALENDAR_READ_IDS = stringSetPreferencesKey("calendar_read_ids")
         val CALENDAR_LAST_SYNC_AT = longPreferencesKey("calendar_last_sync_at")
         val HEALTH_CONNECT_ENABLED = booleanPreferencesKey("health_connect_enabled")
-        val MORE_FAVORITES = stringPreferencesKey("more_favorites")
-        val TODAY_SECTION_ORDER = stringPreferencesKey("today_section_order")
         val LAST_BACKUP_AT = longPreferencesKey("last_backup_at")
         val BACKUP_REMINDER_MUTED_UNTIL =
             longPreferencesKey("backup_reminder_muted_until")

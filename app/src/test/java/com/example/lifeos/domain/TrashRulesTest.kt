@@ -1,8 +1,6 @@
 package com.example.lifeos.domain
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TrashRulesTest {
@@ -14,14 +12,6 @@ class TrashRulesTest {
             now - TrashRules.RETENTION_DAYS * 24L * 60L * 60L * 1000L,
             TrashRules.expireBeforeEpochMillis(now),
         )
-    }
-
-    @Test
-    fun isExpired_onlyAfterRetention() {
-        val deletedAt = 1_000L
-        val expiresAt = deletedAt + TrashRules.retentionMillis()
-        assertFalse(TrashRules.isExpired(deletedAt, expiresAt - 1L))
-        assertTrue(TrashRules.isExpired(deletedAt, expiresAt))
     }
 
     @Test

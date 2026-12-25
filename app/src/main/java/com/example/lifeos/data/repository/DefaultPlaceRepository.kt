@@ -18,14 +18,8 @@ class DefaultPlaceRepository @Inject constructor(
     override fun observeActivePlaces(): Flow<List<Place>> =
         placeDao.observeActivePlaces().map { entities -> entities.map { it.toDomain() } }
 
-    override fun observeAllPlaces(): Flow<List<Place>> =
-        placeDao.observeAllPlaces().map { entities -> entities.map { it.toDomain() } }
-
     override suspend fun getAllPlaces(): List<Place> =
         placeDao.getAllPlaces().map { it.toDomain() }
-
-    override suspend fun getPlaceById(id: Long): Place? =
-        placeDao.getPlaceById(id)?.toDomain()
 
     override suspend fun getPlaceByKey(key: String): Place? =
         placeDao.getPlaceByKey(key)?.toDomain()
@@ -41,9 +35,6 @@ class DefaultPlaceRepository @Inject constructor(
 
     override suspend fun archivePlace(id: Long, archived: Boolean) =
         placeDao.updateArchived(id, archived)
-
-    override suspend fun deletePlace(place: Place) =
-        placeDao.deletePlace(place.toEntity())
 
     override suspend fun replaceAllPlaces(places: List<Place>) {
         placeDao.deleteAllPlaces()

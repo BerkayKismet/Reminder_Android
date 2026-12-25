@@ -14,7 +14,7 @@
 - JSON kök: `version`, `exportedAt`, `categories`, `tasks` (`BackupFormats.VERSION`).
 - Şifreli zarf (opt-in): `format=yasam-encrypted-backup` + PBKDF2/AES-GCM; düz import kırılmaz.
 - G1, JSON yedeğiyle aynı anlık görüntüyü taşır. Yedeğe eklenen alan G1’e de girer.
-- Çalışma saatleri, Bugün sabitlemeleri ve bölüm sırası, haftalık değerlendirme oturumu ve günlük şablonu soruları DataStore’da cihaza özgüdür. Ortak zaman yanıtları (Z-H) yedekleme dışı yerel dizindedir. Bunları JSON yedeğine veya G1’e ekleme.
+- Çalışma saatleri, Bugün sabitlemeleri, haftalık değerlendirme oturumu ve günlük şablonu soruları DataStore’da cihaza özgüdür. Ortak zaman yanıtları (Z-H) yedekleme dışı yerel dizindedir. Bunları JSON yedeğine veya G1’e ekleme.
 - Kişisel G1 anlık görüntüsü ile SAF liste dosyası ayrı akışlardır. Liste dosyasının biçim sürümünü yedek sürümünden ayrı yönet, eski liste dosyalarını açmaya devam et.
 - JSON yedek biçimi değiştiğinde `BackupFormats.VERSION` değerini artır. Yeni alanlara eski yedekler için varsayılan değer ver ve desteklenen sürümden daha yeni içeriği reddet.
 - Yeni ekleri ayrı konumlara yaz ve kayıtları `database.withTransaction` içinde değiştir. İşlem başarısız olursa yeni dosyaları temizle. Commit sonrası eski ekleri temizle ve alarmları yeniden planla.

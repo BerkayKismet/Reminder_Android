@@ -50,20 +50,10 @@ class AddExpenseLogUseCaseTest {
 
         override suspend fun getAllLogs(): List<ExpenseLog> = logs.value
 
-        override suspend fun getLogById(id: Long): ExpenseLog? {
-            val wantedId = id
-            return logs.value.firstOrNull { (id) -> id == wantedId }
-        }
-
         override suspend fun insertLog(log: ExpenseLog): Long {
             val id = nextId++
             logs.value += log.copy(id = id)
             return id
-        }
-
-        override suspend fun deleteLog(log: ExpenseLog) {
-            val wantedId = log.id
-            logs.value = logs.value.filterNot { (id) -> id == wantedId }
         }
 
         override suspend fun replaceAllLogs(logs: List<ExpenseLog>) {

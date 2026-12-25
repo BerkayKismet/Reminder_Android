@@ -84,12 +84,6 @@ class RescheduleTaskDateUseCase @Inject constructor(
         restored
     }
 
-    suspend fun toToday(taskId: Long, today: LocalDate = LocalDate.now()): Task? =
-        invoke(taskId, today)
-
-    suspend fun toTomorrow(taskId: Long, today: LocalDate = LocalDate.now()): Task? =
-        invoke(taskId, today.plusDays(1))
-
     /**
      * Bugün [EVENING_HOUR]:00’a (geçildiyse yarına) kaydırır; bildirim açılır.
      */
@@ -114,13 +108,6 @@ class RescheduleTaskDateUseCase @Inject constructor(
         )
         taskRepository.updateTask(updated)
         return updated
-    }
-
-    suspend fun shiftByDays(taskId: Long, days: Long): Task? {
-        val task = taskRepository.getTaskById(taskId) ?: return null
-        if (!canReschedule(task)) return null
-        val date = task.date ?: return null
-        return invoke(taskId, date.plusDays(days))
     }
 
     suspend fun rescheduleMany(

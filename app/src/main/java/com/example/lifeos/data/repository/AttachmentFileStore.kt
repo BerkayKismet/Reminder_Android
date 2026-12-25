@@ -54,10 +54,6 @@ class AttachmentFileStore @Inject constructor(
         File(context.filesDir, relativePath).delete()
     }
 
-    suspend fun clearAll() = withContext(Dispatchers.IO) {
-        rootDir.listFiles()?.forEach { it.delete() }
-    }
-
     suspend fun listFiles(): List<StoredFile> = withContext(Dispatchers.IO) {
         rootDir.listFiles()
             ?.filter { it.isFile }

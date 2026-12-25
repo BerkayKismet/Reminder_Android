@@ -21,9 +21,6 @@ class DefaultPersonRepository @Inject constructor(
     override fun observeActivePeople(): Flow<List<Person>> =
         personDao.observeActivePeople().map { entities -> entities.map { it.toDomain() } }
 
-    override fun observeAllPeople(): Flow<List<Person>> =
-        personDao.observeAllPeople().map { entities -> entities.map { it.toDomain() } }
-
     override suspend fun getAllPeople(): List<Person> =
         personDao.getAllPeople().map { it.toDomain() }
 
@@ -32,9 +29,6 @@ class DefaultPersonRepository @Inject constructor(
 
     override suspend fun getPeopleByImportBatchId(batchId: String): List<Person> =
         personDao.getPeopleByImportBatchId(batchId).map { it.toDomain() }
-
-    override suspend fun getPersonByContactsLookupKey(lookupKey: String): Person? =
-        personDao.getPersonByContactsLookupKey(lookupKey)?.toDomain()
 
     override suspend fun insertPerson(person: Person): Long =
         personDao.insertPerson(person.toEntity())

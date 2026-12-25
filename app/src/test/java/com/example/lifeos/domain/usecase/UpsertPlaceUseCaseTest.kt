@@ -49,9 +49,7 @@ class UpsertPlaceUseCaseTest {
         private var nextId = 1L
 
         override fun observeActivePlaces(): Flow<List<Place>> = flowOf(places.filterNot { it.isArchived })
-        override fun observeAllPlaces(): Flow<List<Place>> = flowOf(places)
         override suspend fun getAllPlaces(): List<Place> = places.toList()
-        override suspend fun getPlaceById(id: Long): Place? = places.find { it.id == id }
         override suspend fun getPlaceByKey(key: String): Place? = places.find { it.key == key }
         override suspend fun insertPlace(place: Place): Long {
             val id = nextId++
@@ -72,10 +70,6 @@ class UpsertPlaceUseCaseTest {
         override suspend fun archivePlace(id: Long, archived: Boolean) {
             val index = places.indexOfFirst { it.id == id }
             if (index >= 0) places[index] = places[index].copy(isArchived = archived)
-        }
-
-        override suspend fun deletePlace(place: Place) {
-            places.removeAll { it.id == place.id }
         }
 
         override suspend fun replaceAllPlaces(places: List<Place>) {

@@ -7,7 +7,6 @@ import com.example.lifeos.domain.sync.SyncPullResult
 import com.example.lifeos.domain.sync.SyncResult
 import com.example.lifeos.domain.sync.SyncSnapshot
 import com.example.lifeos.domain.sync.SyncTransport
-import com.example.lifeos.domain.sync.SyncTransportId
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.first
@@ -21,9 +20,6 @@ class GatedSyncTransport @Inject constructor(
     private val userOwnedStorageSyncTransport: UserOwnedStorageSyncTransport,
     private val webDavSyncTransport: WebDavSyncTransport,
 ) : SyncTransport {
-    override val id: SyncTransportId
-        get() = SyncTransportId.USER_OWNED_STORAGE
-
     override suspend fun isReady(): Boolean {
         val prefs = preferencesRepository.preferencesFlow.first()
         if (!SyncGate.isEnabled(

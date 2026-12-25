@@ -79,11 +79,9 @@ class NotebookViewModelTest {
     private class NoJournal : JournalRepository {
         override suspend fun getAllEntries(): List<JournalEntry> = emptyList()
         override fun observeEntryForDate(date: LocalDate): Flow<JournalEntry?> = emptyFlow()
-        override fun observeRecentEntries(limit: Int): Flow<List<JournalEntry>> = emptyFlow()
         override suspend fun getEntryById(id: Long): JournalEntry? = null
         override suspend fun getEntryForDate(date: LocalDate): JournalEntry? = null
         override suspend fun upsertEntry(entry: JournalEntry): Long = error("unused")
-        override suspend fun deleteEntry(entry: JournalEntry) = error("unused")
         override suspend fun replaceAllEntries(entries: List<JournalEntry>) = error("unused")
     }
 }

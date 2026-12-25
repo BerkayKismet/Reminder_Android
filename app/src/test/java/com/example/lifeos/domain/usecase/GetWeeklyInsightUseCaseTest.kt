@@ -31,12 +31,12 @@ class GetWeeklyInsightUseCaseTest {
                 kind = LifeItemKind.TASK,
             ),
         )
-        val stats = GetTaskStatsUseCase(tasks)
-        val useCase = GetWeeklyInsightUseCase(tasks, stats)
+        val useCase = GetWeeklyInsightUseCase(tasks)
 
         val insight = useCase(today)
 
         assertEquals(1, insight.completedCount)
         assertEquals(1, insight.overdueCount)
+        assertEquals(1, insight.habitStreakDays)
     }
 }

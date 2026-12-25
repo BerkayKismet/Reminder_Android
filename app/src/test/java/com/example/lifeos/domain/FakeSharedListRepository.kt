@@ -18,8 +18,6 @@ class FakeSharedListRepository : SharedListRepository {
     override fun observeActiveSharedLists(): Flow<List<SharedList>> =
         MutableStateFlow(lists.filter { !it.isArchived }.sortedBy { it.displayName })
 
-    override fun observeAllSharedLists(): Flow<List<SharedList>> = flow
-
     override suspend fun getAllSharedLists(): List<SharedList> = lists.toList()
 
     override suspend fun getSharedListById(id: Long): SharedList? = lists.find { it.id == id }
@@ -48,11 +46,6 @@ class FakeSharedListRepository : SharedListRepository {
             lists[index] = lists[index].copy(isArchived = archived)
             publish()
         }
-    }
-
-    override suspend fun deleteSharedList(list: SharedList) {
-        lists.removeAll { it.id == list.id }
-        publish()
     }
 
     override suspend fun replaceAllSharedLists(lists: List<SharedList>) {

@@ -1,7 +1,6 @@
 package com.example.lifeos.data.local.dao
 
 import androidx.room.Dao
-import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -16,13 +15,7 @@ interface PlaceDao {
     fun observeActivePlaces(): Flow<List<PlaceEntity>>
 
     @Query("SELECT * FROM places ORDER BY kind ASC, label ASC")
-    fun observeAllPlaces(): Flow<List<PlaceEntity>>
-
-    @Query("SELECT * FROM places ORDER BY kind ASC, label ASC")
     suspend fun getAllPlaces(): List<PlaceEntity>
-
-    @Query("SELECT * FROM places WHERE id = :id LIMIT 1")
-    suspend fun getPlaceById(id: Long): PlaceEntity?
 
     @Query("SELECT * FROM places WHERE `key` = :placeKey LIMIT 1")
     suspend fun getPlaceByKey(placeKey: String): PlaceEntity?
@@ -54,9 +47,6 @@ interface PlaceDao {
 
     @Query("UPDATE places SET isArchived = :archived WHERE id = :id")
     suspend fun updateArchived(id: Long, archived: Boolean)
-
-    @Delete
-    suspend fun deletePlace(place: PlaceEntity)
 
     @Query("DELETE FROM places")
     suspend fun deleteAllPlaces()

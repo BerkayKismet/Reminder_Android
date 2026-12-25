@@ -37,9 +37,6 @@ data class MultilineAddPreview(
             MultilineAddMode.SEPARATE_TASKS -> usableTitles.isNotEmpty()
             MultilineAddMode.CHECKLIST -> usableTitles.isNotEmpty()
         }
-
-    val blankLineCount: Int
-        get() = lines.count { !it.isUsable }
 }
 
 data class MultilineChecklistPlan(

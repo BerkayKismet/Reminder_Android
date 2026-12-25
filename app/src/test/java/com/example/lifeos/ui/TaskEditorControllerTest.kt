@@ -71,10 +71,10 @@ class TaskEditorControllerTest {
     }
 
     @Test
-    fun resumeReopensEditedTaskAndDiscardClearsDraft() {
+    fun editorReopensEditedTaskDraftAndDiscardClearsIt() {
         val draft = TaskEditorDraft(editingTaskId = 5, title = "Fatura öde")
         controller.saveTaskDraft(draft)
-        controller.resumeTaskDraft()
+        controller.showEditTaskDialog(task)
         assertEquals(task, controller.state.value.editingTask)
         assertEquals(draft, controller.state.value.restoredDraft)
 
@@ -87,10 +87,10 @@ class TaskEditorControllerTest {
     fun emptyDraftReplacesSavedDraft() {
         controller.saveTaskDraft(TaskEditorDraft(title = "Yarım"))
         controller.saveTaskDraft(TaskEditorDraft())
-        controller.resumeTaskDraft()
+        controller.showTaskEditor()
 
         assertNull(drafts.taskDraft.value)
-        assertFalse(controller.state.value.showTaskEditor)
+        assertNull(controller.state.value.restoredDraft)
     }
 
     @Test

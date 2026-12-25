@@ -63,10 +63,6 @@ class RepeatOccurrenceCalculatorTest {
                 LocalDate.of(2026, 1, 12)
             )
         )
-        assertEquals(
-            LocalDate.of(2026, 1, 19),
-            RepeatOccurrenceCalculator.nextAfter(anchor, RepeatType.WEEKLY, 2)
-        )
     }
 
     @Test
@@ -76,16 +72,6 @@ class RepeatOccurrenceCalculatorTest {
         val march = LocalDate.of(2026, 3, 31)
         val april = LocalDate.of(2026, 4, 30)
 
-        assertEquals(february, RepeatOccurrenceCalculator.nextAfter(anchor, RepeatType.MONTHLY, 1))
-        assertEquals(
-            march,
-            RepeatOccurrenceCalculator.nextAfter(
-                fromDate = february,
-                repeatType = RepeatType.MONTHLY,
-                repeatInterval = 1,
-                preferredDayOfMonth = anchor.dayOfMonth,
-            )
-        )
         assertTrue(RepeatOccurrenceCalculator.occursOn(anchor, RepeatType.MONTHLY, 1, february))
         assertTrue(RepeatOccurrenceCalculator.occursOn(anchor, RepeatType.MONTHLY, 1, march))
         assertTrue(RepeatOccurrenceCalculator.occursOn(anchor, RepeatType.MONTHLY, 1, april))

@@ -69,7 +69,6 @@ sealed interface TaskUserMessage {
     ) : TaskUserMessage
     data object BackupWrongPassphrase : TaskUserMessage
     data object SyncPushSuccess : TaskUserMessage
-    data object SyncPullSuccess : TaskUserMessage
     data object SyncSkipped : TaskUserMessage
     data object SyncEmpty : TaskUserMessage
     data object SyncFailed : TaskUserMessage
@@ -98,7 +97,6 @@ sealed interface TaskUserMessage {
     data object GoalSaved : TaskUserMessage
     data object GoalSaveFailed : TaskUserMessage
     data object JournalSaved : TaskUserMessage
-    data object JournalSaveFailed : TaskUserMessage
     data object AttachmentAdded : TaskUserMessage
     data object AttachmentAddFailed : TaskUserMessage
     /** T3: paylaşılan dosya okunamadı; metin/başlıkla devam. */

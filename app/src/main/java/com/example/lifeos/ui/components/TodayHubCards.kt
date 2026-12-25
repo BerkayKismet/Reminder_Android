@@ -1,7 +1,6 @@
 package com.example.lifeos.ui.components
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -15,7 +14,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -32,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -43,149 +40,9 @@ import androidx.compose.ui.unit.dp
 import com.example.lifeos.R
 import com.example.lifeos.domain.BackupFreshness
 import com.example.lifeos.domain.BackupFreshnessStatus
-import com.example.lifeos.domain.model.HealthHabitContext
-import com.example.lifeos.domain.model.JournalEntry
-import com.example.lifeos.domain.model.Task
 
 @Composable
-internal fun TodayLoadCard(
-    estimatedLoadMinutes: Int,
-    estimatedLoadTaskCount: Int,
-    journal: JournalEntry?,
-    onOpenJournal: () -> Unit,
-    onOpenLifeReview: (() -> Unit)?,
-    weeklyInsightTitle: String?,
-    weeklyInsightBody: String?,
-    rescheduleLines: List<String>,
-    healthHabitContext: HealthHabitContext,
-) {
-
-    TodayCollapsibleCard(title = stringResource(R.string.today_load_title)) {
-        if (estimatedLoadTaskCount > 0) {
-            TodayBodyText(
-                stringResource(
-                    R.string.today_load_summary,
-                    estimatedLoadMinutes,
-                    estimatedLoadTaskCount,
-                ),
-            )
-        } else {
-            TodayBodyText(stringResource(R.string.today_load_empty))
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-        TodayGroupTitle(stringResource(R.string.today_journal_title))
-        Spacer(modifier = Modifier.height(6.dp))
-        if ((journal == null) || journal.body.isBlank()) {
-            TodayBodyText(stringResource(R.string.today_journal_empty))
-            TextButton(
-                onClick = onOpenJournal,
-                modifier = Modifier.padding(top = 2.dp),
-            ) {
-                Text(stringResource(R.string.today_journal_write))
-            }
-        } else {
-            Text(
-                text = journal.body,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 4,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onOpenJournal),
-            )
-            TextButton(
-                onClick = onOpenJournal,
-                modifier = Modifier.padding(top = 2.dp),
-            ) {
-                Text(stringResource(R.string.today_journal_edit))
-            }
-        }
-
-        if (weeklyInsightBody != null) {
-            Spacer(modifier = Modifier.height(12.dp))
-            TodayGroupTitle(
-                weeklyInsightTitle ?: stringResource(R.string.weekly_insight_title),
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            TodayBodyText(weeklyInsightBody)
-            if (rescheduleLines.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.reschedule_insight_empty),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            } else {
-                Text(
-                    text = stringResource(R.string.reschedule_insight_title),
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-                rescheduleLines.forEach { line ->
-                    Text(
-                        text = line,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-
-        if (weeklyInsightBody != null && onOpenLifeReview != null) {
-            TextButton(onClick = onOpenLifeReview) {
-                Text(stringResource(R.string.life_review_menu))
-            }
-        }
-
-        if (healthHabitContext.enabled) {
-            val healthLine = when {
-                healthHabitContext.permissionNeeded ->
-                    stringResource(R.string.today_health_permission)
-                healthHabitContext.stepsToday != null -> {
-                    val steps = healthHabitContext.stepsToday.toInt()
-                    pluralStringResource(
-                        R.plurals.today_health_steps,
-                        steps,
-                        steps,
-                    )
-                }
-                else -> null
-            }
-            healthLine?.let { line ->
-                Spacer(modifier = Modifier.height(10.dp))
-                TodayBodyText(line)
-            }
-        }
-    }
-}
-
-@Composable
-internal fun TodayNowSuggestionCard(
-    /** Null ise öneri, önkoşul bekleyen görevleri açıklar. */
-    habit: Task?,
-    onOpenHabitCalendar: (Task) -> Unit,
-    onToggleHabit: (Long) -> Unit,
-) {
-    TodayHubCard(title = stringResource(R.string.today_now_title)) {
-        if (habit != null) {
-            TodayBodyText(stringResource(R.string.today_now_habit, habit.title))
-            Row {
-                TextButton(onClick = { onOpenHabitCalendar(habit) }) {
-                    Text(stringResource(R.string.today_now_open))
-                }
-                TextButton(onClick = { onToggleHabit(habit.id) }) {
-                    Text(stringResource(R.string.today_now_complete))
-                }
-            }
-        } else {
-            TodayBodyText(stringResource(R.string.today_now_blocked))
-        }
-    }
-}
-
-@Composable
-internal fun TodayBackupReminderCard(
+internal fun TodayBackupReminder(
     lastBackupAtEpochMillis: Long?,
     onOpenBackup: () -> Unit,
     onPostpone: () -> Unit,
@@ -202,22 +59,19 @@ internal fun TodayBackupReminderCard(
         BackupFreshnessStatus.FRESH -> return
     }
     val title = stringResource(R.string.today_backup_remind_title)
-    TodayHubCard(
-        title = title,
-        trailing = {
-            TodayMenuButton(
-                contentDescription = stringResource(R.string.task_actions, title),
-                actions = listOf(
-                    stringResource(R.string.today_backup_remind_postpone) to onPostpone,
-                    stringResource(R.string.today_backup_remind_mute) to onMute,
-                ),
-            )
-        },
-    ) {
-        TodayBodyText(body)
-        TextButton(onClick = onOpenBackup) {
-            Text(stringResource(R.string.today_backup_remind_action))
-        }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(modifier = Modifier.weight(1f)) { TodaySubgroupTitle(title) }
+        TodayMenuButton(
+            contentDescription = stringResource(R.string.task_actions, title),
+            actions = listOf(
+                stringResource(R.string.today_backup_remind_postpone) to onPostpone,
+                stringResource(R.string.today_backup_remind_mute) to onMute,
+            ),
+        )
+    }
+    TodayBodyText(body)
+    TextButton(onClick = onOpenBackup) {
+        Text(stringResource(R.string.today_backup_remind_action))
     }
 }
 
@@ -316,11 +170,6 @@ internal fun TodayActionsMenu(
             )
         }
     }
-}
-
-@Composable
-internal fun TodayToolChip(label: String, onClick: () -> Unit) {
-    AssistChip(onClick = onClick, label = { Text(label) })
 }
 
 @Composable

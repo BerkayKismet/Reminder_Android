@@ -68,9 +68,12 @@ fun LifeAreasSection(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onOpenGoals) {
-                Text(stringResource(R.string.goals_menu))
-            }
+            Text(
+                text = stringResource(R.string.tab_life_areas),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
             TextButton(onClick = onManageAreas) {
                 Text(stringResource(R.string.manage_life_areas))
             }

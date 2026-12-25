@@ -54,7 +54,6 @@ data class TaskWriteOutcome(
     val message: TaskUserMessage? = null,
     val closeEditor: Boolean = false,
     val reloadDates: Boolean = false,
-    val refreshStats: Boolean = false,
     val refreshWidget: Boolean = false,
     val syncGeofences: Boolean = false,
     val selectDate: LocalDate? = null,
@@ -107,7 +106,6 @@ class TaskWrites @Inject constructor(
                 TaskWriteOutcome(
                     message = TaskUserMessage.NotePromoted,
                     reloadDates = true,
-                    refreshStats = true,
                     refreshWidget = true,
                 )
             },
@@ -133,7 +131,6 @@ class TaskWrites @Inject constructor(
             TaskWriteOutcome(
                 message = TaskUserMessage.RoutineApplied(result.created.size),
                 reloadDates = true,
-                refreshStats = true,
                 refreshWidget = true,
             )
         }.getOrElse {
@@ -211,7 +208,6 @@ class TaskWrites @Inject constructor(
                 message = message,
                 closeEditor = true,
                 reloadDates = reloadDates,
-                refreshStats = true,
                 refreshWidget = true,
                 syncGeofences = true,
                 createdTaskId = taskId,
@@ -282,7 +278,6 @@ class TaskWrites @Inject constructor(
             message = message,
             closeEditor = true,
             reloadDates = form.seriesScope != null || result.newOccurrences.isNotEmpty(),
-            refreshStats = true,
             refreshWidget = true,
             syncGeofences = true,
         )
@@ -324,7 +319,7 @@ class TaskWrites @Inject constructor(
                 completionOutcome(move.previous, result, column == ProjectTaskColumn.DONE)
             } else {
                 if (move.cancelFollowUp) schedule.cancel(taskId)
-                TaskWriteOutcome(refreshStats = true, refreshWidget = true)
+                TaskWriteOutcome(refreshWidget = true)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -332,7 +327,6 @@ class TaskWrites @Inject constructor(
             TaskWriteOutcome(
                 message = TaskUserMessage.TaskUpdatedAlarmSyncFailed,
                 reloadDates = result.successor != null || result.removedSuccessorId != null,
-                refreshStats = true,
                 refreshWidget = true,
             )
         }
@@ -353,14 +347,13 @@ class TaskWrites @Inject constructor(
             return TaskWriteOutcome(
                 message = TaskUserMessage.TaskCompleted,
                 reloadDates = result.successor != null,
-                refreshStats = true,
                 refreshWidget = true,
             )
         }
         if (!isCompleted) {
             undoStore.clearCompleted()
         }
-        return TaskWriteOutcome(reloadDates = result.removedSuccessorId != null, refreshStats = true, refreshWidget = true)
+        return TaskWriteOutcome(reloadDates = result.removedSuccessorId != null, refreshWidget = true)
     }
 
     suspend fun copyToDate(taskId: Long, targetDate: LocalDate): TaskWriteOutcome {
@@ -371,7 +364,6 @@ class TaskWrites @Inject constructor(
         return TaskWriteOutcome(
             message = TaskUserMessage.TaskCopied,
             reloadDates = true,
-            refreshStats = true,
             refreshWidget = true,
             syncGeofences = true,
             selectDate = targetDate,
@@ -387,7 +379,6 @@ class TaskWrites @Inject constructor(
         return TaskWriteOutcome(
             message = TaskUserMessage.TaskRescheduled(),
             reloadDates = true,
-            refreshStats = true,
             refreshWidget = true,
             syncGeofences = true,
         )
@@ -404,7 +395,6 @@ class TaskWrites @Inject constructor(
         return TaskWriteOutcome(
             message = message,
             reloadDates = true,
-            refreshStats = true,
             refreshWidget = true,
             syncGeofences = true,
         )
@@ -438,7 +428,6 @@ class TaskWrites @Inject constructor(
         return TaskWriteOutcome(
             message = message,
             reloadDates = true,
-            refreshStats = true,
             refreshWidget = true,
             syncGeofences = true,
         )
@@ -459,7 +448,6 @@ class TaskWrites @Inject constructor(
         return TaskWriteOutcome(
             message = TaskUserMessage.TaskRescheduled(),
             reloadDates = true,
-            refreshStats = true,
             refreshWidget = true,
             syncGeofences = true,
         )
@@ -471,7 +459,6 @@ class TaskWrites @Inject constructor(
         return TaskWriteOutcome(
             message = TaskUserMessage.TaskRescheduled(),
             reloadDates = true,
-            refreshStats = true,
             refreshWidget = true,
             syncGeofences = true,
         )
@@ -521,7 +508,6 @@ class TaskWrites @Inject constructor(
         schedule.syncCompletionResult(completion)
         return TaskWriteOutcome(
             reloadDates = completion.successor != null || completion.removedSuccessorId != null,
-            refreshStats = true,
             refreshWidget = true,
         )
     }
@@ -566,7 +552,6 @@ class TaskWrites @Inject constructor(
             TaskWriteOutcome(
                 message = understood,
                 reloadDates = !dateChanged,
-                refreshStats = true,
                 refreshWidget = true,
                 syncGeofences = true,
                 selectDate = params.date?.takeIf { dateChanged },
@@ -629,7 +614,6 @@ class TaskWrites @Inject constructor(
                             asChecklist = false,
                         ),
                         reloadDates = !dateChanged,
-                        refreshStats = true,
                         refreshWidget = true,
                         syncGeofences = anyScheduled,
                         selectDate = lastDate?.takeIf { dateChanged },
@@ -660,7 +644,6 @@ class TaskWrites @Inject constructor(
                             asChecklist = true,
                         ),
                         reloadDates = !dateChanged,
-                        refreshStats = true,
                         refreshWidget = true,
                         syncGeofences = true,
                         selectDate = params.date?.takeIf { dateChanged },
@@ -708,7 +691,6 @@ class TaskWrites @Inject constructor(
             TaskWriteOutcome(
                 message = TaskUserMessage.TaskAdded,
                 reloadDates = true,
-                refreshStats = true,
                 refreshWidget = true,
             )
         }.getOrElse {
@@ -733,7 +715,6 @@ class TaskWrites @Inject constructor(
         return TaskWriteOutcome(
             message = TaskUserMessage.OccurrenceSkipped,
             reloadDates = true,
-            refreshStats = true,
             refreshWidget = true,
             syncGeofences = true,
         )
@@ -792,7 +773,6 @@ class TaskWrites @Inject constructor(
                 TaskUserMessage.TaskUpdatedAlarmSyncFailed
             },
             reloadDates = true,
-            refreshStats = true,
             refreshWidget = true,
             syncGeofences = true,
         )
@@ -828,7 +808,6 @@ class TaskWrites @Inject constructor(
     private fun undoFailedOutcome(): TaskWriteOutcome = TaskWriteOutcome(
         message = TaskUserMessage.UndoFailed,
         reloadDates = true,
-        refreshStats = true,
         refreshWidget = true,
         syncGeofences = true,
     )

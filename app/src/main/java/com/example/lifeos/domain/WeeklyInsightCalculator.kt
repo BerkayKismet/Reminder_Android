@@ -10,10 +10,7 @@ data class WeeklyInsight(
     val overdueCount: Int,
     val habitStreakDays: Int,
     val topRescheduled: List<RescheduleInsight> = emptyList(),
-) {
-    val hasRescheduleInsight: Boolean
-        get() = topRescheduled.isNotEmpty()
-}
+)
 
 data class RescheduleInsight(
     val taskId: Long,

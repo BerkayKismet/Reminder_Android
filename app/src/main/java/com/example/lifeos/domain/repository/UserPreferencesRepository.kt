@@ -4,10 +4,8 @@ import com.example.lifeos.domain.WorkDay
 import com.example.lifeos.domain.WorkWindow
 import com.example.lifeos.domain.model.AutoSyncInterval
 import com.example.lifeos.domain.model.CalendarConflictPolicy
-import com.example.lifeos.domain.model.MoreTool
 import com.example.lifeos.domain.model.SyncCarrier
 import com.example.lifeos.domain.model.ThemeMode
-import com.example.lifeos.domain.model.TodaySection
 import com.example.lifeos.domain.model.UserPreferences
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalTime
@@ -33,7 +31,6 @@ interface UserPreferencesRepository {
     suspend fun setWebDavUrl(url: String?)
     suspend fun setWebDavUsername(username: String?)
     suspend fun setAutoSyncInterval(interval: AutoSyncInterval)
-    suspend fun setLastG1SyncAtEpochMillis(epochMillis: Long?)
     suspend fun setLastSyncErrorAtEpochMillis(epochMillis: Long?)
     suspend fun setHomeLocation(latitude: Double, longitude: Double)
     suspend fun clearHomeLocation()
@@ -44,8 +41,6 @@ interface UserPreferencesRepository {
     suspend fun setCalendarSources(readIds: Set<Long>, writeId: Long?)
     suspend fun setCalendarLastSyncAt(epochMillis: Long?)
     suspend fun setHealthConnectEnabled(enabled: Boolean)
-    suspend fun setMoreFavorites(tools: List<MoreTool>)
-    suspend fun setTodaySectionOrder(sections: List<TodaySection>)
     suspend fun setLastBackupAtEpochMillis(epochMillis: Long?)
     suspend fun setBackupReminderMutedUntilEpochMillis(epochMillis: Long?)
     suspend fun setEveningWindDownDismissedEpochDay(epochDay: Long?)

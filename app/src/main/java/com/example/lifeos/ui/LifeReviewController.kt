@@ -2,7 +2,6 @@ package com.example.lifeos.ui
 
 import com.example.lifeos.domain.LifeReviewComposer
 import com.example.lifeos.domain.LifeReviewItem
-import com.example.lifeos.domain.WeeklyInsight
 import com.example.lifeos.domain.WorkAvailability
 import com.example.lifeos.domain.repository.LifeReviewProgressRepository
 import com.example.lifeos.domain.repository.ProjectRepository
@@ -31,7 +30,6 @@ internal class LifeReviewController(
     private val weeklyGoalPlanning: WeeklyGoalPlanningUseCase,
     private val scope: CoroutineScope,
     private val openItemEditor: suspend (LifeReviewItem) -> Unit,
-    private val onInsightLoaded: (WeeklyInsight) -> Unit,
     private val showUserMessage: (TaskUserMessage) -> Unit,
     private val applyWriteOutcome: (TaskWriteOutcome) -> Unit,
     private val scheduleSession: suspend (Long, LocalDateTime, WorkAvailability) -> GoalSessionResult =
@@ -55,7 +53,6 @@ internal class LifeReviewController(
                     projects, tasks, now, userPreferencesRepository.preferencesFlow.first().workAvailability,
                 )
                 val reviewedKeys = progressRepository.reviewedKeys()
-                onInsightLoaded(insight)
                 updateLifeReview {
                     copy(
                         review = review,
@@ -104,7 +101,7 @@ internal class LifeReviewController(
                     )
                 }
                 if (result.saved) applyWriteOutcome(
-                    TaskWriteOutcome(reloadDates = true, refreshStats = true, refreshWidget = true),
+                    TaskWriteOutcome(reloadDates = true, refreshWidget = true),
                 )
             } catch (e: CancellationException) {
                 throw e
